@@ -417,7 +417,18 @@ function captionEditor(project, platform, source) {
   ]
     .filter(Boolean)
     .join('\n\n');
-  on('#copyRequest', () => copy(input.value), body);
+  on(
+    '#copyRequest',
+    () =>
+      copy(input.value, () => {
+        if (!body.isConnected || !$('#sheet').open) return;
+        input.focus();
+        input.select();
+        status.textContent =
+          'Clipboard access failed. Use Copy on the selected request. Your caption is still below.';
+      }),
+    body
+  );
   on(
     '#makeCaption',
     async (btn) => {

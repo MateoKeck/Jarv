@@ -359,12 +359,14 @@ function enterSubmit(field) {
     }
   };
 }
-async function copy(text) {
+async function copy(text, onDenied) {
   try {
     if (mac) await api('copy', { text });
     else await navigator.clipboard.writeText(text);
     toast('Copied');
   } catch {
+    // An active editor can keep its fields and select the source in place.
+    if (typeof onDenied === 'function') return onDenied();
     const box = sheet(
       'Copy the text',
       '<textarea readonly class="edit" aria-label="Text to copy"></textarea>',
