@@ -215,8 +215,14 @@ function reelTimeline(host, p) {
     mute = $('#reelMute', host);
   fill.value = r.mode;
   mute.checked = r.mute;
-  fill.onchange = () => applyCuts(p, { ...r, mode: fill.value });
-  mute.onchange = () => applyCuts(p, { ...r, mute: mute.checked });
+  const adjust = (recipe, selector) => {
+    const pending = $('#cutText', host).value;
+    applyCuts(p, recipe);
+    $('#cutText', host).value = pending;
+    $(selector, host).focus({ preventScroll: true });
+  };
+  fill.onchange = () => adjust({ ...r, mode: fill.value }, '#reelFrame');
+  mute.onchange = () => adjust({ ...r, mute: mute.checked }, '#reelMute');
   on('#undoReel', () => applyCuts(p, cutUndo.get(p), false), host).disabled = !cutUndo.has(p);
   on('#playReel', () => outputReel(p, 'play'), host).disabled = !!missing.length;
   on('#saveReel', () => (mac ? outputReel(p, 'save') : macGuide()), host).disabled = mac && !!missing.length;
