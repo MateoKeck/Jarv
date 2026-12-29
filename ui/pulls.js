@@ -22,6 +22,10 @@ function reviewCoverage(list) {
   return 'Review unconfirmed · inspect on GitHub';
 }
 
+const maxLoadedPulls = 240;
+const pullCursor = (value) =>
+  typeof value === 'string' && value.length > 0 && value.length <= 1024 && !/[^!-~]/.test(value);
+
 function readPulls(payload, repo, expanded = false) {
   const source = payload?.data?.repository,
     list = source?.pullRequests;
@@ -73,7 +77,34 @@ function readPulls(payload, repo, expanded = false) {
       total,
     };
   });
-  return { total: list.totalCount, rows };
+  if (new Set(rows.map((p) => p.number)).size !== rows.length)
+    throw Error('GitHub returned a repeated PR. Refresh to try again.');
+  const info = list.pageInfo;
+  if (info && (typeof info.hasNextPage !== 'boolean' || (info.hasNextPage && !pullCursor(info.endCursor))))
+    throw Error('Invalid GitHub page. Refresh to try again.');
+  const next = info?.hasNextPage === true ? info.endCursor : null;
+  return { total: list.totalCount, rows, next };
+}
+
+// Updates can move a PR between pages. Never silently replace a displayed
+// commit with older checks or count the same PR as two completed reviews.
+function joinPullPage(state, payload) {
+  if (!state.expanded || !pullCursor(state.next) || state.rows.length >= maxLoadedPulls)
+    throw Error('Refresh the newest PRs first.');
+  const page = readPulls(payload, state.repo, true);
+  const rows = state.rows.concat(page.rows);
+  if (
+    !payload.data.repository.pullRequests.pageInfo ||
+    !page.rows.length ||
+    page.total !== state.total ||
+    page.next === state.next ||
+    rows.length > page.total ||
+    rows.length > maxLoadedPulls ||
+    (rows.length < page.total) !== !!page.next ||
+    new Set(rows.map((p) => p.number)).size !== rows.length
+  )
+    throw Error('The open PR list changed. Refresh the newest PRs first.');
+  return { rows, next: page.next };
 }
 
 function pullGoal(repo, pr) {
@@ -92,7 +123,8 @@ function pullGoal(repo, pr) {
     'Distinguish runner failures from test failures. Propose the smallest fix and a way to verify it. Do not push, merge, post, or rerun jobs.'
   );
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { validRepo, readPulls, pullGoal };
+if (typeof module !== 'undefined' && module.exports)
+  module.exports = { validRepo, readPulls, pullGoal, joinPullPage };
 
 const pullStates = new Map();
 const pullsTTL = 5 * 60 * 1000;
@@ -126,6 +158,25 @@ async function refreshPull(p, force = false, expanded = false) {
   }
 }
 
+async function loadOlderPulls(p, s) {
+  const current = () => s === pullStates.get(p.id) && watched[p.id] === s.repo;
+  if (!mac || !current() || s.busy || !s.expanded || !s.next || s.rows.length >= maxLoadedPulls) return;
+  if (Date.now() - s.at > pullsTTL) return toast('Refresh the newest PRs before loading more.');
+  s.busy = true;
+  s.moreError = '';
+  updatePull(p);
+  try {
+    const raw = await api('pulls', { project: p.id, repo: s.repo, expanded: true, after: s.next });
+    if (current()) Object.assign(s, joinPullPage(s, JSON.parse(raw)));
+  } catch (e) {
+    s.moreError = 'Kept the previous list. ' + String(e.message || e);
+  } finally {
+    s.busy = false;
+    // Appending a page cannot make the checks on earlier pages any fresher.
+    if (current()) updatePull(p);
+  }
+}
+
 function linkGitHub(p) {
   if (!mac) return macGuide();
   const link = watched[p.id];
@@ -137,7 +188,7 @@ function linkGitHub(p) {
       link || '',
       'placeholder="owner/repository" maxlength="140" autofocus spellcheck="false"'
     ) +
-      '<p>Opening Pull requests or the Daily brief reads the 12 most recently updated open PRs on this repository. You can choose to load up to 60 once. Automatic refreshes read up to 12. The brief refreshes about every five minutes while visible, using the GitHub CLI account on this Mac.</p>' +
+      '<p>Opening Pull requests or the Daily brief reads the 12 most recently updated open PRs on this repository. You can choose to read up to 60 at a time, up to 240 total. Automatic refreshes read up to 12. The brief refreshes about every five minutes while visible, using the GitHub CLI account on this Mac.</p>' +
       '<p class="subtext">Install <code>gh</code> with Homebrew and run <code>gh auth login</code> in Terminal. Jarv stores the repository name locally. Check results stay in memory. Jarv can’t post, rerun, or merge from this connection.</p>',
     [
       cancel,
@@ -223,13 +274,21 @@ function pullView(p, host) {
     return note('Reading GitHub…');
   }
   if (state.error) return note('Unavailable. ' + state.error);
-  if (state.total > 12)
-    button(root, state.expanded ? 'Refresh up to 60' : 'Load up to 60', () => refreshPull(p, true, true));
+  if (state.total > 12) {
+    const group = make('div', { class: 'buttonrow' });
+    button(group, state.expanded ? 'Refresh newest 60' : 'Load up to 60', () => refreshPull(p, true, true));
+    if (state.expanded && state.next && state.rows.length < maxLoadedPulls)
+      button(group, 'Load next 60', () => loadOlderPulls(p, state));
+    root.append(group);
+    if (state.next && state.rows.length >= maxLoadedPulls)
+      note('Showing up to ' + maxLoadedPulls + ' PRs. Open GitHub to see more.');
+  }
+  if (state.moreError) note(state.moreError);
   note(
     state.rows.length +
       ' of ' +
       state.total +
-      ' open · ' +
+      ' open · first read ' +
       displayDay(dayKey(new Date(state.at))) +
       ' at ' +
       displayTime(new Date(state.at)) +
@@ -283,7 +342,11 @@ function pullView(p, host) {
         {},
         '<summary>' + pr.checks.length + ' of ' + pr.total + ' checks</summary>'
       );
-      for (const c of pr.checks) note(c.name + ' · ' + c.result, details);
+      details.ontoggle = () => {
+        if (!details.open) return;
+        details.ontoggle = null;
+        for (const c of pr.checks) note(c.name + ' · ' + c.result, details);
+      };
       item.append(details);
     }
     const row = make('div', { class: 'buttonrow' });

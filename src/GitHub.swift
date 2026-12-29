@@ -23,13 +23,14 @@ struct GitHubRepo {
     }
 
     // Fixed query with raw variables. No PR bodies, logs, patches or mutation.
-    func arguments(expanded: Bool) -> [String] {
+    func arguments(expanded: Bool, after: String?) -> [String] {
         let query = """
-        query($owner: String!, $repo: String!) {
+        query($owner: String!, $repo: String!, $after: String) {
           repository(owner: $owner, name: $repo) {
             nameWithOwner
-            pullRequests(first: \(expanded ? 60 : 12), states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) {
+            pullRequests(first: \(expanded ? 60 : 12), after: $after, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) {
               totalCount
+              pageInfo { hasNextPage endCursor }
               nodes {
                 number title headRefOid isDraft reviewDecision
                 commits(last: 1) {
@@ -55,8 +56,10 @@ struct GitHubRepo {
           }
         }
         """
-        return ["api", "graphql", "--hostname", "github.com",
-                "-f", "query=" + query, "-f", "owner=" + owner, "-f", "repo=" + name]
+        var args = ["api", "graphql", "--hostname", "github.com",
+                    "-f", "query=" + query, "-f", "owner=" + owner, "-f", "repo=" + name]
+        if let after { args += ["-f", "after=" + after] }
+        return args
     }
 }
 
@@ -72,7 +75,13 @@ final class PullRequests {
         for key in Array(active.keys) { cancel(key) }
     }
 
-    func load(_ project: String, repo: GitHubRepo, expanded: Bool) async throws -> String {
+    func load(_ project: String, repo: GitHubRepo, expanded: Bool, after: String?) async throws -> String {
+        if let after {
+            guard expanded, (1...1024).contains(after.utf8.count),
+                  after.utf8.allSatisfy({ $0 >= 33 && $0 <= 126 }) else {
+                throw Problem("Invalid GitHub page. Refresh the newest PRs.")
+            }
+        }
         guard active[project] == nil, active.count < 4 else {
             throw Problem("Wait for the current GitHub refresh and try again.")
         }
@@ -84,7 +93,7 @@ final class PullRequests {
         let process = Process()
         let pipe = Pipe()
         process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = repo.arguments(expanded: expanded)
+        process.arguments = repo.arguments(expanded: expanded, after: after)
         process.currentDirectoryURL = URL(fileURLWithPath: "/")
         process.environment = ["HOME": fs.homeDirectoryForCurrentUser.path,
                                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",

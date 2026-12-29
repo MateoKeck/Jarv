@@ -87,7 +87,9 @@ extension Desktop: WKScriptMessageHandlerWithReply {
                 throw Problem("Link this workspace to a GitHub repository first.")
             }
             if name == "pulls" {
-                return try await github.load(id, repo: repo, expanded: m["expanded"] as? Bool == true)
+                var after: String?
+                if m["after"] != nil { after = try m.string("after", limit: 1024) }
+                return try await github.load(id, repo: repo, expanded: m["expanded"] as? Bool == true, after: after)
             }
             guard let number = m["number"] as? Int, let url = repo.pull(number),
                   NSWorkspace.shared.open(url) else { throw Problem("Couldn’t open this pull request.") }
