@@ -1,17 +1,30 @@
 # Jarv
 
-One Mac desktop for **Coding Station**, **Jarvis**, and **Health**. An optional iPhone app reads Apple Health and works on its own. All three desktop views share a planner. They never share health records with coding agents automatically.
+Five apps share one Mac installation and a planner. Open any of them without the other apps on screen. The browser links below use the private Jarv site. An optional iPhone app reads Apple Health and can run on its own.
+
+| Open a focused app | Try in the browser | Added by the Mac build |
+| --- | --- | --- |
+| [Coding Station](https://jarv-mk.coderabbit-0540.chatgpt.site/#station) | Organize workspaces, write prompts and try simulated terminals | Run your installed CLIs, pair agents and read GitHub checks |
+| [Jarvis](https://jarv-mk.coderabbit-0540.chatgpt.site/#jarvis) | Open the [Daily brief](https://jarv-mk.coderabbit-0540.chatgpt.site/#brief), find time, plan a week or save a memory | Use Apple Calendar, Mac notifications, local voice and optional Daybook |
+| [Health](https://jarv-mk.coderabbit-0540.chatgpt.site/#health) | Log activity, import a summary and compare daily targets | Import the Apple Health ZIP directly |
+| [Market Desk](https://jarv-mk.coderabbit-0540.chatgpt.site/#markets) | Paste daily readings, compare with SPY and prepare a call sheet | Request Treasury yields, crypto closes and US stock or ETF prices |
+| [Creator Studio](https://jarv-mk.coderabbit-0540.chatgpt.site/#creator) | Draft captions, plan posts, preview timed cuts, retouch photos and log analytics | Export a vertical MP4 or approve a paid photo edit |
+
+Bookmark an app link for a separate tab. Use the top-left app menu → **Show all apps** to return to the desktop. Example days, market simulations and sample agent replies are labeled. They do not describe your activity or current prices.
 
 ## Open it on your Mac
 
-1. Get the complete source. Use **Web preview → Download for Mac**, or download the `coding-station` branch as a ZIP from the private repository. Unzip it.
+1. Unzip the [Mac source](https://jarv-mk.coderabbit-0540.chatgpt.site/Jarv.zip). The same file is under **Web preview → Download for Mac**. If working from GitHub, use the latest feature stack until it is merged into the default branch.
 2. Open **Terminal**. Type `bash` followed by a space, drag **Launch.command** from the unzipped folder onto the Terminal window, then press **Return**. You can also run `bash Launch.command` inside the folder.
 3. If the Apple tools are missing, run `xcode-select --install`, finish the installation and repeat step 2.
-4. The first build opens **Jarv.app**. Keep the app in this folder or move it to Applications. After that, open it like any other Mac app.
+4. The first build opens **Jarv.app**. Quit, move it to Applications and open it there.
+5. Choose **App shortcuts → Show in Finder** from the top-left app menu. Drag the icons you want to the Dock. Leave the original shortcuts inside the app. You can also right-click Jarv in the Dock to pick a view.
 
 Use macOS 14 or later and an up-to-date Apple Command Line Tools installation. The desktop compiles on your Mac and is signed locally. It has no npm install step, cloud database, subscription or API key requirement of its own. Connected agents and services may charge for use. Obsidian is optional.
 
-You can try the browser version by opening `ui/index.html`. The web preview includes sample agent replies and a real planner, command shortcuts, prompt library and fitness dashboard. **Only the Mac app runs your coding tools.** The preview and Mac keep separate data. Use **Jarv → Data and backup** to transfer selected sections.
+The shortcuts reuse the same Mac window and keep terminal jobs running. Quitting Jarv ends those jobs. A focused shortcut hides the app switcher. It does not isolate files or permissions. Health data is never added to coding prompts automatically.
+
+The browser and Mac keep separate data. Use the top-left menu → **Data and backup** to transfer selected sections. You can also open `ui/index.html` directly to try the interface. Local file URLs may restrict browser storage.
 
 ## Pair Claude Code and Codex
 
@@ -32,6 +45,8 @@ For a single shared prompt, use the bottom bar and choose **Start pair**. Neithe
 
 For a review before you push, install and sign in to the current [CodeRabbit CLI](https://docs.coderabbit.ai/cli). Select **CodeRabbit** in a workspace, or say “Open CodeRabbit.” Inspect the folder and command, then choose **Run review**. The CLI sends changes and project context to CodeRabbit. The command uses `review --uncommitted` and excludes files Git isn't tracking. When findings arrive, select the relevant lines and use **Handoff**. No prompt is sent to either coding agent automatically. This optional CLI is separate from the GitHub app that reviews pull requests.
 
+To monitor submitted work, install the [GitHub CLI](https://cli.github.com/) and run `gh auth login`. Open **Pull requests → Link repository** in the appropriate Mac workspace. Enter the owner and repository, then **Link and read**. The panel shows the 12 most recently updated open PRs and checks on each displayed commit. **Draft handoff** prepares an investigation prompt. Review the repository, commit and roles before starting either agent. This connection cannot merge PRs, publish comments or rerun jobs.
+
 ## Use Jarvis
 
 Click the waveform icon in the Mac menu bar to bring Jarvis to the front while Jarv is running. It focuses the text field without starting the microphone. To hide the shortcut, uncheck **Jarv → Show Jarvis in Menu Bar** in the system menu.
@@ -39,6 +54,8 @@ Click the waveform icon in the Mac menu bar to bring Jarvis to the front while J
 Try typing or saying any of these.
 
 - “Give me my morning briefing”
+- “What should I work on next?”
+- “Find time for a 45 minute workout”
 - “Remind me to review the build tomorrow at 10 am”
 - “Remind me in 20 minutes to take a walk”
 - “Pair agents to add a calendar view”
@@ -51,6 +68,8 @@ Try typing or saying any of these.
 
 Reminders open a task draft. Check the suggested local date and time, then save it. Questions about individual fitness readings show the date, source and seven-day average over recorded days. “Last night” uses today's wake date. Jarvis never fills gaps with example readings.
 
+**Daily brief** ranks up to three actions from upcoming events, tasks and linked PRs. You can opt in to exercise progress and select individual market events to include. **Find time** looks for three openings between 8 am and 8 pm over the next three days, starting today. It checks timed tasks and, when connected, Apple Calendar events. Choose a suggestion, review the task and save. The resulting block lives in your Jarv planner.
+
 **Planner** has dated tasks, linked goals, habit check-ins, energy, journal entries and a weekly report. **Memory** lets you search what you saved and name a command as a routine. You can export Markdown for Obsidian or a routine as `SKILL.md`. No vault access is required. **Example week** and **Example data** are separate from your saved records.
 
 In **Connections**, enable only what you want.
@@ -59,7 +78,7 @@ In **Connections**, enable only what you want.
 | --- | --- |
 | Voice | A local English speech voice. Mac input requires microphone permission and on-device US English speech recognition. Tap the orb to talk. Enable “Hey Jarvis” in Voice settings while the Command page is in front. Leaving it or switching apps turns listening off. Browser dictation may use the browser’s remote speech service. |
 | Calendar | Reads titles and times for the next seven days from calendars already in Apple Calendar, including synced Google accounts. macOS asks for full access. Jarv has no calendar write path. |
-| Alerts | Optional generic Mac notifications for the next 50 timed tasks and a repeating cue to open the daily briefing. The browser gives cues only while the page is open. |
+| Alerts | Optional generic Mac notifications for the next 50 timed tasks and planned posts combined, plus a repeating cue for the daily briefing. The browser gives cues only while the page is open. |
 | Apple Intelligence | Optional on-device answers on a supported, enabled Mac with macOS 26 or later and a matching SDK at build time. Model suggestions go to an editor. The model has no tools. |
 | Daybook | Start your existing trusted Daybook service at `127.0.0.1:8765`, then choose Connect. “Ask Daybook to prepare a meeting brief” opens a review dialog. Only the message you send goes to its main conversation. Existing Daybook providers, storage and permissions apply. Complete pending approvals in Daybook. |
 
@@ -67,19 +86,43 @@ Built-in commands work without a model. Calendar changes, sending messages, purc
 
 ## Bring in fitness data
 
-**Health → Connect** accepts a 30-day summary from the iPhone app or, on the Mac, the original Apple Health ZIP. You can also log days and set personal targets manually. [iPhone and wearable setup](docs/Health.md) explains both routes, what is included and how to refresh.
+**Health → Connect** accepts a 30-day summary from the iPhone app or, on the Mac, the original Apple Health ZIP. **Targets** and **Target history** compare activity over the last seven days ending on the selected date. Missing readings remain unknown. You can also log days and plan workouts manually. [iPhone and wearable setup](docs/Health.md) explains both import routes. The Mac gets a snapshot each time you import. There is no background phone sync.
+
+## Prepare for a markets call
+
+1. **Simulation → Use my desk** leaves the illustrative session. In **Data sources → Edit list**, include SPY for stock comparisons. SOXX, NVDA, AMD and other semiconductor names are on the starter list.
+2. **Paste readings** takes rows in `symbol,date,value` order from a spreadsheet. Use ISO dates, USD prices and percent yields. Keep a single source per symbol. On the Mac, **Choose sources → Fetch selected** requests daily observations. Inspect the dates and warnings before saving.
+3. **Yield curve** compares US Treasury par yields. **Call prep → Build from readings** drafts dated observations, the 10Y minus 2Y spread and a ranking relative to SPY. The ranking uses matching observation dates and sources. Add your evidence and a question for the call. The draft stays fixed until you rebuild it.
+4. Add earnings, macro releases or other events in **Catalysts**. Verify the dates yourself. Record your thesis, reserve time to prepare and add selected notes to your call sheet.
+
+The Mac can request public Treasury par yields and completed Coinbase USD daily candles for BTC, ETH or SOL. Raw US equity and ETF closes use your own Alpha Vantage key, held in memory for the session. Provider limits and charges may apply. Fetches are on demand. There is no real-time feed, individual corporate bond pricing or trading. Price changes omit split and dividend adjustments. Use data you have permission to store and share. Independently verify observations and corporate actions before using a call sheet.
+
+## Turn a trip into a post
+
+1. Choose **New reel → Add videos**. Select up to 16 local recordings. Try “Make a 30 second trip reel, use the middle, mute” with at least 30 seconds of footage. Select **Review edit** and inspect the proposed cuts. You can trim, reorder, fit the whole frame or adjust the crop for each shot.
+2. **Preview** the cut. The browser plays an approximation. On the Mac, **Export MP4** writes a new 1080 × 1920 file, up to 180 seconds, with original audio or muted. The editor works from timings and order. It cannot recognize scenes, add music or retouch video.
+3. Write the idea and separate Instagram and TikTok captions. **Copy draft brief** lets you paste the text into a conversation for feedback. Review what you share. Original recordings stay on your device.
+4. **Plan time** sets a local reminder for each platform. In **Publishing & reminders**, export a calendar reminder, copy your caption, or open Meta Business Suite or TikTok Studio. Select your account and finished media there to schedule or publish. Jarv does not auto-post or connect to your social accounts.
+5. After publishing, select **Mark posted → Log analytics**. Enter cumulative counts from each platform. **Analytics** uses the latest reading for each post and platform. Its interaction rate counts likes, comments, saves and shares per 100 views where all five counts are available.
+
+### Edit a photo
+
+Choose **New photo** and select an image. Try “warmer, brighter, crop 4:5” or enable **Heal a spot**, zoom in and tap a small mark. Preview before keeping the change. **Save PNG** writes a copy with a maximum edge of 2,048 pixels. Save before quitting or reloading. Photo edits remain in memory until exported.
+
+For a larger change such as removing a person, open **AI edit options** on the Mac. Describe the change and optionally paint the area to edit. The selection protects the surrounding pixels in the result. Approving **Send once** uploads the **whole working photo**, prompt and optional mask to OpenAI. It bills your API project. The key is entered in a native dialog and used for one request. Inspect the result before keeping it. Local edits need no key.
 
 ## Data and updates
 
 - The Mac saves `state.json` and `paths.json` in `~/Library/Application Support/Jarv/`. They are private, plain-text files. Mac notification and calendar preferences live in app defaults. No web server listens for commands.
-- Browser data is local to this site and browser profile. Clearing site data removes it. Saving requires browser storage and Web Locks. If a different tab writes first, back up recent edits in this tab and reload. **Data and backup** exports workspaces, planner or records separately.
+- Browser data is local to this site and browser profile. Clearing site data removes it. Saving requires browser storage and Web Locks. Separate tabs can edit different sections. Use the refresh arrow to see newer changes. If both tabs edit the same section, saving pauses in the conflicting tab. Back up its edits before reloading.
+- **Data and backup** exports workspaces, planner, fitness, Market Desk and Creator Studio separately. Creator backups include drafts, times, analytics, filenames and cuts. Export edited photos separately and keep original videos to relink after reopening. Backups contain readable personal data.
 - Terminal scrollback is in memory. Any text you save as a prompt, note, handoff draft or memory can persist. CLIs can keep their own histories. Keep passwords, exports, health records and tokens out of Git and shared folders.
 - To update, quit Jarv, back up important data, move the old `Jarv.app` out of the source folder and run the new launcher. An existing app is reused until you move it. Recheck permissions after a rebuild. Uninstalling the app leaves its data in Application Support.
 
 ## Development and reviews
 
 - `bash scripts/check.sh` runs Node, Python and C tests, plus Swift summary checks if Swift is installed.
-- `bash Launch.command --build-only` compiles the desktop. `bash Launch.command --smoke` tests the bundled UI, storage and PTYs with a throwaway desktop and `/bin/echo` standing in for the three providers.
+- `bash Launch.command --build-only` compiles the desktop. `bash Launch.command --smoke` tests the focused apps, scoped photo edits, storage and PTYs with a throwaway desktop and `/bin/echo` standing in for the three providers. It renders two synthetic clips and checks the exported dimensions, colors, sound track and overwrite protection.
 - `bash scripts/check-ios.sh` builds an unsigned iPhone simulator target with Xcode. Testing permissions, dictation, real agents and HealthKit requires your own devices and accounts.
 - Push changes to a branch with an open pull request. `.coderabbit.yaml` enables automatic and incremental reviews, including draft PRs, with automatic pauses disabled. Grant the CodeRabbit GitHub app access to this repository and check that the bot reports on the latest commit. A direct push without a PR does not trigger this review.
 - The vendored terminal and fit addon are xterm.js 6.0.0 and addon-fit 0.11.0. Their licenses and the bundled font licenses are beside the assets under `ui/`.

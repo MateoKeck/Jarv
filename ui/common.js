@@ -43,7 +43,7 @@ const names = {
 const small = () => window.innerWidth <= 760;
 const drawer = () => window.innerWidth <= 1120;
 const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sourceURL = 'https://github.com/MateoKeck/Jarv/tree/coding-station';
+const sourceURL = 'https://github.com/MateoKeck/Jarv/pulls';
 const storageKey = 'jarv.desktop.v1';
 let S = fresh(),
   folders = {},

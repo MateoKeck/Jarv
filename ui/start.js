@@ -138,17 +138,17 @@ function macGuide() {
   if (mac) return connections();
   const body = sheet(
     'Run Jarv on your Mac',
-    '<p>The browser runs the planner, Jarvis shortcuts, and Health dashboard locally. Agent replies in this preview are scripted examples.</p>' +
+    '<p>This browser saves your planner, fitness readings, market notes and creator drafts locally. Coding agents are simulated here. The Mac app adds live terminals, GitHub checks, daily market feeds and MP4 export.</p>' +
       '<ol class="inst-list"><li>Download and unzip the Jarv source on a Mac with macOS 14 or later.</li>' +
       '<li>Open Terminal, type <code>bash </code> with a space, drag <code>Launch.command</code> into Terminal, then press Return. The first build needs Apple’s Command Line Tools.</li>' +
-      '<li>Choose a project folder, check your CLI sign-ins, and start the pair. Calendar, voice, Daybook, and health connections are optional.</li></ol>' +
-      '<p class="subtext">The local build is a separate app. Use Data and backup to move your planner or workspaces to the Mac.</p>' +
+      '<li>Quit Jarv, move <b>Jarv.app</b> to Applications and open it there. For an individual Dock icon, use the top-left menu → <b>App shortcuts → Show in Finder</b>. Drag the icon to your Dock.</li></ol>' +
+      '<p class="subtext">The Mac and browser keep separate data. To continue on your Mac, transfer the sections you need with Data and backup. Save edited photos separately and keep the original videos.</p>' +
       '<div class="buttonrow"><a class="cta" id="pkgLink" href="Jarv.zip" download="Jarv.zip">' +
       ico('download') +
       'Download for Mac</a>' +
       '<a class="repository" href="' +
       sourceURL +
-      '" target="_blank" rel="noopener noreferrer">Private repository</a></div>',
+      '" target="_blank" rel="noopener noreferrer">GitHub reviews</a></div>',
     [['Data and backup', backups], done]
   );
   if (location.protocol === 'file:' || window.Terminal)
