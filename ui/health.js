@@ -153,7 +153,7 @@ function renderHealth() {
     '<div class="ringspan"><div class="rings">' +
     drawRings(row, limits) +
     '</div><div class="ringdata"></div></div></article>' +
-    '<article class="dashCard trend"></article></div><div class="metricgrid"></div>' +
+    '<article class="dashCard trend"></article></div><article class="dashCard targetTrack"></article><div class="metricgrid"></div>' +
     '<div class="healthNote"><span>' +
     ico('shield') +
     (example
@@ -242,6 +242,77 @@ function renderHealth() {
     $('.metricgrid', el).append(b);
   }
   trend($('.trend', el), history);
+  weeklyTarget($('.targetTrack', el), history, limits, select);
+}
+
+let targetKey = 'minutes';
+function weeklyTarget(card, history, limits, selectDay) {
+  const k = targetKey,
+    m = metrics[k],
+    target = limits[k],
+    data = targetProgress(history, k, healthDate, target);
+  card.style.setProperty('--tone', m.color);
+  card.innerHTML =
+    '<div class="targetCopy"><header><h3>Target history</h3><select class="select" aria-label="Weekly target metric">' +
+    dailyKeys.map((id) => '<option value="' + id + '">' + metrics[id].label + '</option>').join('') +
+    '</select></header>' +
+    '<p>' +
+    (data.recorded
+      ? '<b>' + data.hits + ' of ' + data.recorded + '</b> recorded days met your current target'
+      : 'No readings in these seven days') +
+    ' · ' +
+    measurement(k, target) +
+    ' ' +
+    m.unit +
+    '</p><small></small></div><div class="targetDates"></div>' +
+    '<button class="secondary planWorkout">' +
+    ico('calendar') +
+    'Plan a workout</button>';
+  const input = $('select', card);
+  input.value = k;
+  input.onchange = () => {
+    targetKey = input.value;
+    weeklyTarget(card, history, limits, selectDay);
+    $('select', card).focus({ preventScroll: true });
+  };
+  const change =
+    data.delta === null
+      ? 'No matched days a week earlier.'
+      : (data.delta > 0 ? '+' : data.delta < 0 ? '−' : '') +
+        Math.abs(data.delta).toLocaleString('en-US', { maximumFractionDigits: 1 }) +
+        ' ' +
+        m.unit +
+        ' per day vs. a week earlier · ' +
+        data.matched +
+        ' matched';
+  $('small', card).textContent = change + (healthDate === dayKey() ? ' · Today may be partial' : '');
+  for (const { day, reading } of data.days) {
+    const desc =
+      displayDay(day) +
+      ' · ' +
+      (reading ? measurement(k, reading.value) + ' ' + m.unit + ' · ' + reading.source : 'No reading');
+    const met = reading && reading.value >= target;
+    const button = make(
+      'button',
+      { title: desc, 'aria-label': desc, 'data-date': day },
+      '<span>' +
+        displayDay(day, { weekday: 'narrow' }) +
+        '</span>' +
+        '<span class="targetRing ' +
+        (!reading ? 'unrecorded' : met ? 'met' : '') +
+        '">' +
+        (met ? ico('check') : reading ? Number(day.slice(8)) : '–') +
+        '</span>'
+    );
+    button.style.setProperty('--pct', Math.min(100, (100 * (reading?.value || 0)) / target) + '%');
+    button.onclick = () => {
+      metric = k;
+      selectDay(day);
+      $('.targetTrack [data-date="' + day + '"]')?.focus({ preventScroll: true });
+    };
+    $('.targetDates', card).append(button);
+  }
+  on('.planWorkout', () => suggestTime('Workout', 30), card);
 }
 function toggleHealthDemo() {
   showSampleHealth = !showSampleHealth;

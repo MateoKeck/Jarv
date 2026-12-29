@@ -328,6 +328,25 @@ function pendingTotals(history, days, replace) {
   }
   return pending;
 }
+// Missing days do not count as zero. Compare the same weekdays a week apart.
+function targetProgress(history, key, until, target) {
+  const days = daysEnding(until, 7).map((day) => ({
+    day,
+    reading: history[day]?.[key],
+    prior: history[shiftDay(day, -7)]?.[key],
+  }));
+  const recorded = days.filter((d) => d.reading);
+  const matched = recorded.filter((d) => d.prior);
+  return {
+    days,
+    recorded: recorded.length,
+    hits: recorded.filter((d) => d.reading.value >= target).length,
+    matched: matched.length,
+    delta: matched.length
+      ? matched.reduce((sum, d) => sum + d.reading.value - d.prior.value, 0) / matched.length
+      : null,
+  };
+}
 function readState(v) {
   if (v?.version !== 1) throw Error('Unknown workspace format');
   const projects = readProjects(v.projects);
@@ -548,6 +567,7 @@ if (typeof module !== 'undefined' && module.exports)
     checkHealth,
     mergeTotals,
     pendingTotals,
+    targetProgress,
     extractTask,
     parseCommand,
   };

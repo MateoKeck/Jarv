@@ -1696,3 +1696,75 @@ body:not([data-scene]) #surface {
 .slotTimes .helptext {
   font-size: 0.92rem;
 }
+
+.dashCard.targetTrack {
+  margin-top: 1.1rem;
+  display: flex;
+  flex-direction: row;
+  gap: 1rem 2rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.targetCopy {
+  flex: 1 1 19rem;
+}
+.targetCopy header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem;
+}
+.targetCopy select {
+  width: auto;
+  font-size: 0.925rem;
+  height: 2.13rem;
+  padding-block: 0.25rem;
+}
+.targetCopy p {
+  color: var(--text);
+  margin: 0.46rem 0 0.22rem;
+  line-height: 1.45;
+}
+.targetCopy b,
+.targetCopy h3 {
+  color: var(--tone);
+}
+.targetCopy small {
+  color: var(--mute);
+  font-size: 0.88rem;
+}
+.targetDates {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  width: min(23rem, 100%);
+}
+.targetDates button {
+  padding: 0.24rem 0;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--mute);
+}
+.targetDates button:hover {
+  background: #ffffff13;
+}
+.targetRing {
+  width: min(2.45rem, 95%);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #1d2b38 54%, transparent 56%), conic-gradient(var(--tone) var(--pct), #ffffff23 0);
+  font-variant-numeric: tabular-nums;
+  color: white;
+  font-size: 0.83rem;
+}
+.targetRing.met {
+  color: var(--tone);
+}
+.targetRing.unrecorded {
+  border: 1px dashed #ffffff40;
+  background: none;
+  color: var(--mute);
+}
