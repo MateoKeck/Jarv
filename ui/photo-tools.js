@@ -96,6 +96,7 @@ async function readPhoto(url) {
 const photoData = (c) => c.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
 function setImage(p, cv, original = false) {
   const a = photoSessions.get(p);
+  if (a.busy) throw Error('Wait for the current photo request.');
   const n = 200 / Math.max(cv.width, cv.height);
   const thumb = photoCanvas(cv, cv.width * n, cv.height * n).toDataURL('image/jpeg', 0.86);
   a.undo = original ? null : a.current;
@@ -185,7 +186,9 @@ function applyLook(source, look) {
 }
 function reviewPhoto(p, cv, details) {
   const a = photoSessions.get(p),
-    current = a.current;
+    current = a.current,
+    revision = a.revision,
+    proposal = a.proposed;
   const b = sheet(
     'Review photo edit',
     '<p>' +
@@ -197,7 +200,7 @@ function reviewPhoto(p, cv, details) {
       [
         'Keep edit',
         () => {
-          if (photoSessions.get(p) !== a || a.current !== current)
+          if (!currentPhoto(p, a, revision) || a.proposed !== proposal)
             throw Error('The photo changed. Reopen the editor.');
           setImage(p, cv);
           hideSheet();
@@ -369,7 +372,10 @@ function drawPhoto(host, p) {
   on(
     '#photoClose',
     () => {
+      const revision = a.revision;
       const close = () => {
+        if (!currentPhoto(p, a, revision) || a.busy || a.proposed)
+          throw Error('The photo changed. Reopen the editor.');
         photoSessions.delete(p);
         drawPhoto(host, p);
       };

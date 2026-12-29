@@ -116,6 +116,7 @@ function showImageJob(root, p, a) {
   return true;
 }
 function photoPromptOptions(p, a) {
+  const revision = a.revision;
   const b = sheet(
     'AI photo edit',
     '<p>For changes like removing someone from the background, describe what to change and what to keep.</p>' +
@@ -138,10 +139,7 @@ function photoPromptOptions(p, a) {
         ? [
             'Review paid request',
             () => {
-              if (!a.prompt.trim()) throw Error('Enter an instruction first.');
-              if ([...photoSessions.values()].some((img) => img.busy))
-                throw Error('Wait for the current request.');
-              return runPhotoPrompt(p, a, selection());
+              return runPhotoPrompt(p, a, revision, selection());
             },
             'primary',
           ]
@@ -153,11 +151,15 @@ function photoPromptOptions(p, a) {
   text.oninput = () => {
     a.prompt = text.value;
     const other = $('#photoAsk');
-    if (other) other.value = text.value;
+    if (other && studio.post === p && currentPhoto(p, a, revision)) other.value = text.value;
   };
   const selection = mac ? paintPromptMask(b, a.current) : null;
 }
-async function runPhotoPrompt(p, a, selection) {
+async function runPhotoPrompt(p, a, revision, selection) {
+  if (!currentPhoto(p, a, revision) || a.proposed)
+    throw Error('The photo changed. Reopen AI edit options. Nothing was sent.');
+  if (!a.prompt.trim()) throw Error('Enter an instruction first.');
+  if ([...photoSessions.values()].some((img) => img.busy)) throw Error('Wait for the current request.');
   const source = a.current;
   const args = { png: photoData(source), prompt: a.prompt.trim() };
   if (selection) args.mask = providerMask(selection);
@@ -169,6 +171,10 @@ async function runPhotoPrompt(p, a, selection) {
     const png = await api('photoPrompt', args);
     if (!png) return;
     const result = await readPhoto('data:image/png;base64,' + png);
+    if (!currentPhoto(p, a, revision))
+      throw Error(
+        'The source photo changed. The result was not applied. Check provider charges before retrying.'
+      );
     const details = selection
       ? 'AI pixels were resized to the original working frame and applied only to the painted area. Check alignment and edges.'
       : 'Full-frame AI edit. Inspect the subject, dimensions and background carefully.';
