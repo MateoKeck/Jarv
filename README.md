@@ -153,7 +153,18 @@ For a larger change such as removing a person, open **AI edit options** on the M
 - `bash scripts/check.sh` runs Node, Python and C tests, plus Swift summary checks if Swift is installed.
 - `bash Launch.command --build-only` compiles the desktop. `bash Launch.command --smoke` tests the focused apps, scoped photo edits, storage and PTYs with a throwaway desktop and `/bin/echo` standing in for the three providers. It renders two synthetic clips and checks the exported dimensions, colors, sound track and overwrite protection.
 - `bash scripts/check-ios.sh` builds an unsigned iPhone simulator target with Xcode. Testing permissions, dictation, real agents and HealthKit requires your own devices and accounts.
-- The Apple CI workflow checks out the exact PR commit. A missing checkout can mean the runner never started. Open the run and inspect the job log. A source branch starting with `intel/` requests an Intel Mac first. All other branches start on Apple Silicon. On the second attempt the workflow requests the other architecture. Subsequent attempts return to the initial choice. All attempts run the same required tests. Previously submitted workflows retain their original configuration.
+- The [Apple CI workflow](.github/workflows/verify.yml) checks out the PR commit. Check the [Mac runner table](#which-mac-runs-the-build) below before retrying a job.
 - Push changes to a branch with an open pull request. `.coderabbit.yaml` enables automatic and incremental reviews, including draft PRs, with automatic pauses disabled. Grant the CodeRabbit GitHub app access to this repository and check that the bot reports on the latest commit. A direct push without a PR does not trigger this review.
 - For a sequence of dependent PRs, follow the dependency links in their descriptions. Start with the PR targeting the default branch. Preserve commit history with a merge commit. Before each subsequent merge, retarget the next PR to the default branch if necessary and confirm its diff, checks and review. Skip any verification-only drafts.
 - The vendored terminal and fit addon are xterm.js 6.0.0 and addon-fit 0.11.0. Their licenses and the bundled font licenses are beside the assets under `ui/`.
+
+### Which Mac runs the build?
+
+The [prefix check ignores letter case](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#startswith). `intel/fix` and `INTEL/fix` both request Intel first.
+
+| Source branch prefix | First attempt | Second attempt | Third and later attempts |
+| --- | --- | --- | --- |
+| `intel/` in any letter case | Intel | Apple Silicon | Intel |
+| All other branches | Apple Silicon | Intel | Apple Silicon |
+
+The runner labels are `macos-15-intel` for Intel and `macos-15` for Apple Silicon. Each attempt requests the same tests. An older run uses the workflow from its original revision.
