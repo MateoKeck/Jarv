@@ -62,10 +62,17 @@ async function checkDesktop() {
     await askJarvis('How did I sleep?');
     if (!$('#answer').textContent.includes('6h 30m')) return 'Sleep query failed';
     goArea('health');
-    const closing = window.jarvFlush();
-    await Promise.resolve();
-    S.name = 'Save during quit';
-    if (!(await closing)) return 'Save failed';
+    if (!(await flushState())) return 'Could not drain pending saves';
+    // Call the async writer directly. Its first native save starts before it
+    // yields. Change the state in the same turn, before the bridge can reply.
+    S.name = 'First snapshot';
+    const writing = persistLatest();
+    S.name = 'Edited during save';
+    if (!(await writing)) return 'Could not save concurrent edit';
+    // Read the actual file before jarvFlush gets a chance to write anything.
+    if (JSON.parse((await api('boot')).data).name !== 'Edited during save') return 'Concurrent edit was lost';
+    S.name = 'Final edit';
+    if (!(await window.jarvFlush())) return 'Final save failed';
     const saved = readState(JSON.parse((await api('boot')).data));
     if (saved.name !== S.name || saved.projects.length !== 5 || !$('#healthSpace').querySelector('svg'))
       return 'Round trip failed';
