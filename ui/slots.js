@@ -63,6 +63,8 @@ function suggestTime(title = 'Focus block', duration = 25, task = null, project 
   const fieldLength = $('#blockLength', body),
     box = $('.slotTimes', body);
   let checking = false;
+  let usedCalendar = false;
+  const incomplete = () => calendarOn && agenda.length >= 300;
   const available = () =>
     findTimes(
       dayKey(),
@@ -75,7 +77,13 @@ function suggestTime(title = 'Focus block', duration = 25, task = null, project 
     );
   function choose(slot) {
     if (!fieldLength.validity.valid) throw Error('Choose a length from 1 to 480 minutes.');
-    if (slot && (checking || !available().some((t) => t.start === slot.start && t.end === slot.end))) {
+    if (
+      slot &&
+      (checking ||
+        incomplete() ||
+        usedCalendar !== calendarOn ||
+        !available().some((t) => t.start === slot.start && t.end === slot.end))
+    ) {
       draw();
       throw Error('That suggestion changed. Choose a new time.');
     }
@@ -86,6 +94,7 @@ function suggestTime(title = 'Focus block', duration = 25, task = null, project 
     });
   }
   function draw() {
+    usedCalendar = calendarOn;
     box.replaceChildren();
     const p = make('p', { class: 'helptext' });
     box.append(p);
@@ -97,7 +106,7 @@ function suggestTime(title = 'Focus block', duration = 25, task = null, project 
       ? 'Checked timed Jarv tasks and all events from Apple Calendar, including all-day events.'
       : 'Calendar unavailable. These suggestions check timed Jarv tasks only.';
     if (!fieldLength.validity.valid) return;
-    if (calendarOn && agenda.length >= 300) {
+    if (incomplete()) {
       p.textContent = 'Your calendar may be incomplete. Check it directly and pick a time.';
       return;
     }
