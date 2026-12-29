@@ -13,6 +13,8 @@ typedef struct {
 } JarvChild;
 void jarv_stop(JarvChild *child);
 // 1: reaped, 0: running or in the stop grace period, -1: no longer our child.
+// With wait != 0, drain output or close the master first. A Mac child can
+// be waiting for the last bytes to be read even while exiting.
 int jarv_reap(JarvChild *child, int *status, int wait);
 
 #endif

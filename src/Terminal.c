@@ -73,6 +73,23 @@ int jarv_spawn(const char *kind, const char *file, const char *folder,
         sigset_t mask;
         sigemptyset(&mask);
         sigprocmask(SIG_SETMASK, &mask, NULL);
+#ifdef __APPLE__
+        // On Darwin, closing the last slave descriptor can discard output.
+        // Touch the child's controlling tty so exit waits for a reader.
+        // The kernel keeps this reference after close and across exec.
+        // See https://bugs.ruby-lang.org/issues/20682
+        int tty;
+        do {
+            tty = open("/dev/tty", O_WRONLY | O_CLOEXEC);
+        } while (tty < 0 && errno == EINTR);
+        if (tty < 0) {
+            const char reason[] = "Unable to attach the terminal. Start a new session.\n";
+            ssize_t printed = write(STDERR_FILENO, reason, sizeof(reason) - 1);
+            (void)printed;
+            _exit(126);
+        }
+        close(tty);
+#endif
         if (chdir(folder) == 0) execve(file, (char *const *)args, envp);
         const char msg[] = "Unable to start here. Check the folder, CLI path and permissions.\n";
         ssize_t ignored = write(STDERR_FILENO, msg, sizeof(msg) - 1);

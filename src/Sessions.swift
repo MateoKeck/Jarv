@@ -165,12 +165,14 @@ final class Sessions: NSObject {
     func stopAll() {
         timer?.invalidate()
         timer = nil
-        for s in live.values { s.stop() }
-        // Deadlines run together. Only block the run loop during shutdown.
+        // Shutdown discards pending output. Once the timer has stopped,
+        // a child draining its tty cannot exit until the master closes.
         for s in live.values {
-            s.reap(wait: true)
+            s.stop()
             close(s.fd)
         }
+        // Deadlines run together. Only block the run loop during shutdown.
+        for s in live.values { s.reap(wait: true) }
         live.removeAll()
     }
 }

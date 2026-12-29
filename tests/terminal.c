@@ -135,7 +135,9 @@ int main(int argc, char *argv[]) {
     close(fd);
     int pid = jarv_spawn("codex", "/missing-cli", "/", 0, "", envp, 24, 80, &fd);
     JarvChild missing = {.pid = pid};
-    assert(pid > 1 && jarv_reap(&missing, &status, 1) == 1 && status == 127);
+    assert(pid > 1);
+    expect(fd, "Unable to start here.");
+    assert(jarv_reap(&missing, &status, 1) == 1 && status == 127);
     close(fd);
     run(file, "claude", 0, "ready plan", 0);
     run(file, "claude", 1, "ready default", 0);
