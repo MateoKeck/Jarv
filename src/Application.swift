@@ -32,8 +32,9 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     var ready = false
     var notification: Payload?
     var pendingView: DesktopView?
-    private(set) var quitCheck = false
-    private var canQuit = false
+    private enum QuitState { case idle, checking, approved, forced }
+    private var quitState = QuitState.idle
+    var quitCheck: Bool { quitState != .idle }
     private var allowedInitialLoad = true
     private var shortcut: NSStatusItem?
 
@@ -120,11 +121,11 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         print("error: \(message)")
         exit(1)
         #else
+        quitState = .forced
         let alert = NSAlert()
         alert.messageText = "Could not open Jarv"
         alert.informativeText = message
         alert.runModal()
-        canQuit = true
         NSApp.terminate(nil)
         #endif
     }
@@ -157,26 +158,32 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if canQuit || !ready { return .terminateNow }
-        guard !quitCheck, !mediaBlocksQuit() else { return .terminateCancel }
-        quitCheck = true
+        if quitState == .forced { return .terminateNow }
+        // Check even on reentry from terminate() after the final flush.
+        if mediaBlocksQuit() {
+            if quitState == .approved { quitState = .idle }
+            return .terminateCancel
+        }
+        if quitState == .approved || !ready { return .terminateNow }
+        guard !quitCheck else { return .terminateCancel }
+        quitState = .checking
         voice.stop()
         send(["kind": "blur"])
         if sessions.count > 0 && !confirmQuit("Quit and end \(sessions.count) active sessions?",
                          "Minimize Jarv to keep your processes running. Terminal screens are not saved.") {
-            quitCheck = false
+            if quitState == .checking { quitState = .idle }
             return .terminateCancel
         }
         web.callAsyncJavaScript("return await window.jarvFlush()", arguments: [:], in: nil, in: .page) { [weak self] result in
             guard let self else { return }
-            defer { if !self.canQuit { self.quitCheck = false } }
-            guard !self.mediaBlocksQuit() else { return }
+            defer { if self.quitState == .checking { self.quitState = .idle } }
+            guard self.quitState == .checking, !self.mediaBlocksQuit() else { return }
             var saved = false
             if case .success(let value) = result { saved = (value as? Bool) == true }
             if saved || self.confirmQuit("Quit without saving all edits?", "Cancel to save edited photos as PNGs in Creator Studio or export recent changes from Data and backup.") {
                 // The modal alert can run the main loop while awaiting a decision.
-                guard !self.mediaBlocksQuit() else { return }
-                self.canQuit = true
+                guard self.quitState == .checking, !self.mediaBlocksQuit() else { return }
+                self.quitState = .approved
                 sender.terminate(nil)
             }
         }

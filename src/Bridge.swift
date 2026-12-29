@@ -43,7 +43,11 @@ extension Desktop: WKScriptMessageHandlerWithReply {
         case "choose": return try files.chooseJSON()
         case "zip": return try await importer.read(resources)
         case "marketGet": return try await feeds.get(m)
-        case "reel": return try await reels.call(m)
+        case "reel":
+            if quitCheck && (m["verb"] as? String) == "save" {
+                throw Problem("Cancel quitting before starting an MP4 export.")
+            }
+            return try await reels.call(m)
         case "photoOpen": return try PhotoEditor.choose()
         case "photoSave": return try PhotoEditor.save(m)
         case "photoPrompt":

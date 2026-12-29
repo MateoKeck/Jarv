@@ -36,8 +36,9 @@ struct ReelFile {
 final class ReelEngine: NSObject, NSWindowDelegate {
     private var files = [String: ReelFile]()
     private var window: NSWindow?
-    private var busy = false
-    private(set) var exporting = false
+    private var operation: String?
+    // Protect the assembly and save panel as well as the actual render.
+    var exporting: Bool { operation == "save" || session != nil }
     private var session: AVAssetExportSession?
     private var cancelled = false
 
@@ -56,10 +57,10 @@ final class ReelEngine: NSObject, NSWindowDelegate {
             stopExport()
             return true
         }
-        guard !busy else { throw Problem("Finish the current reel operation first.") }
-        busy = true
+        guard operation == nil else { throw Problem("Finish the current reel operation first.") }
+        operation = verb
         cancelled = false
-        defer { busy = false }
+        defer { operation = nil }
         switch verb {
         case "choose":
             let picker = NSOpenPanel()
@@ -84,7 +85,7 @@ final class ReelEngine: NSObject, NSWindowDelegate {
                 picker.allowedContentTypes = [.mpeg4Movie]
                 picker.nameFieldStringValue = "Reel.mp4"
                 picker.message = "Choose a new filename. Existing files will be left alone."
-                guard picker.runModal() == .OK, let output = picker.url else { return false }
+                guard picker.runModal() == .OK, !cancelled, let output = picker.url else { return false }
                 return try await render(movie, cuts, output)
             }
         default: throw Problem("Unknown reel operation.")
@@ -210,7 +211,6 @@ final class ReelEngine: NSObject, NSWindowDelegate {
         defer {
             try? fs.removeItem(at: dir)
             session = nil
-            exporting = false
         }
         task.outputURL = temp
         task.outputFileType = .mp4
@@ -218,7 +218,6 @@ final class ReelEngine: NSObject, NSWindowDelegate {
         task.metadata = []
         task.shouldOptimizeForNetworkUse = true
         session = task
-        exporting = true
         await task.export()
         if cancelled || task.status == .cancelled { return false }
         guard task.status == .completed else {
