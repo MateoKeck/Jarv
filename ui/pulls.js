@@ -3,6 +3,25 @@
 const validRepo = (s) =>
   typeof s === 'string' && /^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/i.test(s) && !/\/\.{1,2}$/.test(s);
 
+// A green rollup can include a skipped review or a workflow named CodeRabbit.
+// Only a known completion from the actual GitHub App counts as finished.
+function reviewCoverage(list) {
+  const rows = list?.nodes?.filter(Boolean) || [];
+  if (list && list.totalCount !== rows.length) return 'Incomplete check list';
+  const jobs = rows.filter(
+    (j) => j.checkSuite?.app?.slug === 'coderabbitai' && /^coderabbit(?:ai)?$/i.test(j.name)
+  );
+  if (!jobs.length) return 'No verified bot check';
+  if (jobs.length > 1) return 'Multiple checks · inspect on GitHub';
+  const j = jobs[0];
+  if (j.status !== 'COMPLETED') return 'Pending';
+  if (/rate limit|review limit/i.test(j.title)) return 'Rate limited';
+  if (j.conclusion === 'SUCCESS' && /^(?:finished|review completed)$/i.test(j.title?.trim()))
+    return 'Finished';
+  if (j.conclusion === 'SKIPPED' || /skipped/i.test(j.title)) return 'Skipped';
+  return 'Review unconfirmed · inspect on GitHub';
+}
+
 function readPulls(payload, repo, expanded = false) {
   const source = payload?.data?.repository,
     list = source?.pullRequests;
@@ -48,6 +67,7 @@ function readPulls(payload, repo, expanded = false) {
       head: pr.headRefOid,
       draft: pr.isDraft === true,
       changes: pr.reviewDecision === 'CHANGES_REQUESTED',
+      review: reviewCoverage(rollup?.contexts),
       ci,
       checks,
       total,
@@ -91,7 +111,7 @@ async function refreshPull(p, force = false, expanded = false) {
     previous = pullStates.get(p.id);
   if (!mac || !repo || previous?.busy || (!force && previous?.at && Date.now() - previous.at < pullsTTL))
     return;
-  const s = { busy: true, repo, expanded };
+  const s = { busy: true, repo, expanded, filter: previous?.filter || 'all' };
   pullStates.set(p.id, s);
   updatePull(p);
   try {
@@ -215,7 +235,25 @@ function pullView(p, host) {
       displayTime(new Date(state.at)) +
       '. Checks refer to the displayed commit. A passing CodeRabbit check can still have findings.'
   );
-  for (const pr of state.rows) {
+  if (!state.rows.length) return;
+  const unconfirmed = state.rows.filter((pr) => pr.review !== 'Finished');
+  const failed = state.rows.filter((pr) => pr.ci === 'failed');
+  const filter = make('select', { class: 'select prFilter', 'aria-label': 'Filter loaded PRs' });
+  filter.append(
+    new Option('All loaded PRs · ' + state.rows.length, 'all'),
+    new Option('CodeRabbit unconfirmed · ' + unconfirmed.length, 'review'),
+    new Option('Failed checks · ' + failed.length, 'failed')
+  );
+  filter.value = state.filter || 'all';
+  filter.onchange = () => {
+    state.filter = filter.value;
+    pullView(p, host);
+    $('.prFilter', host)?.focus({ preventScroll: true });
+  };
+  root.append(filter);
+  const shown = filter.value === 'review' ? unconfirmed : filter.value === 'failed' ? failed : state.rows;
+  if (!shown.length) note('No matches among the PRs loaded here.');
+  for (const pr of shown) {
     const item = make(
       'article',
       { class: 'island pritem' },
@@ -233,16 +271,10 @@ function pullView(p, host) {
         '</h3>'
     );
     root.append(item);
-    const cr = pr.checks.filter((check) => /^coderabbit(\b|ai)/i.test(check.name));
     const checks = [
       pr.draft ? 'Draft' : '',
       pr.changes ? 'Changes requested' : '',
-      'CodeRabbit · ' +
-        (cr.length
-          ? cr.map((c) => c.result).join(', ')
-          : pr.total > pr.checks.length
-            ? 'check list incomplete'
-            : 'not reported'),
+      'CodeRabbit · ' + pr.review,
     ].filter(Boolean);
     note(checks.join(' · '), item);
     if (pr.checks.length) {

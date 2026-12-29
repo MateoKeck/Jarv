@@ -43,7 +43,7 @@ struct GitHubRepo {
                           nodes {
                             __typename
                             ... on StatusContext { context state }
-                            ... on CheckRun { name status conclusion }
+                            ... on CheckRun { name status conclusion title checkSuite { app { slug } } }
                           }
                         }
                       }
