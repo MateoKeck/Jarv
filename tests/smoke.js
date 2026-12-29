@@ -1,4 +1,70 @@
 // Evaluated by WebKit against a fresh, throwaway desktop in --smoke only.
+function checkFocusedApps() {
+  const views = {
+    station: '#stage',
+    jarvis: '#assistantSpace',
+    health: '#healthSpace',
+    markets: '#marketSpace',
+    creator: '#creatorSpace',
+  };
+  for (const view of Object.keys(views)) {
+    if (!openView(view) || entryView() !== view || getComputedStyle($('#switcher')).display !== 'none')
+      throw Error('App launcher failed for ' + view);
+    for (const [other, selector] of Object.entries(views)) {
+      if ($(selector).hidden !== (other !== view)) throw Error('Incorrect visibility for ' + other);
+    }
+  }
+  if (!openView('brief') || !$('#briefPage h1')) throw Error('No daily brief');
+
+  // Exercise the XML parser with invented observations. No account or feed request.
+  const xml =
+    '<feed xmlns="http://www.w3.org/2005/Atom" xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices">' +
+    '<entry><d:NEW_DATE>2025-01-02</d:NEW_DATE><d:BC_2YEAR>3</d:BC_2YEAR><d:BC_10YEAR>4</d:BC_10YEAR></entry>' +
+    '<entry><d:NEW_DATE>2025-01-03</d:NEW_DATE><d:BC_2YEAR>3</d:BC_2YEAR><d:BC_10YEAR>4.05</d:BC_10YEAR></entry>' +
+    '</feed>';
+  S.markets = Market.apply(S.markets, parYields(xml, '202501'), 'US Treasury');
+  marketDemo = false;
+  openView('markets');
+  $('#marketSpace [data-view="call"]').click();
+  $('#newRecap').click();
+  if (!$('#deskNotes').value.includes('steepened by 5.0 bp') || !S.markets.sheet.includes('2025-01-03'))
+    throw Error('Missing dated curve movement');
+
+  openView('creator');
+  createDraft('reel');
+  const p = S.posts[0];
+  $('#postCaption').value = 'Synthetic caption';
+  $('#postCaption').oninput();
+  applyCuts(p, {
+    ...p.reel,
+    clips: [{ id: uid(), name: 'sample.mp4', size: 1024, ms: 5000, start: 0, end: 3000, pos: 50 }],
+  });
+  $('#cutText').value = 'Use the middle';
+  $('#reelFrame').value = 'fit';
+  $('#reelFrame').onchange();
+  if ($('#cutText').value !== 'Use the middle' || document.activeElement !== $('#reelFrame'))
+    throw Error('Editing the frame lost a draft or keyboard focus');
+  if (!$('#relinkClips') || !$('#saveReel').disabled) throw Error('Export allowed with no original');
+  openView('markets');
+  if ($('#deskNotes').value !== S.markets.sheet) throw Error('Switching apps lost the call sheet');
+  openView('creator');
+  if ($('#postCaption').value !== 'Synthetic caption') throw Error('Switching apps lost the caption');
+}
+
+function checkMaskedEdit() {
+  const block = (color, width) => {
+    const c = make('canvas', { width: 2, height: 1 });
+    const brush = c.getContext('2d');
+    brush.fillStyle = color;
+    brush.fillRect(0, 0, width, 1);
+    return c;
+  };
+  // The provider changed both pixels. Only the selected one may reach the result.
+  const result = selectedResult(block('#ff0000', 2), block('#0000ff', 2), block('#ffffff', 1));
+  const row = result.getContext('2d').getImageData(0, 0, 2, 1).data;
+  if (Array.from(row).join() !== '0,0,255,255,255,0,0,255') throw Error('Selection boundary failed');
+}
+
 async function checkDesktop() {
   try {
     if (!mac || storageLocked || !window.Terminal || !window.FitAddon) return 'Boot / vendor scripts';
@@ -61,6 +127,8 @@ async function checkDesktop() {
     if (S.health[date].sleep.value !== 6.5) return 'Replace retry failed';
     await askJarvis('How did I sleep?');
     if (!$('#answer').textContent.includes('6h 30m')) return 'Sleep query failed';
+    checkFocusedApps();
+    checkMaskedEdit();
     goArea('health');
     if (!(await flushState())) return 'Could not drain pending saves';
     // Call the async writer directly. Its first native save starts before it
@@ -76,6 +144,12 @@ async function checkDesktop() {
     const saved = readState(JSON.parse((await api('boot')).data));
     if (saved.name !== S.name || saved.projects.length !== 5 || !$('#healthSpace').querySelector('svg'))
       return 'Round trip failed';
+    if (
+      saved.posts[0]?.ig.caption !== 'Synthetic caption' ||
+      saved.posts[0]?.reel.mode !== 'fit' ||
+      saved.markets.sheet !== S.markets.sheet
+    )
+      return 'App drafts failed to persist';
     return 'OK';
   } catch (e) {
     return 'Smoke: ' + String(e?.message || e);
