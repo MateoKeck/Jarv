@@ -19,10 +19,26 @@ function begin(total) {
 }
 
 test('an older page adds distinct PRs without changing prior commits or their check time', () => {
-  const first = begin(63);
+  const newest = page(1, 60, 63, 'A');
+  const pr = newest.data.repository.pullRequests.nodes[0];
+  const bot = {
+    name: 'CodeRabbit',
+    status: 'COMPLETED',
+    conclusion: 'SUCCESS',
+    title: 'Finished',
+    checkSuite: { app: { slug: 'coderabbitai' } },
+  };
+  const statusCheckRollup = { state: 'SUCCESS', contexts: { totalCount: 1, nodes: [bot] } };
+  pr.commits = { nodes: [{ commit: { oid: pr.headRefOid, statusCheckRollup } }] };
+  const first = { repo, expanded: true, at: 1234, ...readPulls(newest, repo, true) };
+  const before = { ...first.rows[0], checks: first.rows[0].checks.map((check) => ({ ...check })) };
+  assert.equal(before.head, pr.headRefOid);
+  assert.deepEqual(before.checks, [{ name: 'CodeRabbit', result: 'success' }]);
+  assert.equal(before.review, 'Finished');
   const last = joinPullPage(first, page(61, 3, 63, null));
   assert.equal(last.rows.length, 63);
   assert.equal(last.rows[0], first.rows[0]);
+  assert.deepEqual(last.rows[0], before);
   assert.equal(last.rows.at(-1).number, 63);
   assert.equal(last.rows.at(-1).review, 'No verified bot check');
   assert.equal(first.rows.length, 60);
