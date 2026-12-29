@@ -170,6 +170,13 @@ async function connections() {
         ],
         ['shell', 'Coding tools', 'Claude Code, Codex and CodeRabbit', 'Manage', agentSettings],
         [
+          'pulls',
+          'GitHub',
+          'Open pull requests · one repository per workspace',
+          'Manage',
+          () => linkGitHub(proj()),
+        ],
+        [
           'timer',
           'Briefing and task alerts',
           alertsOn ? 'Mac notifications enabled' : 'In-app cues only',
@@ -481,6 +488,7 @@ function updateDeck() {
 
 const commandExamples = [
   'Give me my morning briefing',
+  'Check my pull requests',
   'What’s on my calendar?',
   'Remind me to review Daybook tomorrow at 9 am',
   'Add a habit Read',
@@ -606,6 +614,7 @@ function navigateTo(text) {
   else if (key === 'health' || key === 'fitness') goArea('health');
   else if (key === 'agenda' || key === 'calendar') return askJarvis('agenda');
   else if (key === 'coderabbit') reveal('coderabbit');
+  else if (['github', 'pull requests', 'prs'].includes(key)) reveal('pulls');
   else if (p) switchWorkspace(p.id);
   else if (['claude', 'codex', 'claude code'].includes(key)) reveal(key === 'codex' ? 'codex' : 'claude');
   else

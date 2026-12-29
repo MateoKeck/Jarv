@@ -2087,3 +2087,57 @@ select option {
     background-color: rgba(var(--material), 0.97) !important;
   }
 }
+
+.pullbody,
+.pritem {
+  overflow-wrap: anywhere;
+}
+.pullbody header,
+.pritem header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.46rem;
+}
+.pullbody h2,
+.pritem h3 {
+  margin: 0;
+  line-height: 1.35;
+  font-size: 1.07rem;
+}
+.pritem h3 {
+  margin-top: 0.6rem;
+}
+.pullbody p {
+  margin: 0.75rem 0;
+  line-height: 1.55;
+  font-size: 0.925rem;
+}
+.pritem {
+  margin: 0.8rem 0 0;
+}
+.pritem .buttonrow {
+  margin-top: 1rem;
+}
+.pritem details {
+  font-size: 0.93rem;
+}
+.pritem summary {
+  cursor: pointer;
+}
+.prState {
+  padding: 0.25rem 0.52rem;
+  background: #1319248c;
+  color: #e4e8f6;
+  border-radius: 0.4rem;
+  font-size: 0.885rem;
+}
+.prState.failed {
+  color: #ffc4b2;
+}
+.prState.passed {
+  color: #b3ffd8;
+}
+.prState.pending {
+  color: #ffee93;
+}

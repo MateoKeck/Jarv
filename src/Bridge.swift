@@ -62,6 +62,21 @@ extension Desktop: WKScriptMessageHandlerWithReply {
             try sessions.requireIdle(id)
             if name == "folder" { return try files.chooseFolder(id) }
             try files.forget(id)
+            github.cancel(id)
+        case "linkRepo":
+            let id = try m.id("project")
+            let repo = try m.string("repo", limit: 140)
+            try files.setRepository(repo, for: id)
+            github.cancel(id)
+        case "pulls", "openPull":
+            let id = try m.id("project")
+            let repo = try GitHubRepo(m.string("repo", limit: 140))
+            guard files.paths.repositories?[id] == repo.fullName else {
+                throw Problem("Link this workspace to a GitHub repository first.")
+            }
+            if name == "pulls" { return try await github.load(id, repo: repo) }
+            guard let number = m["number"] as? Int, let url = repo.pull(number),
+                  NSWorkspace.shared.open(url) else { throw Problem("Couldn’t open this pull request.") }
         case "start":
             guard ready else { throw Problem("Wait for the desktop to load.") }
             try sessions.start(m, files: files)
@@ -96,6 +111,7 @@ extension Desktop: WKScriptMessageHandlerWithReply {
         case "claude": address = "https://code.claude.com/docs/en/setup"
         case "codex": address = "https://developers.openai.com/codex/cli/"
         case "coderabbit": address = "https://docs.coderabbit.ai/cli"
+        case "github": address = "https://cli.github.com/"
         case "daybook" where daybook.connected: address = Daybook.address
         default: throw Problem("That link is unavailable.")
         }

@@ -35,6 +35,7 @@ const names = {
   tasks: 'Tasks',
   prompts: 'Prompts',
   activity: 'All sessions',
+  pulls: 'Pull requests',
   both: 'Both agents',
 };
 const small = () => window.innerWidth <= 760;
@@ -44,6 +45,7 @@ const sourceURL = 'https://github.com/MateoKeck/Jarv/tree/coding-station';
 const storageKey = 'jarv.desktop.v1';
 let S = fresh(),
   folders = {},
+  watched = {},
   nativeEntry = '',
   binaries = {},
   menuButton = null,
@@ -104,6 +106,7 @@ async function initStorage() {
     if (mac) {
       const state = await api('boot');
       folders = state.folders;
+      watched = state.repositories || {};
       nativeEntry = state.openView || '';
       binaries = state.binaries;
       raw = state.data;

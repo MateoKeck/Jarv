@@ -37,6 +37,8 @@ extension Dictionary where Key == String, Value == Any {
 struct Paths: Codable {
     var folders: [String: String] = [:]
     var overrides: [String: String] = [:]
+    // Kept out of portable backups. Optional for desktops saved before 1.1.
+    var repositories: [String: String]?
 }
 
 @MainActor
@@ -108,7 +110,8 @@ final class Files {
     func boot() throws -> Payload {
         let url = root.appendingPathComponent("state.json")
         let data = fs.fileExists(atPath: url.path) ? try utf8(url) : ""
-        return ["data": data, "folders": paths.folders, "binaries": binaries]
+        return ["data": data, "folders": paths.folders, "binaries": binaries,
+                "repositories": paths.repositories ?? [:]]
     }
 
     func save(_ text: String) throws {
@@ -151,6 +154,19 @@ final class Files {
     func forget(_ project: String) throws {
         var next = paths
         next.folders.removeValue(forKey: project)
+        next.repositories?.removeValue(forKey: project)
+        try update(next)
+    }
+
+    func setRepository(_ name: String, for project: String) throws {
+        let repo: GitHubRepo? = name.isEmpty ? nil : (try GitHubRepo(name))
+        var next = paths
+        var links = paths.repositories ?? [:]
+        if let repo, links.contains(where: { $0.key != project && $0.value.lowercased() == repo.fullName.lowercased() }) {
+            throw Problem("This repository is already linked to another workspace.")
+        }
+        links[project] = repo?.fullName
+        next.repositories = links
         try update(next)
     }
 

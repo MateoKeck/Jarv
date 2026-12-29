@@ -4,7 +4,7 @@ const agents = ['claude', 'codex'];
 const namedCLIs = [...agents, 'coderabbit'];
 const terminals = [...namedCLIs, 'shell', 'aux'];
 const appViews = ['station', 'jarvis', 'health'];
-const kinds = [...terminals, 'notes', 'tasks', 'prompts', 'activity'];
+const kinds = [...terminals, 'notes', 'tasks', 'prompts', 'activity', 'pulls'];
 const targets = [...agents, 'both'];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
 const two = (n) => String(n).padStart(2, '0');
@@ -466,6 +466,8 @@ function parseCommand(text) {
     .trim();
   let m;
   const action = (kind, body = '') => ({ kind, body });
+  if (/^(?:check (?:my )?(?:prs|pull requests)|github status|are my builds passing)[.!?]?$/i.test(t))
+    return action('open', 'pull requests');
   if (/^(?:(?:open|show|run) code ?rabbit(?: review)?|review my changes)[.!?]?$/i.test(t))
     return action('open', 'coderabbit');
   if ((m = t.match(/^(?:ask )?daybook(?: to)?[: ,]+(.+)/is))) return action('daybook', m[1]);

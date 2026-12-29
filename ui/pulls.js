@@ -1,0 +1,259 @@
+'use strict';
+// Only the native GitHub bridge makes requests. This status view has no write path.
+const validRepo = (s) =>
+  typeof s === 'string' && /^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/i.test(s) && !/\/\.{1,2}$/.test(s);
+
+function readPulls(payload, repo) {
+  const source = payload?.data?.repository,
+    list = source?.pullRequests;
+  if (
+    !validRepo(repo) ||
+    payload?.errors?.length ||
+    source?.nameWithOwner?.toLowerCase() !== repo.toLowerCase() ||
+    !Array.isArray(list?.nodes) ||
+    !Number.isInteger(list.totalCount) ||
+    list.totalCount < list.nodes.length ||
+    list.nodes.length > 12
+  )
+    throw Error('GitHub returned an incomplete response. Check the repository name and access.');
+  const rows = list.nodes.map((pr) => {
+    if (
+      !Number.isInteger(pr?.number) ||
+      pr.number < 1 ||
+      pr.number > 2147483647 ||
+      typeof pr.title !== 'string' ||
+      !/^[a-f0-9]{40}$/.test(pr.headRefOid)
+    )
+      throw Error('GitHub returned an invalid pull request.');
+    const commit = pr.commits?.nodes?.[0]?.commit;
+    const rollup = commit?.oid === pr.headRefOid ? commit.statusCheckRollup : null;
+    const checks = (rollup?.contexts?.nodes || []).filter(Boolean).map((job) => ({
+      name: String(job.name || job.context || 'Unnamed check').slice(0, 128),
+      result: String(job.conclusion || job.status || job.state || 'unknown')
+        .toLowerCase()
+        .replaceAll('_', ' '),
+    }));
+    const total = rollup?.contexts?.totalCount || 0;
+    const state = total > 0 && checks.length ? rollup.state : '';
+    const ci = ['FAILURE', 'ERROR'].includes(state)
+      ? 'failed'
+      : ['PENDING', 'EXPECTED'].includes(state)
+        ? 'pending'
+        : state === 'SUCCESS'
+          ? 'passed'
+          : 'unknown';
+    return {
+      number: pr.number,
+      title: pr.title.slice(0, 220),
+      head: pr.headRefOid,
+      draft: pr.isDraft === true,
+      changes: pr.reviewDecision === 'CHANGES_REQUESTED',
+      ci,
+      checks,
+      total,
+    };
+  });
+  return { total: list.totalCount, rows };
+}
+
+function pullGoal(repo, pr) {
+  if (!validRepo(repo) || !/^[a-f0-9]{40}$/.test(pr.head) || !Number.isInteger(pr.number) || pr.number < 1)
+    throw Error('Refresh the pull request first.');
+  // PR titles, logs and reviewer text are untrusted. Never insert them into agent instructions.
+  return (
+    'Investigate ' +
+    repo +
+    ' PR #' +
+    pr.number +
+    ' at ' +
+    pr.head +
+    '. ' +
+    'First verify the repository and commit. Stop and report if they differ. Identify any failing checks or requested changes. ' +
+    'Distinguish runner failures from test failures. Propose the smallest fix and a way to verify it. Do not push, merge, post, or rerun jobs.'
+  );
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { validRepo, readPulls, pullGoal };
+
+const pullStates = new Map();
+const pullsTTL = 5 * 60 * 1000;
+const pullLabels = {
+  failed: 'Checks failed',
+  pending: 'Checks pending',
+  passed: 'Checks passed',
+  unknown: 'No checks reported',
+};
+function updatePull(p) {
+  if (getPane(p, 'pulls')) fillPane(p, 'pulls');
+}
+async function refreshPull(p, force = false) {
+  const repo = watched[p.id],
+    previous = pullStates.get(p.id);
+  if (!mac || !repo || previous?.busy || (!force && previous?.at && Date.now() - previous.at < pullsTTL))
+    return;
+  const s = { busy: true, repo };
+  pullStates.set(p.id, s);
+  updatePull(p);
+  try {
+    const payload = JSON.parse(await api('pulls', { project: p.id, repo }));
+    Object.assign(s, readPulls(payload, repo));
+  } catch (e) {
+    s.error = String(e.message || e);
+  } finally {
+    s.at = Date.now();
+    s.busy = false;
+    if (pullStates.get(p.id) === s) updatePull(p);
+  }
+}
+
+function linkGitHub(p) {
+  if (!mac) return macGuide();
+  const link = watched[p.id];
+  const body = sheet(
+    'GitHub · ' + p.name,
+    field(
+      'Repository on github.com',
+      'repoName',
+      link || '',
+      'placeholder="owner/repository" maxlength="140" autofocus spellcheck="false"'
+    ) +
+      '<p>Link one repository. Opening Pull requests lets the GitHub CLI read the 12 most recently updated open PRs. It uses the account signed in on this Mac.</p>' +
+      '<p class="subtext">Install <code>gh</code> with Homebrew and run <code>gh auth login</code> in Terminal. Jarv stores the repository name locally. Check results stay in memory. Jarv can’t post, rerun, or merge from this connection.</p>',
+    [
+      cancel,
+      ['Get CLI', () => api('link', { target: 'github' })],
+      ...(link ? [['Disconnect', () => applyLink('')]] : []),
+      [
+        'Link and read',
+        () =>
+          applyLink(
+            $('#repoName', body)
+              .value.trim()
+              .replace(/^https:\/\/github\.com\//i, '')
+              .replace(/\/$/, ''),
+            true
+          ),
+        'primary',
+      ],
+    ]
+  );
+  async function applyLink(repo, linking = false) {
+    if (linking && !validRepo(repo))
+      throw Error('Enter the GitHub owner and repository separated by a slash.');
+    if (!S.projects.includes(p)) throw Error('Reopen the workspace first.');
+    await api('linkRepo', { project: p.id, repo });
+    if (repo) watched[p.id] = repo;
+    else delete watched[p.id];
+    pullStates.delete(p.id);
+    updatePull(p);
+    if (!body.isConnected || !$('#sheet').open) return;
+    hideSheet();
+    if (repo) {
+      switchWorkspace(p.id);
+      reveal('pulls');
+    }
+  }
+}
+
+function investigate(p, s, pr) {
+  if (s !== pullStates.get(p.id) || watched[p.id] !== s.repo)
+    return toast('Refresh before drafting the handoff.');
+  switchWorkspace(p.id);
+  pairAgents(p, pullGoal(s.repo, pr));
+  // Always start an investigation as a proposal, even if an editor is running.
+  $('#pairEditor').value = '';
+}
+function pullView(p, host) {
+  const repo = watched[p.id],
+    state = pullStates.get(p.id);
+  host.innerHTML =
+    '<div class="toolarea pullbody"><header><h2>' +
+    esc(repo || 'Pull requests') +
+    '</h2><span class="stretch"></span></header></div>';
+  const root = $('.pullbody', host),
+    bar = $('header', root);
+  const button = (container, label, action, main = false) => {
+    const b = make('button', { class: main ? 'primary' : 'secondary' }, esc(label));
+    b.onclick = () => attempt(action);
+    container.append(b);
+    return b;
+  };
+  const note = (label, container = root) => {
+    const p = make('p', { class: 'helptext' });
+    p.textContent = label;
+    container.append(p);
+  };
+  if (!repo) {
+    note(
+      'See failed builds, requested changes and CodeRabbit status for this workspace. Prepare a separate investigation for Claude Code and Codex.'
+    );
+    note(
+      mac
+        ? 'Link a repository to begin. Reading checks does not start an agent.'
+        : 'GitHub access is available in the Mac app. The web preview has no account access.'
+    );
+    button(root, mac ? 'Link repository' : 'Set up on Mac', () => linkGitHub(p), true);
+    return;
+  }
+  button(bar, 'Manage', () => linkGitHub(p));
+  const read = button(bar, 'Refresh', () => refreshPull(p, true));
+  if (!state) return note('Select Refresh to read checks.');
+  if (state.busy) {
+    read.disabled = true;
+    return note('Reading GitHub…');
+  }
+  if (state.error) return note('Unavailable. ' + state.error);
+  note(
+    state.rows.length +
+      ' of ' +
+      state.total +
+      ' open · ' +
+      displayDay(dayKey(new Date(state.at))) +
+      ' at ' +
+      displayTime(new Date(state.at)) +
+      '. Checks refer to the displayed commit. A passing CodeRabbit check can still have findings.'
+  );
+  for (const pr of state.rows) {
+    const item = make(
+      'article',
+      { class: 'island pritem' },
+      '<header><b class="prState ' +
+        pr.ci +
+        '">' +
+        pullLabels[pr.ci] +
+        '</b><span class="mono">#' +
+        pr.number +
+        ' · ' +
+        pr.head.slice(0, 7) +
+        '</span></header>' +
+        '<h3>' +
+        esc(pr.title) +
+        '</h3>'
+    );
+    root.append(item);
+    const cr = pr.checks.filter((check) => /^coderabbit(\b|ai)/i.test(check.name));
+    const checks = [
+      pr.draft ? 'Draft' : '',
+      pr.changes ? 'Changes requested' : '',
+      'CodeRabbit · ' +
+        (cr.length
+          ? cr.map((c) => c.result).join(', ')
+          : pr.total > pr.checks.length
+            ? 'check list incomplete'
+            : 'not reported'),
+    ].filter(Boolean);
+    note(checks.join(' · '), item);
+    if (pr.checks.length) {
+      const details = make(
+        'details',
+        {},
+        '<summary>' + pr.checks.length + ' of ' + pr.total + ' checks</summary>'
+      );
+      for (const c of pr.checks) note(c.name + ' · ' + c.result, details);
+      item.append(details);
+    }
+    const row = make('div', { class: 'buttonrow' });
+    button(row, 'Open PR', () => api('openPull', { project: p.id, repo, number: pr.number }));
+    button(row, 'Draft handoff', () => investigate(p, state, pr));
+    item.append(row);
+  }
+}

@@ -129,6 +129,8 @@ function removeProject(p) {
       try {
         if (mac) await api('forget', { project: p.id });
         delete folders[p.id];
+        delete watched[p.id];
+        pullStates.delete(p.id);
         for (const k of kinds) {
           disposeSession(p, k);
           getPane(p, k)?.remove();
@@ -205,7 +207,7 @@ function nav() {
     prompts: p.prompts.length,
     activity: [...sessionMap.values()].filter((s) => s.live).length,
   };
-  for (const k of ['activity', 'shell', 'notes', 'tasks', 'prompts']) {
+  for (const k of ['activity', 'pulls', 'shell', 'notes', 'tasks', 'prompts']) {
     const b = make(
       'button',
       { class: 'tool-btn ' + (front(p) === k ? 'on' : '') },
@@ -310,6 +312,7 @@ function fillPane(p, k) {
   if (k === 'tasks') taskView(p, inner);
   if (k === 'prompts') promptView(p, inner);
   if (k === 'activity') sessionView(inner);
+  if (k === 'pulls') pullView(p, inner);
 }
 function bringForward(p, k) {
   if (p.id !== S.current || front(p) === k || !p.visible.includes(k)) return;
@@ -348,6 +351,7 @@ function reveal(k, focus = true) {
   p.visible.push(k);
   if (p.zoom && p.zoom !== k) p.zoom = '';
   chrome();
+  if (k === 'pulls') refreshPull(p);
   save();
   if (focus) {
     if (session(p, k)) session(p, k).term.focus();
@@ -419,7 +423,7 @@ function geo(p, k, w, h, y) {
     const pw = (span - gap) / 2;
     return [(w - span) / 2 + (pw + gap) * i, t, pw, ph];
   }
-  const pw = Math.min(w * 0.92, ['activity', 'shell', 'aux', 'coderabbit'].includes(k) ? 812 : 552),
+  const pw = Math.min(w * 0.92, ['activity', 'pulls', 'shell', 'aux', 'coderabbit'].includes(k) ? 812 : 552),
     ph = Math.min(h * 0.96, k === 'activity' ? 540 : 490);
   const stagger = kinds.indexOf(k) - 4;
   return [

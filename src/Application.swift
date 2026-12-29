@@ -26,6 +26,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     let voice = Voice()
     let daybook = Daybook()
     let importer = HealthImporter()
+    let github = PullRequests()
     var ready = false
     var notification: Payload?
     var pendingView: DesktopView?
@@ -176,6 +177,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
 
     func applicationWillTerminate(_ notification: Notification) {
         importer.cancel()
+        github.cancelAll()
         voice.stop()
         sessions.stopAll()
     }
