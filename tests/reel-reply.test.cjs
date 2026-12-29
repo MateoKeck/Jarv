@@ -1,6 +1,8 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const { readFileSync } = require('node:fs');
 const { Reels } = require('../ui/model.js');
 const code = '555555555555555555555555';
 const timeline = () => ({
@@ -17,6 +19,75 @@ const timeline = () => ({
   })),
 });
 const head = 'Cuts ' + code + '\n';
+// Drive the sheet buttons and typed input without accessing the clipboard.
+function draftEditor() {
+  const post = { reel: timeline() };
+  const buttons = new Map();
+  let controls,
+    serial = 0;
+  const context = vm.createContext({
+    Reels,
+    S: { posts: [post] },
+    uid: () => 'x' + (++serial).toString(16).padStart(24, '0'),
+    esc: String,
+    cancel: ['Cancel'],
+    make: () => ({}),
+    on: () => {},
+    $(id, body) {
+      return (body[id] ??= { append() {} });
+    },
+    sheet(title, html, actions) {
+      buttons.clear();
+      for (const [label, fn] of actions) buttons.set(label, fn);
+      controls = {};
+      return controls;
+    },
+  });
+  const file = require.resolve('../ui/reels.js');
+  vm.runInContext(readFileSync(file, 'utf8'), context, { filename: file });
+  return {
+    open: (prompt) => context.cutEditor(post, prompt),
+    text: (id) => controls[id].value,
+    edit(id, value) {
+      controls[id].value = value;
+      controls[id].oninput();
+    },
+    press: (label) => buttons.get(label)(),
+    post,
+  };
+}
+
+test('reopening an untouched request with a changed description invalidates an old reply', () => {
+  const d = draftEditor();
+  d.open('Use the start');
+  const old = d.text('#cutRequest').split('\n\n').at(-1);
+  d.open('Use the end');
+  assert.match(d.text('#cutRequest'), /^Use the end/);
+  d.edit('#cutReply', old);
+  assert.throws(() => d.press('Review cuts'), /current request/);
+  assert.deepEqual(d.post.reel, timeline());
+});
+
+test('Keep and Back retain typed edits, and Replace explicitly clears a pasted reply', () => {
+  const d = draftEditor();
+  d.open('Before');
+  const full = d.text('#cutRequest');
+  const custom = 'Make it dramatic\n' + full;
+  const reply = full.split('\n\n').at(-1);
+  d.edit('#cutRequest', custom);
+  d.edit('#cutReply', reply);
+  d.open('After');
+  d.press('Keep previous draft');
+  d.press('Review cuts');
+  d.press('Back');
+  assert.equal(d.text('#cutRequest'), custom);
+  assert.equal(d.text('#cutReply'), reply);
+  d.open('After');
+  d.press('Replace draft');
+  assert.match(d.text('#cutRequest'), /^After/);
+  assert.equal(d.text('#cutReply'), '');
+  assert.deepEqual(d.post.reel, timeline());
+});
 
 test('numbered requests round-trip cuts without embedding filenames, sizes or file references', () => {
   const original = timeline();
