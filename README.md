@@ -105,6 +105,12 @@ The Mac can request public Treasury par yields and completed Coinbase USD daily 
 
 Jarvis answers market commands from the latest two **saved** observations. It cannot quote simulated readings. A market brief excludes the text of your call sheet and personal catalyst notes.
 
+### Practice an institutional sales call
+
+In **Call prep → Practice a call**, pick a stock or ETF. Try **NVDA** with **SOXX** as the second comparison. Read the price change and its difference from SPY and SOXX over the same dates. Each comparison requires the same source and observation dates as the selected ticker. A dash means the comparison is unavailable. If you have no readings yet, use the labeled simulation.
+
+Choose **Start practice**. Spend 20 seconds on the observed move, 20 on a hypothesis and the evidence needed to test it, and 20 on the next event and a question for the investor. Pause, resume or reset the clock as needed. Changing a ticker resets it. This exercise leaves your notes unchanged and uses no microphone.
+
 ## Turn a trip into a post
 
 1. Choose **New reel → Add videos**. Select up to 16 local recordings. Try “Make a 30 second trip reel, use the middle, mute” with at least 30 seconds of footage. Select **Review edit** and inspect the proposed cuts. You can trim, reorder, fit the whole frame or adjust the crop for each shot.
@@ -113,9 +119,17 @@ Jarvis answers market commands from the latest two **saved** observations. It ca
 4. **Plan time** sets a local reminder for each platform. In **Publishing & reminders**, export a calendar reminder, copy your caption, or open Meta Business Suite or TikTok Studio. Select your account and finished media there to schedule or publish. Jarv does not auto-post or connect to your social accounts.
 5. After publishing, select **Mark posted → Log analytics**. Enter cumulative counts from each platform. **Analytics** uses the latest reading for each post and platform. Its interaction rate counts likes, comments, saves and shares per 100 views where all five counts are available.
 
+### Work on a cut with ChatGPT
+
+1. Link your recordings and choose **Work on cuts**. Expand **Match clip numbers to your local files**. Add details like “The train pulls in at 4 seconds in clip 3. End on the sunset in clip 1.”
+2. Review the request, then **Copy request** and paste it into your chat. Jarv generates a list of clip numbers and times without filenames, paths or recordings. The text you type is included. If you want the chat to see the footage, decide which clips to attach and label them with the same numbers.
+3. Keep the timeline open. Paste the reply, including its temporary **Cuts** code, into **Suggested cuts**. Each row uses a clip number, start time and end time in seconds. Use each clip exactly once. Choose **Review cuts**, inspect the order and trims by local filename, then **Use these cuts** or **Back**. You can undo the last edit. Framing and sound settings stay the same.
+
+The code belongs to the current timeline. After changing it or restarting Jarv, make a fresh request. Jarv validates the timing and order locally. It does not upload a recording or sign in to your chat account.
+
 ### Edit a photo
 
-Choose **New photo** and select an image. Try “warmer, brighter, crop 4:5” or enable **Heal a spot**, zoom in and tap a small mark. Preview before keeping the change. **Save PNG** writes a copy with a maximum edge of 2,048 pixels. Save before quitting or reloading. Photo edits remain in memory until exported.
+Choose **New photo** and select an image. Try “warmer, brighter, crop 4:5” or enable **Heal a spot**, zoom in and tap a small mark. **Save PNG** writes a copy with a maximum edge of 2,048 pixels. In the browser, verify that the named PNG downloaded before choosing **I saved the file**. Choose **Keep editing** if the download failed. Save before quitting or reloading. Photo edits remain in memory until exported.
 
 For a larger change such as removing a person, open **AI edit options** on the Mac. Describe the change and optionally paint the area to edit. The selection protects the surrounding pixels in the result. Approving **Send once** uploads the **whole working photo**, prompt and optional mask to OpenAI. It bills your API project. The key is entered in a native dialog and used for one request. Inspect the result before keeping it. Local edits need no key.
 
