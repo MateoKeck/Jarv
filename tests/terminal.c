@@ -50,20 +50,54 @@ static int echo_arguments(int argc, char *argv[]) {
     return 0;
 }
 
+static void wait_readable(int fd) {
+    assert(fd >= 0 && fd < FD_SETSIZE);
+    fd_set set;
+    FD_ZERO(&set);
+    FD_SET(fd, &set);
+    struct timeval timeout = {5, 0};
+    assert(select(fd + 1, &set, NULL, NULL, &timeout) > 0);
+}
+
 static void expect(int fd, const char *needle) {
     char buffer[8192] = {0};
     size_t used = 0;
-    while (!strstr(buffer, needle)) {
-        fd_set set;
-        FD_ZERO(&set);
-        FD_SET(fd, &set);
-        struct timeval timeout = {5, 0};
-        assert(select(fd + 1, &set, NULL, NULL, &timeout) > 0);
+    for (;;) {
+        const char *match = strstr(buffer, needle);
+        if (match && strchr(match, '\n')) return;
+        wait_readable(fd);
         ssize_t n = read(fd, buffer + used, sizeof(buffer) - used - 1);
         if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
         assert(n > 0);
         used += (size_t)n;
     }
+}
+
+// A desktop timer or a busy renderer may read long after the CLI writes.
+// Also exercise quitting while that final output is still unread.
+static void delayed_reader(int quitting) {
+    int fd, status = -1;
+    int pid = jarv_spawn("claude", "/bin/echo", "/", 0, "last_line", envp, 24, 80, &fd);
+    assert(pid > 1);
+    JarvChild child = {.pid = pid};
+    alarm(12); // Bound the blocking wait in case tty shutdown regresses.
+    wait_readable(fd);
+    usleep(120000);
+    int done = jarv_reap(&child, &status, 0);
+    assert(done >= 0);
+    if (quitting) {
+        jarv_stop(&child);
+        close(fd);
+    } else {
+        expect(fd, "--permission-mode plan -- last_line");
+    }
+    if (!done) assert(jarv_reap(&child, &status, 1) == 1);
+    if (!quitting) {
+        assert(status == 0);
+        close(fd);
+    }
+    assert(child.pid == 0);
+    alarm(0);
 }
 
 static void run(const char *file, const char *agent, int editor, const char *mode, int cancel) {
@@ -139,6 +173,8 @@ int main(int argc, char *argv[]) {
     expect(fd, "Unable to start here.");
     assert(jarv_reap(&missing, &status, 1) == 1 && status == 127);
     close(fd);
+    delayed_reader(0);
+    delayed_reader(1);
     run(file, "claude", 0, "ready plan", 0);
     run(file, "claude", 1, "ready default", 0);
     run(file, "codex", 0, "ready read-only", 0);
