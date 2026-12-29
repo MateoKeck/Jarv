@@ -320,3 +320,63 @@ body[data-scene='markets'] .primary {
   align-items: center;
   min-width: 80px;
 }
+.callDraft {
+  display: grid;
+  gap: 1rem;
+}
+.callDraft textarea {
+  font: inherit;
+  line-height: 1.56;
+  min-height: 12.6rem;
+}
+.relativeRows {
+  display: grid;
+  max-height: 22rem;
+  overflow: auto;
+  margin-top: 0.85rem;
+}
+.relativeQuote {
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  align-items: center;
+  gap: 0.36rem;
+  grid-template-columns: 1fr minmax(3rem, 1.4fr) 1fr;
+  padding: 0.6rem 0.2rem;
+  font-size: 0.93rem;
+  text-align: right;
+}
+.relativeQuote:hover {
+  background: #b3def21a;
+}
+.relativeQuote b:first-child {
+  text-align: left;
+  color: #eaedfa;
+}
+.relativeQuote b {
+  font-weight: 520;
+  white-space: normal;
+}
+.relativeQuote i {
+  position: relative;
+  border-radius: 8px;
+  background: #d9e8ff12;
+  height: 0.48rem;
+}
+.relativeQuote i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  width: var(--bar);
+  background: currentColor;
+  border-radius: 8px;
+}
+.relativeQuote.fall i::after {
+  left: auto;
+  right: 50%;
+}
+@media (max-width: 600px) {
+  .marketNav .viewlinks button {
+    padding: 0.45rem 0.62rem;
+  }
+}

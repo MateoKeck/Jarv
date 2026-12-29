@@ -33,12 +33,13 @@ function redrawnMarket(key) {
 function renderMarkets() {
   if (S.area !== 'markets') return;
   const root = $('#marketSpace');
-  if (marketDemo === null) marketDemo = !Object.keys(S.markets.tape).length;
+  if (marketDemo === null) marketDemo = !S.markets.sheet && !Object.keys(S.markets.tape).length;
   const state = marketDemo ? Market.example() : S.markets,
     tape = state.tape;
   const tabs = [
     ['watch', 'Watchlist'],
     ['curve', 'Yield curve'],
+    ['call', 'Call prep'],
   ];
   root.innerHTML =
     '<main class="dashboard finance"><header class="deskBar">' +
@@ -138,6 +139,7 @@ function renderMarkets() {
   }
   const layout = $('.priceArea', root);
   if (marketTab === 'curve') return curvePage(layout, state);
+  if (marketTab === 'call') return callPage(layout, state);
   watchPage(layout, state);
 }
 function watchPage(root, state) {
@@ -579,7 +581,7 @@ function marketSources() {
         ? '<button id="feedSetup" class="primary">Choose sources</button>'
         : '<p class="subtext">Find the Mac download under Web preview.</p>') +
       '</div><div class="buttonrow"><button class="secondary" id="outTape">Export my desk</button><button class="secondary" id="inTape">Restore desk</button></div>' +
-      '<p class="subtext">Simulations stay separate. Backups contain your personal watchlist and observations. Use sources you are licensed to access, store and share.</p>',
+      '<p class="subtext">Simulations stay separate. Backups include your watchlist, readings and call prep. Use sources you are licensed to access, store and share.</p>',
     [done]
   );
   on('#pasteQuotes', manualPrices, b);
@@ -596,7 +598,7 @@ function marketSources() {
           throw Error('The backup contains future observations.');
         ask(
           'Replace Market Desk?',
-          'This replaces your personal watchlist and saved observations. Source labels in this backup are unverified. Export a backup first.',
+          'This replaces your watchlist, observations and call prep. Source labels in this backup are unverified. Export a backup first.',
           'Replace',
           () => changeTape(next),
           true

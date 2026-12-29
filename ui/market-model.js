@@ -32,7 +32,7 @@ function makeMarket({ isDay, dayKey, shiftDay }) {
     'ETH-USD': 'Ethereum',
     'SOL-USD': 'Solana',
   };
-  const blank = () => ({ watch: initial.slice(), tape: {} });
+  const blank = () => ({ watch: initial.slice(), tape: {}, sheet: '' });
   const kind = (symbol) => (rates.includes(symbol) ? 'yield' : coins.includes(symbol) ? 'crypto' : 'equity');
   const tradable = (s) =>
     typeof s === 'string' &&
@@ -79,7 +79,9 @@ function makeMarket({ isDay, dayKey, shiftDay }) {
       if (!series || !['Manual', vendor[kind(s)]].includes(series.via)) throw Error('Unknown market source.');
       tape[s] = { points: points(series.points, s), via: series.via };
     }
-    return { watch, tape };
+    const sheet = state.sheet ?? '';
+    if (typeof sheet !== 'string' || sheet.length > 12000) throw Error('Invalid call notes.');
+    return { watch, tape, sheet };
   }
   function apply(state, incoming, via, maxDay = dayKey()) {
     // Build the full change in memory before replacing any observations.
@@ -149,6 +151,12 @@ function makeMarket({ isDay, dayKey, shiftDay }) {
     if (!a?.start || a.start !== b?.start || a.end !== b.end || a.via !== b.via) return null;
     return a.delta - b.delta;
   }
+  function relative(state, horizon) {
+    return state.watch
+      .map((s) => ({ s, pp: excess(state.tape, s, horizon) }))
+      .filter((item) => Number.isFinite(item.pp))
+      .sort((a, b) => b.pp - a.pp || a.s.localeCompare(b.s));
+  }
   function spread(tape, short, long, horizon = 1) {
     const a = move(tape, short, horizon),
       b = move(tape, long, horizon);
@@ -202,6 +210,7 @@ function makeMarket({ isDay, dayKey, shiftDay }) {
     move,
     spread,
     excess,
+    relative,
     example,
   };
 }
