@@ -98,6 +98,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        reels.stopExport()
         voice.stop()
         sessions.stopAll()
         fatalScreen("The desktop process stopped. Reopen Jarv to load your last saved data. Terminals have ended.")
@@ -144,11 +145,11 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if canQuit || !ready { return .terminateNow }
         if reels.exporting {
             send(["kind": "error", "message": "Finish or cancel the MP4 export before quitting."])
             return .terminateCancel
         }
-        if canQuit || !ready { return .terminateNow }
         guard !quitCheck else { return .terminateCancel }
         quitCheck = true
         voice.stop()

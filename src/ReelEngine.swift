@@ -41,6 +41,11 @@ final class ReelEngine: NSObject, NSWindowDelegate {
     private var session: AVAssetExportSession?
     private var cancelled = false
 
+    func stopExport() {
+        cancelled = true
+        session?.cancelExport()
+    }
+
     func call(_ m: Payload) async throws -> Any {
         let verb = try m.string("verb")
         if verb == "release" {
@@ -48,8 +53,7 @@ final class ReelEngine: NSObject, NSWindowDelegate {
             return true
         }
         if verb == "cancel" {
-            cancelled = true
-            session?.cancelExport()
+            stopExport()
             return true
         }
         guard !busy else { throw Problem("Finish the current reel operation first.") }
