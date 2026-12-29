@@ -45,7 +45,9 @@ For a single shared prompt, use the bottom bar and choose **Start pair**. Neithe
 
 For a review before you push, install and sign in to the current [CodeRabbit CLI](https://docs.coderabbit.ai/cli). Select **CodeRabbit** in a workspace, or say “Open CodeRabbit.” Inspect the folder and command, then choose **Run review**. The CLI sends changes and project context to CodeRabbit. The command uses `review --uncommitted` and excludes files Git isn't tracking. When findings arrive, select the relevant lines and use **Handoff**. No prompt is sent to either coding agent automatically. This optional CLI is separate from the GitHub app that reviews pull requests.
 
-To monitor submitted work, install the [GitHub CLI](https://cli.github.com/) and run `gh auth login`. Open **Pull requests → Link repository** in the appropriate Mac workspace. Enter the owner and repository, then **Link and read**. The panel shows the 12 most recently updated open PRs and checks on each displayed commit. **Draft handoff** prepares an investigation prompt. Review the repository, commit and roles before starting either agent. This connection cannot merge PRs, publish comments or rerun jobs.
+To monitor submitted work, install the [GitHub CLI](https://cli.github.com/) and run `gh auth login`. Open **Pull requests → Link repository** in the appropriate Mac workspace. Enter the owner and repository, then **Link and read**. The panel shows the 12 most recently updated open PRs and checks on each displayed commit. **Load up to 60** requests a larger list once. Automatic refreshes return to 12.
+
+Use **CodeRabbit unconfirmed** to find PRs without a verified completion on the current commit. This includes rate-limited and skipped reviews and incomplete check lists. **Failed checks** filters on GitHub's aggregate status. These filters cover the loaded PRs. A finished review can still contain open findings. **Draft handoff** prepares an investigation prompt. Review the repository, commit and roles before starting either agent. This connection cannot merge PRs, publish comments or rerun jobs.
 
 ## Use Jarvis
 
@@ -65,6 +67,10 @@ Try typing or saying any of these.
 - “Remember that my best focus time is the morning”
 - “How did I sleep?”
 - “How many steps did I take yesterday?”
+- “Read my market brief”
+- “How did NVIDIA do versus SPY?”
+- “What is the ten-year Treasury yield?”
+- “Quote Bitcoin”
 
 Reminders open a task draft. Check the suggested local date and time, then save it. Questions about individual fitness readings show the date, source and seven-day average over recorded days. “Last night” uses today's wake date. Jarvis never fills gaps with example readings.
 
@@ -97,11 +103,13 @@ Built-in commands work without a model. Calendar changes, sending messages, purc
 
 The Mac can request public Treasury par yields and completed Coinbase USD daily candles for BTC, ETH or SOL. Raw US equity and ETF closes use your own Alpha Vantage key, held in memory for the session. Provider limits and charges may apply. Fetches are on demand. There is no real-time feed, individual corporate bond pricing or trading. Price changes omit split and dividend adjustments. Use data you have permission to store and share. Independently verify observations and corporate actions before using a call sheet.
 
+Jarvis answers market commands from the latest two **saved** observations. It cannot quote simulated readings. A market brief excludes the text of your call sheet and personal catalyst notes.
+
 ## Turn a trip into a post
 
 1. Choose **New reel → Add videos**. Select up to 16 local recordings. Try “Make a 30 second trip reel, use the middle, mute” with at least 30 seconds of footage. Select **Review edit** and inspect the proposed cuts. You can trim, reorder, fit the whole frame or adjust the crop for each shot.
 2. **Preview** the cut. The browser plays an approximation. On the Mac, **Export MP4** writes a new 1080 × 1920 file, up to 180 seconds, with original audio or muted. The editor works from timings and order. It cannot recognize scenes, add music or retouch video.
-3. Write the idea and separate Instagram and TikTok captions. **Copy draft brief** lets you paste the text into a conversation for feedback. Review what you share. Original recordings stay on your device.
+3. Write the idea and separate Instagram and TikTok captions. Choose **Work on caption** to edit a request for the selected platform. Copy it into a chat, then paste the suggestion back. With Apple Intelligence available, **Draft on device** generates a suggestion from the request on your Mac. Check the details and choose **Use caption** or **Replace draft**. **Copy draft brief** includes both captions for feedback. Review what you share. Original recordings stay on your device.
 4. **Plan time** sets a local reminder for each platform. In **Publishing & reminders**, export a calendar reminder, copy your caption, or open Meta Business Suite or TikTok Studio. Select your account and finished media there to schedule or publish. Jarv does not auto-post or connect to your social accounts.
 5. After publishing, select **Mark posted → Log analytics**. Enter cumulative counts from each platform. **Analytics** uses the latest reading for each post and platform. Its interaction rate counts likes, comments, saves and shares per 100 views where all five counts are available.
 
@@ -124,5 +132,7 @@ For a larger change such as removing a person, open **AI edit options** on the M
 - `bash scripts/check.sh` runs Node, Python and C tests, plus Swift summary checks if Swift is installed.
 - `bash Launch.command --build-only` compiles the desktop. `bash Launch.command --smoke` tests the focused apps, scoped photo edits, storage and PTYs with a throwaway desktop and `/bin/echo` standing in for the three providers. It renders two synthetic clips and checks the exported dimensions, colors, sound track and overwrite protection.
 - `bash scripts/check-ios.sh` builds an unsigned iPhone simulator target with Xcode. Testing permissions, dictation, real agents and HealthKit requires your own devices and accounts.
+- The Apple CI workflow checks out the exact PR commit. A missing checkout can mean the runner never started. Open the run and inspect the job log. If you rerun this workflow, attempt two requests an Intel Mac. Other attempts use Apple Silicon. The required tests are the same. Previously submitted workflows retain their original configuration.
 - Push changes to a branch with an open pull request. `.coderabbit.yaml` enables automatic and incremental reviews, including draft PRs, with automatic pauses disabled. Grant the CodeRabbit GitHub app access to this repository and check that the bot reports on the latest commit. A direct push without a PR does not trigger this review.
+- For a sequence of dependent PRs, follow the dependency links in their descriptions. Start with the PR targeting the default branch. Preserve commit history with a merge commit. Before each subsequent merge, retarget the next PR to the default branch if necessary and confirm its diff, checks and review. Skip any verification-only drafts.
 - The vendored terminal and fit addon are xterm.js 6.0.0 and addon-fit 0.11.0. Their licenses and the bundled font licenses are beside the assets under `ui/`.
