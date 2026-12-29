@@ -3,7 +3,7 @@
 const agents = ['claude', 'codex'];
 const namedCLIs = [...agents, 'coderabbit'];
 const terminals = [...namedCLIs, 'shell', 'aux'];
-const appViews = ['station', 'jarvis', 'health'];
+const appViews = ['station', 'jarvis', 'health', 'markets'];
 const kinds = [...terminals, 'notes', 'tasks', 'prompts', 'activity', 'pulls'];
 const targets = [...agents, 'both'];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
@@ -69,6 +69,8 @@ function newProject(name, hue = 3, seed = 'other') {
   };
 }
 const defaultGoals = { steps: 8000, minutes: 30, energy: 500 };
+const inNode = typeof module !== 'undefined' && !!module.exports;
+const Market = (inNode ? require('./market-model.js') : makeMarket)({ dayKey, isDay, shiftDay });
 function fresh() {
   const projects = [
     newProject('Daybook', 0, 'daybook'),
@@ -91,6 +93,7 @@ function fresh() {
     briefHealth: false,
     plan: { tasks: [], habits: [], goals: [], journal: {}, memory: [], routines: [], briefTime: '' },
     health: {},
+    markets: Market.blank(),
     goals: { ...defaultGoals },
   };
 }
@@ -361,6 +364,7 @@ function readState(v) {
     projects,
     plan,
     health: goods,
+    markets: v.markets === undefined ? Market.blank() : Market.validate(v.markets),
     goals,
     current: projects.some((p) => p.id === v.current) ? v.current : projects[0].id,
     name: validText(v.name, 60) && v.name.trim() ? v.name : 'Mateo Keck',
@@ -575,6 +579,7 @@ if (typeof module !== 'undefined' && module.exports)
     checkHealth,
     mergeTotals,
     pendingTotals,
+    Market,
     targetProgress,
     extractTask,
     parseCommand,

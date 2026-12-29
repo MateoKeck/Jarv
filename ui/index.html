@@ -13,10 +13,12 @@
   <link rel="icon" href="assets/studio.svg">
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="suite.css">
+  <link rel="stylesheet" href="markets.css">
   <link rel="stylesheet" href="vendor/xterm.css">
   <script defer src="vendor/xterm.js"></script>
   <script defer src="vendor/addon-fit.js"></script>
   <script defer src="symbols.js"></script>
+  <script defer src="market-model.js"></script>
   <script defer src="model.js"></script>
   <script defer src="common.js"></script>
   <script defer src="desktop.js"></script>
@@ -29,6 +31,7 @@
   <script defer src="planner.js"></script>
   <script defer src="slots.js"></script>
   <script defer src="health.js"></script>
+  <script defer src="markets.js"></script>
   <script defer src="brief.js"></script>
   <script defer src="jarvis.js"></script>
   <script defer src="start.js"></script>
@@ -53,6 +56,7 @@
         <button data-space="station" aria-label="Coding Station"><span data-icon="shell"></span><span>Coding Station</span></button>
         <button data-space="jarvis" aria-label="Jarvis"><span data-icon="atom"></span><span>Jarvis</span></button>
         <button data-space="health" aria-label="Health"><span data-icon="pulse"></span><span>Health</span></button>
+        <button data-space="markets" aria-label="Market Desk"><span data-icon="market"></span><span>Markets</span></button>
       </nav>
       <span class="stretch"></span>
       <button id="modeBadge"></button>
@@ -117,6 +121,7 @@
     </main>
     <section id="assistantSpace" class="altspace" aria-label="Jarvis" hidden></section>
     <section id="healthSpace" class="altspace" aria-label="Health" hidden></section>
+    <section id="marketSpace" class="altspace" aria-label="Market Desk" hidden></section>
     <button id="returnDesk" class="pill glass"><span data-icon="overlap"></span>Restore windows</button>
   </div>
   <div id="menuLayer" hidden></div>

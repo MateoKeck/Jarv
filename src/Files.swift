@@ -221,7 +221,7 @@ final class Files {
     }
 
     func export(_ type: String, data: String) throws -> Bool {
-        let json = ["projects", "planner", "records"].contains(type)
+        let json = ["projects", "planner", "records", "markets"].contains(type)
         guard json || ["memory", "journal", "skill"].contains(type) else {
             throw Problem("Unknown file type.")
         }

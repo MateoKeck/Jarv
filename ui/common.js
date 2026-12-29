@@ -25,6 +25,7 @@ const mod = systemMac ? '⌘' : 'Ctrl';
 const names = {
   station: 'Coding Station',
   health: 'Health',
+  markets: 'Market Desk',
   jarvis: 'Jarvis',
   claude: 'Claude Code',
   codex: 'Codex',
