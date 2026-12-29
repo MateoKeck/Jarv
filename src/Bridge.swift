@@ -46,7 +46,9 @@ extension Desktop: WKScriptMessageHandlerWithReply {
         case "reel": return try await reels.call(m)
         case "photoOpen": return try PhotoEditor.choose()
         case "photoSave": return try PhotoEditor.save(m)
-        case "photoPrompt": return try await PhotoPrompt.edit(m)
+        case "photoPrompt":
+            guard !quitCheck else { throw Problem("Cancel quitting before starting a paid photo edit.") }
+            return try await PhotoPrompt.edit(m)
         case "marketKey": return try feeds.key(m.string("action"))
         case "copy":
             let text = try m.string("text", limit: 2 * 1024 * 1024)

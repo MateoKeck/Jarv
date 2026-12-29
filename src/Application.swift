@@ -32,7 +32,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     var ready = false
     var notification: Payload?
     var pendingView: DesktopView?
-    private var quitCheck = false
+    private(set) var quitCheck = false
     private var canQuit = false
     private var allowedInitialLoad = true
     private var shortcut: NSStatusItem?
@@ -144,17 +144,21 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         return false
     }
 
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if canQuit || !ready { return .terminateNow }
+    private func mediaBlocksQuit() -> Bool {
         if PhotoPrompt.busy {
             send(["kind": "error", "message": "Finish the current image request before quitting."])
-            return .terminateCancel
+            return true
         }
         if reels.exporting {
             send(["kind": "error", "message": "Finish or cancel the MP4 export before quitting."])
-            return .terminateCancel
+            return true
         }
-        guard !quitCheck else { return .terminateCancel }
+        return false
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if canQuit || !ready { return .terminateNow }
+        guard !quitCheck, !mediaBlocksQuit() else { return .terminateCancel }
         quitCheck = true
         voice.stop()
         send(["kind": "blur"])
@@ -165,13 +169,15 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         }
         web.callAsyncJavaScript("return await window.jarvFlush()", arguments: [:], in: nil, in: .page) { [weak self] result in
             guard let self else { return }
+            defer { if !self.canQuit { self.quitCheck = false } }
+            guard !self.mediaBlocksQuit() else { return }
             var saved = false
             if case .success(let value) = result { saved = (value as? Bool) == true }
             if saved || self.confirmQuit("Quit without saving all edits?", "Cancel to save edited photos as PNGs in Creator Studio or export recent changes from Data and backup.") {
+                // The modal alert can run the main loop while awaiting a decision.
+                guard !self.mediaBlocksQuit() else { return }
                 self.canQuit = true
                 sender.terminate(nil)
-            } else {
-                self.quitCheck = false
             }
         }
         return .terminateCancel
