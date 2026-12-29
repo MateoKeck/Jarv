@@ -93,7 +93,8 @@ final class Planner {
                 guard ["ig", "tt"].contains(platform) else { throw Problem("Unknown posting platform.") }
                 var clock = Calendar(identifier: .gregorian)
                 clock.timeZone = TimeZone(secondsFromGMT: 0)!
-                var fields = clock.dateComponents([.year, .month, .day, .hour, .minute], from: when)
+                let scheduled = Date(timeIntervalSince1970: (ms / 1000).rounded(.up))
+                var fields = clock.dateComponents([.year, .month, .day, .hour, .minute, .second], from: scheduled)
                 fields.calendar = clock
                 fields.timeZone = clock.timeZone
                 requests.append(request("post.\(platform).\(id)", components: fields))
