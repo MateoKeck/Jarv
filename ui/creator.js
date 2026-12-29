@@ -180,6 +180,8 @@ function drawPostDeck(root, query) {
         '</span>'
     );
     card.onclick = () => compose(p);
+    const poster = projectPoster(p);
+    if (poster) $('.coverArt', card).replaceChildren(make('img', { src: poster, alt: '' }));
     deck.append(card);
   }
   if (!shown.length)
@@ -243,7 +245,7 @@ function postEditor(root, p) {
     '<input class="postTitle" aria-label="Project title" id="postTitle" maxlength="140" placeholder="Name your ' +
     p.kind +
     '">' +
-    '<div class="composeGrid"><section class="studioPanel postBody"><h2>The idea</h2>' +
+    '<div id="projectMedia"></div><div class="composeGrid"><section class="studioPanel postBody"><h2>The idea</h2>' +
     '<label class="field"><span>Story, shots or edit notes</span><textarea class="edit" id="storyText" rows="6" maxlength="3000" placeholder="A moment to open with, the story behind it, how it ends…"></textarea></label>' +
     '<button class="mutelink" id="filmTime">Find time to ' +
     (p.kind === 'reel' ? 'film' : 'shoot') +
@@ -279,6 +281,7 @@ function postEditor(root, p) {
     ' yourself, then mark it here.</p></section></div>' +
     '<p class="subtext">Text saves on this device. To collaborate, copy the brief and choose where to paste it.</p>';
   on('#postBack', () => compose(), root);
+  if (p.kind === 'reel') reelTimeline($('#projectMedia', root), p);
   on(
     '#removePost',
     () =>
@@ -287,6 +290,7 @@ function postEditor(root, p) {
         Creator.label(p) + ' and both platform entries will be removed from this device only.',
         'Delete',
         () => {
+          releaseMedia(p);
           S.posts = S.posts.filter((item) => item !== p);
           studio.post = null;
           savedPost();
@@ -421,7 +425,7 @@ function studioSettings() {
     'Creator Studio storage',
     '<p>Drafts and planned times stay in ' +
       (mac ? 'Jarv on this Mac.' : 'this browser profile. Clearing site data removes them.') +
-      ' Export a private backup to move projects between devices. Backups contain text, plans and analytics, never media files.</p>',
+      ' Export a private backup to move projects between devices. Backups include text, filenames, cuts, plans and analytics. They exclude media files and file permissions.</p>',
     [
       [
         'Restore',
@@ -436,6 +440,7 @@ function studioSettings() {
                 ' from the backup. Export first if you want to keep your current work.',
               'Replace',
               () => {
+                S.posts.forEach(releaseMedia);
                 S.posts = next;
                 studio.post = null;
                 savedPost();

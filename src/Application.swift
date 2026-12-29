@@ -28,6 +28,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     let importer = HealthImporter()
     let github = PullRequests()
     let feeds = MarketFeeds()
+    let reels = ReelEngine()
     var ready = false
     var notification: Payload?
     var pendingView: DesktopView?
@@ -143,6 +144,10 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if reels.exporting {
+            send(["kind": "error", "message": "Finish or cancel the MP4 export before quitting."])
+            return .terminateCancel
+        }
         if canQuit || !ready { return .terminateNow }
         guard !quitCheck else { return .terminateCancel }
         quitCheck = true

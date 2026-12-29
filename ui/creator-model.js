@@ -1,5 +1,5 @@
 'use strict';
-function makeCreator({ uid, validId, validText, dayKey, localTimeExists }) {
+function makeCreator({ uid, validId, validText, dayKey, localTimeExists, Reels }) {
   const platforms = ['ig', 'tt'];
   const brand = { ig: 'Instagram', tt: 'TikTok' };
   const label = (post) => post.title.trim() || (post.kind === 'photo' ? 'Untitled photo' : 'Untitled reel');
@@ -62,7 +62,9 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists }) {
   }
   function create(kind = 'reel') {
     if (!['photo', 'reel'].includes(kind)) throw Error('Choose a photo or a reel.');
-    return { id: uid(), kind, title: '', idea: '', ig: channel(), tt: channel() };
+    const p = { id: uid(), kind, title: '', idea: '', ig: channel(), tt: channel() };
+    if (kind === 'reel') p.reel = Reels.empty();
+    return p;
   }
   function time(day, local) {
     if (!localTimeExists(day, local) || day < '2000-01-01' || day > '2099-12-31')
@@ -87,6 +89,7 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists }) {
         throw Error('Invalid draft.');
       seen.add(p.id);
       const row = { id: p.id, kind: p.kind, title: p.title, idea: p.idea };
+      if (p.kind === 'reel') row.reel = Reels.validate(p.reel === undefined ? Reels.empty() : p.reel);
       for (const k of platforms) {
         const c = p[k];
         if (!c || !validText(c.caption, 3500) || !validWhen(c.when) || !validWhen(c.posted))

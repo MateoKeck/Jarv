@@ -401,3 +401,95 @@ body[data-scene='creator'] .primary {
     max-width: 58%;
   }
 }
+
+#projectMedia:not(:empty) {
+  margin-bottom: 1.05rem;
+}
+.reelToolbar {
+  margin-top: 0.55rem;
+}
+.clipRail {
+  display: flex;
+  overflow: auto;
+  gap: 0.59rem;
+  padding: 0.5rem 0.25rem 0.8rem;
+}
+.cutBtn {
+  display: grid;
+  flex: 0 0 8rem;
+  min-width: 0;
+  text-align: left;
+  gap: 0.19rem;
+  position: relative;
+  background: #ffffff08;
+  padding: 0.33rem 0.39rem 0.56rem;
+  border: 1px solid #e5d6f82b;
+  border-radius: 0.85rem;
+}
+.cutBtn:hover {
+  background: #ffffff16;
+}
+.cutBtn b,
+.cutBtn small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 500;
+  max-width: 7rem;
+}
+.cutBtn b {
+  font-size: 0.9rem;
+}
+.cutBtn small {
+  color: #f4d5ca;
+}
+.cutBtn .poster {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 11/8;
+  border-radius: 0.57rem;
+  overflow: hidden;
+  background: #16121f;
+  margin-bottom: 0.2rem;
+}
+.poster img,
+.coverArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 0;
+}
+.cutNum {
+  position: absolute;
+  padding: 0 0.4rem;
+  top: 0.7rem;
+  left: 0.72rem;
+  background: #0a1323ba;
+  color: white;
+  border-radius: 0.36rem;
+  font-size: 0.89rem;
+  line-height: 1.48;
+}
+.wrapFile,
+.previewTitle {
+  overflow-wrap: anywhere;
+}
+.clipSource {
+  display: block;
+  width: 100%;
+  max-height: 30vh;
+  background: black;
+  margin-top: 1rem;
+}
+.sourceRow,
+.reel .field {
+  margin-top: 0.9rem;
+}
+.verticalPreview {
+  display: block;
+  width: min(100%, 28vh);
+  aspect-ratio: 9/16;
+  background: black;
+  margin: auto;
+  border-radius: 0.6rem;
+}

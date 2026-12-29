@@ -71,7 +71,9 @@ function newProject(name, hue = 3, seed = 'other') {
 const defaultGoals = { steps: 8000, minutes: 30, energy: 500 };
 const inNode = typeof module !== 'undefined' && !!module.exports;
 const Market = (inNode ? require('./market-model.js') : makeMarket)({ dayKey, isDay, shiftDay });
+const Reels = (inNode ? require('./reel-model.js') : makeReels)({ validId });
 const Creator = (inNode ? require('./creator-model.js') : makeCreator)({
+  Reels,
   uid,
   validId,
   validText,
@@ -590,6 +592,7 @@ if (typeof module !== 'undefined' && module.exports)
     pendingTotals,
     Market,
     Creator,
+    Reels,
     targetProgress,
     extractTask,
     parseCommand,
