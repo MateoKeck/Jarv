@@ -380,3 +380,25 @@ body[data-scene='markets'] .primary {
     padding: 0.45rem 0.62rem;
   }
 }
+.marketNav .viewlinks {
+  display: flex;
+  flex-wrap: wrap;
+}
+.eventReading {
+  display: grid;
+  gap: 0.3rem;
+  text-align: left;
+  justify-content: start;
+  padding: 0.88rem 0.2rem;
+  border-bottom: 1px solid #93e4ee28;
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.eventReading span {
+  color: #b2cbd8;
+  font-size: 0.87rem;
+}
+.eventReading:hover {
+  color: #a7ecd9;
+}

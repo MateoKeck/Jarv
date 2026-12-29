@@ -189,6 +189,23 @@ function collectBrief() {
       );
   }
   report('pulse', 'Health', movement, briefHealthOptions);
+  const soon = S.markets.events.filter((e) => e.brief && e.day >= today && e.day <= shiftDay(today, 1));
+  if (soon.length) {
+    report('market', 'Market Desk', soon.length + ' personal catalysts today or tomorrow', openCatalysts);
+    for (const e of soon)
+      add(
+        'market' + e.id,
+        e.day === today ? 4 : 6,
+        'market',
+        eventLabel(e),
+        'Personal catalyst · ' + marketDay(e.day),
+        'Prepare',
+        () => {
+          openCatalysts();
+          catalystDetails(e);
+        }
+      );
+  }
   return { facts, sources };
 }
 function reviewPriorityTask(t, p) {

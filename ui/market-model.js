@@ -32,7 +32,7 @@ function makeMarket({ isDay, dayKey, shiftDay }) {
     'ETH-USD': 'Ethereum',
     'SOL-USD': 'Solana',
   };
-  const blank = () => ({ watch: initial.slice(), tape: {}, sheet: '' });
+  const blank = () => ({ watch: initial.slice(), tape: {}, sheet: '', events: [] });
   const kind = (symbol) => (rates.includes(symbol) ? 'yield' : coins.includes(symbol) ? 'crypto' : 'equity');
   const tradable = (s) =>
     typeof s === 'string' &&
@@ -81,7 +81,34 @@ function makeMarket({ isDay, dayKey, shiftDay }) {
     }
     const sheet = state.sheet ?? '';
     if (typeof sheet !== 'string' || sheet.length > 12000) throw Error('Invalid call notes.');
-    return { watch, tape, sheet };
+    return { watch, tape, sheet, events: catalysts(state.events ?? []) };
+  }
+  function catalysts(list) {
+    const seen = new Set();
+    if (!Array.isArray(list) || list.length > 150) throw Error('Keep up to 150 market events.');
+    return list
+      .map((row) => {
+        if (!row) throw Error('Missing market event.');
+        const { id, day, symbol, title, notes, brief } = row;
+        if (
+          typeof id !== 'string' ||
+          !/^x[0-9a-f]{24}$/.test(id) ||
+          seen.has(id) ||
+          !isDay(day) ||
+          day < '1900-01-01' ||
+          (symbol !== '' && !tradable(symbol) && !rates.includes(symbol)) ||
+          typeof title !== 'string' ||
+          !title.trim() ||
+          title.length > 140 ||
+          typeof notes !== 'string' ||
+          notes.length > 3000 ||
+          typeof brief !== 'boolean'
+        )
+          throw Error('Check the event title, date, symbol and notes.');
+        seen.add(id);
+        return { id, day, symbol, title: title.trim(), notes, brief };
+      })
+      .sort((a, b) => a.day.localeCompare(b.day));
   }
   function apply(state, incoming, via, maxDay = dayKey()) {
     // Build the full change in memory before replacing any observations.
@@ -211,6 +238,7 @@ function makeMarket({ isDay, dayKey, shiftDay }) {
     spread,
     excess,
     relative,
+    catalysts,
     example,
   };
 }
