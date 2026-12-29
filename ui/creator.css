@@ -304,3 +304,100 @@ body[data-scene='creator'] .primary {
     margin: 0.8rem 0;
   }
 }
+
+.postStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin-top: 1.2rem;
+}
+.postStats .studioPanel {
+  display: grid;
+  gap: 0.56rem;
+}
+.postStats h3,
+.insightRow b:last-child {
+  color: #ffcfb1;
+}
+.postStats strong {
+  font-weight: 520;
+  letter-spacing: -0.04em;
+  font-size: 1.8rem;
+  overflow-wrap: anywhere;
+}
+.postStats span,
+.insightRow small {
+  color: #d0bedf;
+  font-size: 0.87rem;
+}
+.insightRow {
+  justify-content: space-between;
+  display: grid;
+  text-align: left;
+  width: 100%;
+  padding: 0.9rem 0.7rem;
+  align-items: center;
+  gap: 0.9rem;
+  border-bottom: 1px solid #ecd6ef22;
+  grid-template-columns: minmax(0, 1fr) minmax(6rem, 1.4fr) minmax(4rem, auto);
+}
+.insightRow:hover {
+  background: #edc5e314;
+}
+.insightRow span {
+  display: grid;
+  gap: 0.25rem;
+  overflow: hidden;
+}
+.insightRow small {
+  white-space: normal;
+}
+.insightRow b {
+  font-weight: 555;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.insightRow b:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.insightRow i {
+  background: #e8d7fa12;
+  height: 0.6rem;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.insightRow i::before {
+  display: block;
+  content: '';
+  background: linear-gradient(90deg, #d7aaf8, #ffb399);
+  width: var(--share);
+  height: 100%;
+  border-radius: inherit;
+}
+.countFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.8rem;
+}
+.countFields .field {
+  min-width: 0;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .insightRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .insightRow i {
+    grid-row: 2;
+    grid-column: span 2;
+  }
+  .studioCover .buttonrow {
+    flex-wrap: wrap;
+  }
+}
+@media (min-width: 616px) and (max-width: 900px) {
+  .studioCover > div:first-child {
+    max-width: 58%;
+  }
+}

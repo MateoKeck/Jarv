@@ -3,7 +3,63 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists }) {
   const platforms = ['ig', 'tt'];
   const brand = { ig: 'Instagram', tt: 'TikTok' };
   const label = (post) => post.title.trim() || (post.kind === 'photo' ? 'Untitled photo' : 'Untitled reel');
-  const channel = () => ({ caption: '', when: 0, posted: 0 });
+  const channel = () => ({ caption: '', when: 0, posted: 0, stats: [] });
+  const totals = {
+    views: 'Views',
+    likes: 'Likes',
+    comments: 'Comments',
+    saves: 'Saves',
+    shares: 'Shares',
+    follows: 'Follows',
+  };
+  const actions = ['likes', 'comments', 'saves', 'shares'];
+  function snapshots(rows) {
+    if (!Array.isArray(rows) || rows.length > 36)
+      throw Error('Keep up to 36 readings per post and platform.');
+    const seen = new Set();
+    return rows
+      .map((s) => {
+        if (!s || seen.has(s.day)) throw Error('Use one reading per day.');
+        time(s.day, '12:00');
+        seen.add(s.day);
+        const row = { day: s.day };
+        for (const key of Object.keys(totals)) {
+          if (s[key] == null) continue;
+          if (!Number.isSafeInteger(s[key]) || s[key] < 0 || s[key] > 1e10)
+            throw Error('Use nonnegative whole numbers.');
+          row[key] = s[key];
+        }
+        if (Object.keys(row).length === 1) throw Error('Enter at least one count.');
+        return row;
+      })
+      .sort((a, b) => a.day.localeCompare(b.day));
+  }
+  function summary(posts, platform = '') {
+    const result = { rows: [], views: 0, viewPosts: 0, rate: null, ratePosts: 0 };
+    let denominator = 0,
+      numerator = 0;
+    for (const p of posts) {
+      for (const k of platforms) {
+        if ((platform && platform !== k) || !p[k].posted) continue;
+        const counts = p[k].stats.at(-1);
+        let rate = null;
+        if (counts?.views != null) {
+          result.views += counts.views;
+          result.viewPosts++;
+          if (counts.views > 0 && actions.every((key) => counts[key] != null)) {
+            const hits = actions.reduce((n, a) => n + counts[a], 0);
+            rate = (100 * hits) / counts.views;
+            numerator += hits;
+            denominator += counts.views;
+            result.ratePosts++;
+          }
+        }
+        result.rows.push({ p, k, counts, rate });
+      }
+    }
+    if (denominator) result.rate = (100 * numerator) / denominator;
+    return result;
+  }
   function create(kind = 'reel') {
     if (!['photo', 'reel'].includes(kind)) throw Error('Choose a photo or a reel.');
     return { id: uid(), kind, title: '', idea: '', ig: channel(), tt: channel() };
@@ -35,7 +91,9 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists }) {
         const c = p[k];
         if (!c || !validText(c.caption, 3500) || !validWhen(c.when) || !validWhen(c.posted))
           throw Error('Invalid posting plan.');
-        row[k] = { caption: c.caption, when: c.when, posted: c.posted };
+        const stats = snapshots(c.stats ?? []);
+        if (!c.posted && stats.length) throw Error('Only posted projects can have readings.');
+        row[k] = { caption: c.caption, when: c.when, posted: c.posted, stats };
       }
       return row;
     });
@@ -83,6 +141,19 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists }) {
       '',
     ].join('\r\n');
   }
-  return { platforms, brand, label, create, time, limit, validate, queue, reminder };
+  return {
+    platforms,
+    brand,
+    label,
+    create,
+    time,
+    limit,
+    validate,
+    queue,
+    reminder,
+    totals,
+    summary,
+    snapshots,
+  };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeCreator;

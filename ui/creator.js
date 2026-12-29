@@ -33,13 +33,14 @@ function renderCreator() {
   const root = $('main', area);
   if (studio.post && S.posts.includes(studio.post)) return postEditor(root, studio.post);
   studio.post = null;
+  if (studio.stats) return creatorStats(root);
   root.innerHTML =
     '<header class="studioCover"><div><p class="microlabel">Instagram &nbsp; / &nbsp; TikTok</p><h1>Creator Studio</h1>' +
     '<div class="buttonrow"><button class="primary" id="addReel">' +
     ico('plus') +
     'New reel</button><button class="secondary" id="addPhoto">' +
     ico('plus') +
-    'New photo</button></div></div>' +
+    'New photo</button><button class="secondary" id="postStats">Analytics</button></div></div>' +
     '<div aria-hidden="true" class="filmStrip"><i></i><i></i><i></i></div></header>' +
     '<div class="deskBar studioTabs"><h2>Posting plan</h2><button class="mutelink" id="studioPrefs">Local storage &amp; backup</button></div>' +
     '<section class="postCalendar"></section><div class="deskBar studioTabs"><h2>Projects</h2>' +
@@ -47,6 +48,14 @@ function renderCreator() {
     '<section id="postDeck"></section>';
   on('#addReel', () => createDraft('reel'), root);
   on('#addPhoto', () => createDraft('photo'), root);
+  on(
+    '#postStats',
+    () => {
+      studio.stats = true;
+      compose();
+    },
+    root
+  );
   on('#studioPrefs', studioSettings, root);
   const search = $('#draftSearch', root);
   search.oninput = () => drawPostDeck(root, search.value.trim());
@@ -261,7 +270,7 @@ function postEditor(root, p) {
     planStatus(c) +
     '</strong><div class="buttonrow">' +
     (c.posted
-      ? '<button class="secondary" id="unpost">Undo posted</button>'
+      ? '<button class="primary" id="logMetrics">Log analytics</button><button class="secondary" id="unpost">Undo posted</button>'
       : '<button class="primary" id="setPostPlan">' +
         (c.when ? 'Change plan' : 'Plan time') +
         '</button><button class="secondary" id="markPost">Mark posted</button>') +
@@ -334,17 +343,20 @@ function postEditor(root, p) {
   on('#setPostPlan', () => postTime(p, k), root);
   on('#postHandoff', () => postHandoff(p, k), root);
   on('#markPost', () => postTime(p, k, true), root);
+  on('#logMetrics', () => metricHistory(p, k), root);
   on(
     '#unpost',
     () =>
       ask(
         'Return to draft?',
-        'Clears this platform’s local status and time. The public post is unaffected.',
+        'Clears this platform’s local status, time and all its analytics. The public post is unaffected.',
         'Return to draft',
         () => {
           c.posted = c.when = 0;
+          c.stats = [];
           savedPost();
-        }
+        },
+        true
       ),
     root
   );
@@ -409,7 +421,7 @@ function studioSettings() {
     'Creator Studio storage',
     '<p>Drafts and planned times stay in ' +
       (mac ? 'Jarv on this Mac.' : 'this browser profile. Clearing site data removes them.') +
-      ' Export a private backup to move projects between devices. Backups contain text and plans, never media files.</p>',
+      ' Export a private backup to move projects between devices. Backups contain text, plans and analytics, never media files.</p>',
     [
       [
         'Restore',
@@ -442,6 +454,7 @@ function openPostReminder(ref) {
   if ($('#sheet').open) return toast('Review a planned post in Creator Studio.');
   const [, k, id] = ref.split('.');
   const p = S.posts.find((p) => p.id === id);
+  studio.stats = false;
   openView('creator');
   if (p && Creator.platforms.includes(k)) compose(p, k);
   else compose();
