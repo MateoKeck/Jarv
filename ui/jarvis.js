@@ -615,13 +615,42 @@ function navigateTo(text) {
   const p = S.projects.find(
     (x) => x.name.toLowerCase() === key || key === x.name.toLowerCase() + ' in coding station'
   );
+  // A new app alias must not take over a preexisting workspace command.
+  const target = ['markets', 'market desk', 'stocks', 'market tracker'].includes(key)
+    ? 'markets'
+    : ['creator', 'creator studio', 'social', 'social media manager'].includes(key)
+      ? 'creator'
+      : '';
+  if (p && target) {
+    return sheet(
+      'Open ' + text,
+      '<p>Choose the app or your Coding Station workspace. Add “in Coding Station” to the command to go straight to the workspace.</p>',
+      [
+        cancel,
+        [
+          names[target],
+          () => {
+            hideSheet();
+            goArea(target);
+          },
+        ],
+        [
+          'Open workspace',
+          () => {
+            hideSheet();
+            switchWorkspace(p.id);
+          },
+          'primary',
+        ],
+      ]
+    );
+  }
   if (key === 'coding station' || key === 'agents') goArea('station');
   else if (key === 'planner' || key === 'tasks' || key === 'goals' || key === 'habits' || key === 'journal')
     showPlanner();
   else if (key === 'memory' || key === 'routines') goArea('jarvis', 'memory');
   else if (key === 'health' || key === 'fitness') goArea('health');
-  else if (['markets', 'market desk', 'stocks', 'market tracker'].includes(key)) goArea('markets');
-  else if (['creator', 'creator studio', 'social', 'social media manager'].includes(key)) goArea('creator');
+  else if (target) goArea(target);
   else if (key === 'agenda' || key === 'calendar') return askJarvis('agenda');
   else if (key === 'coderabbit') reveal('coderabbit');
   else if (['github', 'pull requests', 'prs'].includes(key)) reveal('pulls');
