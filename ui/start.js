@@ -1,0 +1,390 @@
+'use strict';
+function goArea(area, page) {
+  if (!['station', 'jarvis', 'health'].includes(area)) return;
+  closeMenu();
+  hideArt();
+  closeDrawer();
+  endVoice();
+  stopSample();
+  reactor.stop();
+  S.area = area;
+  if (area === 'jarvis' && ['command', 'planner', 'memory'].includes(page)) assistantPage = page;
+  document.title = 'Jarv · ' + names[area];
+  document.body.dataset.scene = area === 'jarvis' ? assistantPage : area;
+  $('#stage').hidden = $('#side').hidden = area !== 'station';
+  $('#assistantSpace').hidden = area !== 'jarvis';
+  $('#healthSpace').hidden = area !== 'health';
+  $('#switchTheme').hidden = $('#showDesktop').hidden = area !== 'station';
+  $$('[data-space]').forEach((btn) => {
+    const active = btn.dataset.space === area;
+    btn.classList.toggle('chosen', active);
+    btn.setAttribute('aria-current', String(active));
+  });
+  if (area === 'station') {
+    $('#prompt').value = proj().draft;
+    chrome();
+  }
+  if (area === 'jarvis') {
+    renderAssist();
+    $('#assistantSpace').scrollTop = 0;
+  }
+  if (area === 'health') renderHealth();
+  save();
+}
+async function full() {
+  if (mac) return api('full');
+  if (document.fullscreenElement) return document.exitFullscreen();
+  if (document.documentElement.requestFullscreen) return document.documentElement.requestFullscreen();
+  toast('Use your browser’s full-screen control.');
+}
+function wallpaper() {
+  if (S.area !== 'station') goArea('station');
+  closeDrawer();
+  endVoice();
+  document.body.classList.toggle('art-only');
+}
+function help() {
+  const rows = [
+    ['Search and jump', mod + ' K'],
+    ['Open Jarvis', mod + ' J'],
+    ['Show or hide sidebar', mod + ' B'],
+    ['Split agents', '⌥ 0'],
+    ['Focus Claude Code', '⌥ 1'],
+    ['Focus Codex', '⌥ 2'],
+    ['All sessions', '⌥ 3'],
+    ['New line in shared prompt', 'Shift Return'],
+    ['Restore wallpaper view', 'Esc'],
+  ];
+  sheet(
+    'Keyboard and windows',
+    rows.map(([t, k]) => '<div class="splitrow">' + t + '<kbd>' + k + '</kbd></div>').join('') +
+      '<p class="subtext">Drag a title bar to move a window. Resize from the lower right. Double-click the title bar to zoom. The yellow control keeps live sessions running.</p>',
+    [done]
+  );
+}
+function macGuide() {
+  if (mac) return connections();
+  const body = sheet(
+    'Run Jarv on your Mac',
+    '<p>The browser runs the planner, Jarvis shortcuts, and Health dashboard locally. Agent replies in this preview are scripted examples.</p>' +
+      '<ol class="inst-list"><li>Download and unzip the Jarv source on a Mac with macOS 14 or later.</li>' +
+      '<li>Open Terminal, type <code>bash </code> with a space, drag <code>Launch.command</code> into Terminal, then press Return. The first build needs Apple’s Command Line Tools.</li>' +
+      '<li>Choose a project folder, check your CLI sign-ins, and start the pair. Calendar, voice, Daybook, and health connections are optional.</li></ol>' +
+      '<p class="subtext">The local build is a separate app. Use Data and backup to move your planner or workspaces to the Mac.</p>' +
+      '<div class="buttonrow"><a class="cta" id="pkgLink" href="Jarv.zip" download="Jarv.zip">' +
+      ico('download') +
+      'Download for Mac</a>' +
+      '<a class="repository" href="' +
+      sourceURL +
+      '" target="_blank" rel="noopener noreferrer">Private repository</a></div>',
+    [['Data and backup', backups], done]
+  );
+  if (location.protocol === 'file:' || window.Terminal)
+    $('.buttonrow', body).innerHTML = '<p>Use Launch.command from this source folder.</p>';
+}
+function appMenu(btn) {
+  menu(btn, [
+    ['Coding Station', () => goArea('station'), 'shell'],
+    ['Jarvis', () => goArea('jarvis', 'command'), 'atom', mod + ' J'],
+    ['Weekly planner', showPlanner, 'calendar'],
+    ['Health', () => goArea('health'), 'pulse'],
+    null,
+    ['Search', palette, 'search', mod + ' K'],
+    ['Connections', connections, 'connection'],
+    ['Settings', settings, 'settings'],
+    ['Data and backup', backups, 'download'],
+    ['Full screen', full, 'maximize'],
+    ['Keyboard shortcuts', help, 'command'],
+    ...(mac ? [] : [null, ['Get the Mac app', macGuide, 'laptop']]),
+  ]);
+}
+function openItems() {
+  return presented.map((k) => [
+    names[k],
+    () => reveal(k),
+    k,
+    running(proj(), k) ? 'Live' : proj().visible.includes(k) ? '✓' : '',
+  ]);
+}
+function windowMenu(btn) {
+  menu(btn, [
+    ['Split agents', () => arrange('split'), 'split', '⌥ 0'],
+    ['Cascade agents', () => arrange('overlap'), 'overlap'],
+    ['Tile all terminals', () => arrange('grid'), 'grid'],
+    ['Zoom current window', () => zoom(), 'maximize'],
+    ['Show wallpaper', wallpaper, 'picture'],
+    ['Full screen', full, 'maximize'],
+    ['Toggle sidebar', toggleSidebar, 'sidebar', mod + ' B'],
+    null,
+    ...openItems(),
+  ]);
+}
+function palette() {
+  const rows = [
+    ['Coding Station', () => goArea('station'), 'shell', 'App'],
+    ['Jarvis', () => goArea('jarvis', 'command'), 'atom', 'App'],
+    ['Planner', showPlanner, 'calendar', 'Jarvis'],
+    ['Memory & routines', () => goArea('jarvis', 'memory'), 'layers', 'Jarvis'],
+    ['Health', () => goArea('health'), 'pulse', 'App'],
+    ['Daily brief', () => askJarvis('daily brief'), 'sun', 'Jarvis'],
+    ['New task', () => taskDialog(), 'plus', 'Jarvis'],
+    ['Weekly review', () => askJarvis('weekly review'), 'receipt', 'Jarvis'],
+    ['New workspace', () => projectDialog(), 'plus', 'Project'],
+    ['Pair agents', () => pairAgents(), 'swap', 'Coding Station'],
+    ...S.projects.map((p) => [p.name, () => switchWorkspace(p.id), p.hue, 'Workspace']),
+    ...presented.map((k) => [names[k], () => reveal(k), k, 'Window']),
+    [
+      'Tile the terminals',
+      () => {
+        goArea('station');
+        arrange('grid');
+      },
+      'grid',
+      'Layout',
+    ],
+    ['Connections', connections, 'connection', 'Setup'],
+    ['Settings', settings, 'settings', 'App'],
+    ['Keyboard shortcuts', help, 'command', 'Help'],
+    ['Back up data', backups, 'download', 'App'],
+    [mac ? 'Coding tools' : 'Mac app', mac ? agentSettings : macGuide, 'laptop', 'Setup'],
+    ...allTasks().map(([t, p]) => [t.title, () => taskDialog(t, p), 'tasks', 'Task']),
+    ...S.plan.routines.map((r) => [r.title, () => askJarvis('run ' + r.title), 'bolt', 'Routine']),
+    ...S.projects.flatMap((p) =>
+      p.prompts.map((d) => [d.text, () => stageText(d.text, d.target, p), 'bookmark', 'Prompt'])
+    ),
+  ];
+  const body = sheet(
+    'Find in Jarv',
+    '<input autofocus id="find" type="search" class="edit" aria-label="Find commands" placeholder="Search apps, projects, tasks, and prompts…"><div id="paletteList"></div>'
+  );
+  const field = $('#find', body),
+    list = $('#paletteList', body);
+  let i = 0;
+  const highlightChoice = () => {
+    $$('button', list).forEach((x, index) => x.classList.toggle('cur', index === i));
+    list.children[i]?.scrollIntoView({ block: 'nearest' });
+  };
+  const draw = () => {
+    list.replaceChildren();
+    i = 0;
+    for (const [text, fn, icon, cat] of rows.filter((r) => matchesQuery(r[0], field.value)).slice(0, 55)) {
+      const b = make(
+        'button',
+        { class: 'mitem' },
+        (typeof icon === 'number' ? chip(icon) : ico(icon)) +
+          '<span class="trunc">' +
+          esc(text) +
+          '</span><span class="cat">' +
+          cat +
+          '</span>'
+      );
+      b.onclick = () => {
+        hideSheet();
+        attempt(fn);
+      };
+      list.append(b);
+    }
+    if (!list.childElementCount) list.textContent = 'No results';
+    highlightChoice();
+  };
+  field.oninput = draw;
+  field.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      list.children[i]?.click();
+    }
+    if (/Arrow(Down|Up)/.test(e.key) && list.children.length) {
+      e.preventDefault();
+      i = (i + list.children.length + (e.key === 'ArrowDown' ? 1 : -1)) % list.children.length;
+      highlightChoice();
+    }
+  };
+  draw();
+}
+function register() {
+  on('#brand', appMenu);
+  on('#search', palette);
+  on('#newWs', () => projectDialog());
+  on('#projectMenu', (btn) =>
+    menu(btn, [
+      ['New workspace…', () => projectDialog(), 'plus'],
+      ['Choose folder…', () => chooseFolder(proj()), 'folder'],
+      ['Rename workspace', () => projectDialog(proj()), 'pencil'],
+      null,
+      ...S.projects.map((p) => [p.name, () => switchWorkspace(p.id), p.hue, S.current === p.id ? '✓' : '']),
+    ])
+  );
+  on('#windowMenu', windowMenu);
+  on('#helpMenu', (btn) =>
+    menu(btn, [
+      ['Keyboard and windows', help, 'command'],
+      ['Jarvis commands', showCommands, 'chat'],
+      [mac ? 'Coding tools' : 'Mac setup', mac ? agentSettings : macGuide, 'shell'],
+      ['iPhone setup', phoneHelp, 'phone'],
+      ['Connections', connections, 'connection'],
+    ])
+  );
+  on('#switchTheme', () => {
+    theme(!S.night);
+    save();
+  });
+  on('#showDesktop', wallpaper);
+  on('#returnDesk', hideArt);
+  on('#clock', (btn) => {
+    const clockFor = (z) =>
+      new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: z });
+    menu(btn, [
+      displayDay(dayKey(), { weekday: 'long', month: 'long', day: 'numeric' }),
+      ...[
+        ['Local', undefined],
+        ['San Francisco', 'America/Los_Angeles'],
+        ['New York', 'America/New_York'],
+      ].map(([s, z]) => [s, () => askJarvis('agenda'), 'world', clockFor(z)]),
+      null,
+      ['Today’s agenda', () => askJarvis('agenda'), 'calendar'],
+    ]);
+  });
+  buttonLabel($('#modeBadge'), mac ? 'laptop' : 'world', mac ? 'This Mac' : 'Web preview');
+  on('#modeBadge', mac ? connections : macGuide);
+  on('#collapse', toggleSidebar);
+  on('#expand', toggleSidebar);
+  on('#curtain', closeDrawer);
+  on('#timerMenu', timerMenu);
+  on('#playTimer', toggleTimer);
+  on('#profile', settings);
+  on('#preferences', settings);
+  on('#recover', () => arrange('split'));
+  on('#addWin', (btn) =>
+    menu(btn, [...openItems(), null, ['Tile all terminals', () => arrange('grid'), 'grid']])
+  );
+  for (const b of $$('[data-layout]')) b.onclick = () => arrange(b.dataset.layout);
+  for (const b of $$('[data-space]'))
+    b.onclick = () => goArea(b.dataset.space, b.dataset.space === 'jarvis' ? 'command' : undefined);
+  on('#targets', (btn) =>
+    menu(btn, [
+      'Route to',
+      ...['both', ...agents].map((k) => [names[k], () => setTarget(k), k, k === proj().target ? '✓' : '']),
+      null,
+      ['Pair agents…', () => pairAgents(), 'swap'],
+    ])
+  );
+  on('#dictate', () => captureToggle('station'));
+  on('#pinDraft', () => savePrompt(proj()));
+  $('#prompt').oninput = (e) => {
+    proj().draft = e.target.value;
+    drawComposer();
+    save();
+  };
+  $('#prompt').onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      attempt(composerSubmit);
+    }
+  };
+  $('#composer').onsubmit = (e) => {
+    e.preventDefault();
+    attempt(composerSubmit);
+  };
+  $('#sheet').onclose = armWake;
+  window.addEventListener('resize', () => {
+    closeMenu();
+    drawComposer();
+    layout();
+  });
+  const ro = new ResizeObserver(() => layout());
+  ro.observe($('#canvasSpace'));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      endVoice();
+      stopSample();
+      reactor.stop();
+      flushState();
+    } else {
+      tick();
+      if (S.area === 'jarvis' && assistantPage === 'command' && $('#core')) reactor.start($('#core'));
+    }
+  });
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.isComposing || $('#sheet').open) return;
+      if (
+        e.key === 'Escape' &&
+        (menuButton || commandCapture || speaking || document.body.matches('.art-only,.drawer'))
+      ) {
+        closeMenu(true);
+        hideArt();
+        closeDrawer();
+        endVoice();
+        e.preventDefault();
+        return;
+      }
+      if ((systemMac ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey) {
+        const act = {
+          k: palette,
+          j: () => {
+            goArea('jarvis', 'command');
+            $('#asktext').focus();
+          },
+          b: S.area === 'station' ? toggleSidebar : null,
+        }[e.key.toLowerCase()];
+        if (act) {
+          e.preventDefault();
+          e.stopPropagation();
+          act();
+          return;
+        }
+      }
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-3]$/.test(e.code)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const key = Number(e.code.slice(-1));
+        if (S.area !== 'station') goArea('station');
+        if (key === 0) arrange('split');
+        else reveal(['claude', 'codex', 'activity'][key - 1]);
+      }
+    },
+    true
+  );
+}
+window.jarvEvent = async (e) => {
+  if (!mac) return;
+  if (e.kind === 'speech') speechEvent(e);
+  if (e.kind === 'blur') endVoice();
+  if (e.kind === 'bytes' || e.kind === 'exit') await terminalEvent(e);
+  if (e.kind === 'notify') {
+    if (e.brief) await askJarvis('daily brief');
+    else {
+      examplePlan = null;
+      plannerDate = dayKey();
+      showPlanner();
+    }
+  }
+  if (e.kind === 'error') problem(e.message);
+  return true;
+};
+async function start() {
+  labelAll();
+  await initStorage();
+  register();
+  theme(S.night);
+  person();
+  initTimer();
+  document.body.classList.toggle('folded', S.fold);
+  goArea(S.area);
+  setInterval(tick, 1000);
+  if (mac)
+    await attempt(async () => {
+      const init = await api('ready');
+      appleAI = init.intelligence;
+      alertsOn = init.alerts;
+      calendarOn = init.calendar;
+      if (init.calendar) await attempt(() => loadCalendar(false));
+      if (alertsOn && !storageLocked) await attempt(syncAlerts);
+      updateDeck();
+      setInterval(() => {
+        if (calendarOn && !document.hidden && S.area === 'jarvis') attempt(() => loadCalendar(false));
+      }, 300000);
+    });
+}
+start().catch((e) => statusError('Jarv could not start. ' + String(e.message || e), true));

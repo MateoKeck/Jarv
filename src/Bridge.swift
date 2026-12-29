@@ -1,0 +1,95 @@
+import AppKit
+import WebKit
+
+extension Desktop: WKScriptMessageHandlerWithReply {
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard message.webView === web, message.frameInfo.isMainFrame,
+              trusted(message.frameInfo.request.url),
+              let m = message.body as? Payload else { return (nil, "Untrusted request.") }
+        do { return (try await command(m), nil) }
+        catch { return (nil, error.localizedDescription) }
+    }
+
+    private func command(_ m: Payload) async throws -> Any {
+        let name = try m.string("cmd")
+        switch name {
+        case "boot":
+            return try files.boot()
+        case "ready":
+            ready = true
+            #if JARV_SMOKE
+            checkUI()
+            return ["intelligence": false, "calendar": false, "alerts": false]
+            #else
+            let alerts = await planner.alertsOn()
+            if let event = notification {
+                notification = nil
+                DispatchQueue.main.async { self.send(event) }
+            }
+            return ["intelligence": Intelligence.ready, "calendar": planner.calendarOn, "alerts": alerts]
+            #endif
+        case "save": try files.save(m.string("data", limit: Files.limit))
+        case "export": return try files.export(m.string("type"), data: m.string("data", limit: Files.limit))
+        case "choose": return try files.chooseJSON()
+        case "zip": return try await importer.read(resources)
+        case "copy":
+            let text = try m.string("text", limit: 2 * 1024 * 1024)
+            let board = NSPasteboard.general
+            board.clearContents()
+            guard board.setString(text, forType: .string) else { throw Problem("Could not copy the selection.") }
+        case "full": window.toggleFullScreen(nil)
+        case "link": try openLink(m.string("target"))
+        case "catalog":
+            files.detect()
+            return files.binaries
+        case "binary": try files.chooseBinary(m.string("kind"))
+        case "finder":
+            let path = try files.folder(m.id("project"))
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        case "folder", "forget":
+            let id = try m.id("project")
+            try sessions.requireIdle(id)
+            if name == "folder" { return try files.chooseFolder(id) }
+            try files.forget(id)
+        case "start":
+            guard ready else { throw Problem("Wait for the desktop to load.") }
+            try sessions.start(m, files: files)
+        case "stop": sessions.stop(try m.id())
+        case "resize": try sessions.resize(m)
+        case "input": try sessions.input(m)
+        case "calendar": return try await planner.agenda(prompt: m["prompt"] as? Bool == true)
+        case "calendarOff": planner.disconnectCalendar()
+        case "alerts": return try await planner.alerts(m["enabled"] as? Bool == true)
+        case "schedule": try await planner.schedule(m)
+        case "intelligence": return Intelligence.ready
+        case "answer": return try await Intelligence.answer(m)
+        case "daybook": return try await daybook.call(m)
+        case "voices": return voice.voices()
+        case "speak":
+            let text = try m.string("text", limit: 1200)
+            let choice = try m.string("voice", limit: 240)
+            await voice.speak(text, voice: choice)
+        case "quiet": voice.quiet()
+        case "listen":
+            guard window.isVisible && !window.isMiniaturized else { throw Problem("Open Jarv to start listening.") }
+            try await voice.listen(m.id())
+        case "micOff": voice.micOff(try m.id())
+        default: throw Problem("Unknown action.")
+        }
+        return true
+    }
+
+    private func openLink(_ key: String) throws {
+        let address: String
+        switch key {
+        case "claude": address = "https://code.claude.com/docs/en/setup"
+        case "codex": address = "https://developers.openai.com/codex/cli/"
+        case "daybook" where daybook.connected: address = Daybook.address
+        default: throw Problem("That link is unavailable.")
+        }
+        guard let url = URL(string: address), NSWorkspace.shared.open(url) else {
+            throw Problem("Unable to open this page.")
+        }
+    }
+}

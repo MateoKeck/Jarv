@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleDisplayName</key><string>Jarv</string>
+    <key>CFBundleName</key><string>Jarv</string>
+    <key>CFBundleIdentifier</key><string>dev.mateokeck.jarv.desktop</string>
+    <key>CFBundleExecutable</key><string>Jarv</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleIconFile</key><string>Jarv.icns</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>Use event titles and times for your Jarvis agenda. Jarv does not change calendar events.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Use your microphone to dictate a prompt or speak to Jarvis while this app is in front.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Transcribe English voice commands on this Mac when you start listening.</string>
+    <key>NSAppTransportSecurity</key><dict>
+        <key>NSAllowsLocalNetworking</key><true/>
+    </dict>
+</dict></plist>

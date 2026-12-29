@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; font-src 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Jarv brings Coding Station, a voice assistant and planner named Jarvis, and a personal fitness dashboard into one workspace.">
+  <meta name="theme-color" content="#201d1e">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Jarv</title>
+  <link rel="icon" href="assets/studio.svg">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="suite.css">
+  <link rel="stylesheet" href="vendor/xterm.css">
+  <script defer src="vendor/xterm.js"></script>
+  <script defer src="vendor/addon-fit.js"></script>
+  <script defer src="symbols.js"></script>
+  <script defer src="model.js"></script>
+  <script defer src="common.js"></script>
+  <script defer src="desktop.js"></script>
+  <script defer src="tools.js"></script>
+  <script defer src="agents.js"></script>
+  <script defer src="pair.js"></script>
+  <script defer src="core.js"></script>
+  <script defer src="planner.js"></script>
+  <script defer src="health.js"></script>
+  <script defer src="jarvis.js"></script>
+  <script defer src="start.js"></script>
+</head>
+<body>
+  <noscript>Enable JavaScript to use Jarv.</noscript>
+  <div class="painting golden" aria-hidden="true"></div>
+  <div class="painting moonlit" aria-hidden="true"></div>
+  <div class="painting observatory" aria-hidden="true"></div>
+  <div id="shade" aria-hidden="true"></div>
+  <div id="surface">
+    <header class="menubar">
+      <button id="brand" title="Jarv menu" aria-haspopup="menu">
+        <span data-icon="studio"></span><strong>Jarv</strong>
+      </button>
+      <nav aria-label="Desktop menus" class="topmenus">
+        <button id="projectMenu" aria-haspopup="menu">Workspace</button>
+        <button id="windowMenu" aria-haspopup="menu">Window</button>
+        <button id="helpMenu" aria-haspopup="menu">Help</button>
+      </nav>
+      <nav id="switcher" aria-label="Applications">
+        <button data-space="station" aria-label="Coding Station"><span data-icon="shell"></span><span>Coding Station</span></button>
+        <button data-space="jarvis" aria-label="Jarvis"><span data-icon="atom"></span><span>Jarvis</span></button>
+        <button data-space="health" aria-label="Health"><span data-icon="pulse"></span><span>Health</span></button>
+      </nav>
+      <span class="stretch"></span>
+      <button id="modeBadge"></button>
+      <button id="switchTheme" class="iconbutton"></button>
+      <button id="showDesktop" class="iconbutton" title="Show wallpaper" aria-label="Show wallpaper">
+        <span data-icon="picture"></span>
+      </button>
+      <button id="clock" aria-haspopup="menu" title="Local time and world clocks"><span id="date"></span><time></time></button>
+    </header>
+    <div id="curtain"></div>
+    <aside id="side" class="glass" aria-label="Sidebar">
+      <div class="sidehead">
+        <button id="search" class="subtle" title="Find a workspace, window, or command">
+          <span data-icon="search"></span><span>Search</span><kbd class="keys">⌘ K</kbd>
+        </button>
+        <button id="collapse" class="iconbutton" aria-label="Hide sidebar" title="Hide sidebar"><span data-icon="sidebar"></span></button>
+      </div>
+      <div id="sidescroll">
+        <div class="section-label">Workspaces
+          <button id="newWs" class="iconbutton" title="New workspace" aria-label="New workspace"><span data-icon="plus"></span></button>
+        </div>
+        <nav id="workspaces" aria-label="Workspaces"></nav>
+        <div class="section-label tools-label">Tools</div>
+        <nav id="tools" aria-label="Workspace tools"></nav>
+      </div>
+      <div class="timer-row">
+        <button id="timerMenu" title="Focus timer settings" aria-haspopup="menu">
+          <span id="timer-icon"></span>
+          <span id="timerCaption">Focus</span><span id="timeLeft"></span>
+        </button>
+        <button id="playTimer" class="iconbutton"></button>
+      </div>
+      <div class="sidefoot">
+        <button id="profile" title="Jarv settings">
+          <span class="avatar">MK</span><span class="profile-copy"><b class="person">Mateo Keck</b><small id="profileScope"></small></span>
+        </button>
+        <button class="iconbutton" id="preferences" title="Settings" aria-label="Settings"><span data-icon="settings"></span></button>
+      </div>
+    </aside>
+    <main id="stage">
+      <div id="stageHead">
+        <button id="expand" class="glass" title="Show workspaces"><span data-icon="sidebar"></span><span class="trunc"></span></button>
+        <div id="minimized" aria-label="Minimized windows"></div>
+        <div id="layout" class="glass" role="group" aria-label="Window layout">
+          <button data-layout="split" title="Split view" aria-label="Split view"><span data-icon="split"></span></button>
+          <button data-layout="overlap" title="Cascade windows" aria-label="Cascade windows"><span data-icon="overlap"></span></button>
+          <button data-layout="zoom" title="Maximize active window" aria-label="Maximize active window"><span data-icon="maximize"></span></button>
+          <span></span>
+          <button id="addWin" title="Open a window" aria-label="Open a window" aria-haspopup="menu"><span data-icon="plus"></span></button>
+        </div>
+      </div>
+      <div id="mobileTabs" class="glass" aria-label="Open windows"></div>
+      <div id="canvasSpace" aria-label="Windows"></div>
+      <button id="recover" class="pill glass" hidden><span data-icon="split"></span>Show agents</button>
+      <form id="composer" class="glass">
+        <button type="button" id="targets" aria-haspopup="menu"></button>
+        <textarea id="prompt" aria-label="Shared prompt" rows="1" spellcheck="false" maxlength="24000" placeholder="Draft a prompt for both agents…"></textarea>
+        <button type="button" id="pinDraft" class="iconbutton" aria-label="Save to prompts" title="Save to prompts" hidden><span data-icon="bookmark"></span></button>
+        <button type="button" id="dictate" class="iconbutton"></button>
+        <button id="go" type="submit" class="primary"></button>
+      </form>
+    </main>
+    <section id="assistantSpace" class="altspace" aria-label="Jarvis" hidden></section>
+    <section id="healthSpace" class="altspace" aria-label="Health" hidden></section>
+    <button id="returnDesk" class="pill glass"><span data-icon="overlap"></span>Restore windows</button>
+  </div>
+  <div id="menuLayer" hidden></div>
+  <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+  <div id="announcement" aria-live="polite" role="status" aria-atomic="true"></div>
+  <input type="file" accept=".json,.jarvhealth,application/json" id="file" hidden>
+  <div id="failure" hidden></div>
+</body>
+</html>

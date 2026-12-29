@@ -1,0 +1,107 @@
+import Foundation
+import EventKit
+import UserNotifications
+
+@MainActor
+final class Planner {
+    private var store: EKEventStore?
+    private let prefs = UserDefaults.standard
+    private let center = UNUserNotificationCenter.current()
+    private var scheduleID = 0
+
+    var calendarOn: Bool {
+        prefs.bool(forKey: "showCalendars") && EKEventStore.authorizationStatus(for: .event) == .fullAccess
+    }
+
+    func disconnectCalendar() {
+        prefs.set(false, forKey: "showCalendars")
+        store = nil
+    }
+
+    func agenda(prompt: Bool) async throws -> [Payload] {
+        guard prompt || calendarOn else { throw Problem("Connect Calendar in Jarvis first.") }
+        let events = store ?? EKEventStore()
+        if prompt && EKEventStore.authorizationStatus(for: .event) != .fullAccess {
+            let granted = try await events.requestFullAccessToEvents()
+            guard granted else { throw Problem("Check Jarv’s Calendar access in System Settings.") }
+        }
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else {
+            throw Problem("Full Calendar access is required to read event titles and times.")
+        }
+        prefs.set(true, forKey: "showCalendars")
+        store = events
+        let start = Date()
+        let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
+        let predicate = events.predicateForEvents(withStart: start, end: end, calendars: nil)
+        return events.events(matching: predicate)
+            .filter { $0.status != .canceled && $0.startDate != nil && $0.endDate != nil }
+            .sorted { $0.startDate < $1.startDate }
+            .prefix(300)
+            .map { event -> Payload in
+                ["title": String((event.title ?? "Event").prefix(200)), "allDay": event.isAllDay,
+                 "start": event.startDate.timeIntervalSince1970 * 1000,
+                 "end": event.endDate.timeIntervalSince1970 * 1000]
+            }
+    }
+
+    func alertsOn() async -> Bool {
+        guard prefs.bool(forKey: "notifications") else { return false }
+        let settings = await center.notificationSettings()
+        return settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+    }
+
+    func alerts(_ enabled: Bool) async throws -> Bool {
+        var granted = false
+        if enabled { granted = try await center.requestAuthorization(options: [.alert, .sound]) }
+        prefs.set(granted, forKey: "notifications")
+        if !granted {
+            scheduleID += 1
+            center.removeAllPendingNotificationRequests()
+        }
+        return granted
+    }
+
+    private func request(_ id: String, components: DateComponents, brief: Bool = false) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = brief ? "Your daily brief" : "Jarv reminder"
+        content.body = brief ? "Open Jarvis to check your day." : "A task in your planner is due."
+        content.sound = .default
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: brief)
+        return UNNotificationRequest(identifier: id, content: content, trigger: trigger)
+    }
+
+    func schedule(_ m: Payload) async throws {
+        guard prefs.bool(forKey: "notifications") else { return }
+        guard let items = m["items"] as? [Payload], items.count <= 50 else { throw Problem("Invalid reminders.") }
+        var requests = [UNNotificationRequest]()
+        for item in items {
+            let id = try item.id()
+            guard let ms = item["when"] as? Double, ms.isFinite, ms < 253402300800000 else {
+                throw Problem("Invalid reminder time.")
+            }
+            let when = Date(timeIntervalSince1970: ms / 1000)
+            if when <= Date() { continue }
+            let fields = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: when)
+            requests.append(request(id, components: fields))
+        }
+        let brief = try m.string("brief", limit: 5)
+        if !brief.isEmpty {
+            guard brief.count == 5, brief.range(of: "^([01][0-9]|2[0-3]):[0-5][0-9]$", options: .regularExpression) != nil,
+                  let h = Int(brief.prefix(2)), let min = Int(brief.suffix(2)) else {
+                throw Problem("Invalid daily briefing time.")
+            }
+            requests.append(request("brief", components: DateComponents(hour: h, minute: min), brief: true))
+        }
+        scheduleID += 1
+        let token = scheduleID
+        let current = await center.pendingNotificationRequests()
+        guard token == scheduleID else { return }
+        let keep = Set(requests.map { $0.identifier })
+        let stale = current.map { $0.identifier }.filter { !keep.contains($0) }
+        center.removePendingNotificationRequests(withIdentifiers: stale)
+        for item in requests {
+            guard token == scheduleID else { return }
+            try await center.add(item)
+        }
+    }
+}

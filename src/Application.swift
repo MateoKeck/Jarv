@@ -1,0 +1,222 @@
+import AppKit
+import WebKit
+import UserNotifications
+
+@main
+struct Jarv {
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.regular)
+        let delegate = Desktop()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
+
+@MainActor
+final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, UNUserNotificationCenterDelegate {
+    let resources = Bundle.main.resourceURL!
+    var entry: URL { resources.appendingPathComponent("ui/index.html") }
+    var window: NSWindow!
+    var web: WKWebView!
+    var files: Files!
+    let sessions = Sessions()
+    let planner = Planner()
+    let voice = Voice()
+    let daybook = Daybook()
+    let importer = HealthImporter()
+    var ready = false
+    var notification: Payload?
+    private var quitCheck = false
+    private var canQuit = false
+    private var allowedInitialLoad = true
+
+    func applicationDidFinishLaunching(_ note: Notification) {
+        do {
+            #if JARV_SMOKE
+            let root = try fixture()
+            #else
+            let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                       appropriateFor: nil, create: true)
+            let root = support.appendingPathComponent("Jarv", isDirectory: true)
+            #endif
+            files = try Files(root)
+        } catch {
+            fatalScreen(error.localizedDescription)
+            return
+        }
+
+        makeMenus()
+        let size = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1440, height: 900)
+        let rect = NSRect(x: 0, y: 0, width: min(1500, size.width * 0.95), height: min(960, size.height * 0.90))
+        window = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .resizable, .miniaturizable],
+                          backing: .buffered, defer: false)
+        window.title = "Jarv"
+        window.contentMinSize = NSSize(width: 800, height: 500)
+        window.delegate = self
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.center()
+        #if !JARV_SMOKE
+        window.setFrameAutosaveName("JarvDesktop")
+        UNUserNotificationCenter.current().delegate = self
+        #endif
+
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "jarv")
+        web = WKWebView(frame: rect, configuration: config)
+        web.navigationDelegate = self
+        web.allowsBackForwardNavigationGestures = false
+        window.contentView = web
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        sessions.output = { [weak self] e, ack in self?.send(e, ack: ack) }
+        voice.emit = { [weak self] e in self?.send(e) }
+        web.loadFileURL(entry, allowingReadAccessTo: entry.deletingLastPathComponent())
+    }
+
+    func trusted(_ url: URL?) -> Bool {
+        guard let url, url.isFileURL, url.query == nil,
+              url.host == nil || url.host == "" || url.host == "localhost" else { return false }
+        return url.standardizedFileURL == entry.standardizedFileURL
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard allowedInitialLoad, action.targetFrame?.isMainFrame == true, trusted(action.request.url) else {
+            return .cancel
+        }
+        allowedInitialLoad = false
+        return .allow
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        voice.stop()
+        sessions.stopAll()
+        fatalScreen("The desktop process stopped. Reopen Jarv to load your last saved data. Terminals have ended.")
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if !ready { fatalScreen("The desktop couldn’t load. Rebuild from the complete Jarv source folder.") }
+    }
+
+    func send(_ event: Payload, ack: ((Bool) -> Void)? = nil) {
+        guard ready else { ack?(false); return }
+        web.callAsyncJavaScript("return await window.jarvEvent(e)", arguments: ["e": event], in: nil, in: .page) { result in
+            if case .success = result { ack?(true) } else { ack?(false) }
+        }
+    }
+
+    private func fatalScreen(_ message: String) {
+        #if JARV_SMOKE
+        print("error: \(message)")
+        exit(1)
+        #else
+        let alert = NSAlert()
+        alert.messageText = "Could not open Jarv"
+        alert.informativeText = message
+        alert.runModal()
+        canQuit = true
+        NSApp.terminate(nil)
+        #endif
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        voice.stop()
+        send(["kind": "blur"])
+    }
+
+    func windowWillMiniaturize(_ notification: Notification) {
+        voice.stop()
+        send(["kind": "blur"])
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        NSApp.terminate(nil)
+        return false
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if canQuit || !ready { return .terminateNow }
+        guard !quitCheck else { return .terminateCancel }
+        quitCheck = true
+        voice.stop()
+        send(["kind": "blur"])
+        if sessions.count > 0 && !confirmQuit("Quit and end \(sessions.count) active sessions?",
+                         "Minimize Jarv to keep your processes running. Terminal screens are not saved.") {
+            quitCheck = false
+            return .terminateCancel
+        }
+        web.callAsyncJavaScript("return await window.jarvFlush()", arguments: [:], in: nil, in: .page) { [weak self] result in
+            guard let self else { return }
+            var saved = false
+            if case .success(let value) = result { saved = (value as? Bool) == true }
+            if saved || self.confirmQuit("Quit without saving?", "Cancel and open Data and backup to export recent changes.") {
+                self.canQuit = true
+                sender.terminate(nil)
+            } else {
+                self.quitCheck = false
+            }
+        }
+        return .terminateCancel
+    }
+
+    private func confirmQuit(_ message: String, _ details: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = details
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Quit")
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        importer.cancel()
+        voice.stop()
+        sessions.stopAll()
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                             didReceive response: UNNotificationResponse,
+                                             withCompletionHandler completionHandler: @escaping () -> Void) {
+        let isBrief = response.notification.request.identifier == "brief"
+        DispatchQueue.main.async { [weak self] in
+            defer { completionHandler() }
+            guard let self else { return }
+            self.window?.deminiaturize(nil)
+            self.window?.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            let event: Payload = ["kind": "notify", "brief": isBrief]
+            if self.ready { self.send(event) } else { self.notification = event }
+        }
+    }
+
+    private func makeMenus() {
+        let bar = NSMenu()
+        func submenu(_ name: String) -> NSMenu {
+            let item = bar.addItem(withTitle: name, action: nil, keyEquivalent: "")
+            let sub = NSMenu(title: name)
+            item.submenu = sub
+            return sub
+        }
+        let app = submenu("Jarv")
+        app.addItem(withTitle: "About Jarv", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        app.addItem(withTitle: "Hide Jarv", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: "Quit Jarv", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let edit = submenu("Edit")
+        for (label, command, key) in [("Undo", "undo:", "z"), ("Redo", "redo:", "Z"),
+                                      ("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
+                                      ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
+            edit.addItem(withTitle: label, action: Selector(command), keyEquivalent: key)
+        }
+        let windows = submenu("Window")
+        windows.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        let item = windows.addItem(withTitle: "Toggle Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        item.keyEquivalentModifierMask = [.command, .control]
+        NSApp.mainMenu = bar
+        NSApp.windowsMenu = windows
+    }
+}

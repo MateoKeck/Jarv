@@ -1,0 +1,95 @@
+#include "../src/Terminal.h"
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+static const char text[] = "--argument\n$(not-a-command) '$HOME'";
+static char *const envp[] = {"TERM=xterm-256color", NULL};
+
+// The test process doubles as a harmless stand-in for the two agent CLIs.
+static int echo_arguments(int argc, char *argv[]) {
+    struct winsize ws;
+    assert(isatty(0) && isatty(1) && isatty(2));
+    assert(ioctl(0, TIOCGWINSZ, &ws) == 0 && ws.ws_row == 24 && ws.ws_col == 80);
+    assert(strcmp(getenv("TERM"), "xterm-256color") == 0);
+    if (strcmp(argv[1], "--sandbox") == 0) {
+        assert(argc == 7);
+        assert(strcmp(argv[3], "--ask-for-approval") == 0 && strcmp(argv[4], "on-request") == 0);
+    } else {
+        assert(strcmp(argv[1], "--permission-mode") == 0 && argc == 5);
+    }
+    assert(strcmp(argv[argc-2], "--") == 0 && strcmp(argv[argc-1], text) == 0);
+    printf("ready %s\n", argv[2]);
+    fflush(stdout);
+    char line[128];
+    assert(fgets(line, sizeof line, stdin) && strcmp(line, "go\n") == 0);
+    assert(ioctl(0, TIOCGWINSZ, &ws) == 0 && ws.ws_row == 17 && ws.ws_col == 43);
+    printf("received input\n");
+    fflush(stdout);
+    return 0;
+}
+
+static void expect(int fd, const char *needle) {
+    char buffer[8192] = {0};
+    size_t used = 0;
+    while (!strstr(buffer, needle)) {
+        struct pollfd p = {.fd=fd, .events=POLLIN};
+        assert(poll(&p, 1, 5000) > 0);
+        ssize_t n = read(fd, buffer + used, sizeof(buffer) - used - 1);
+        if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+        assert(n > 0);
+        used += (size_t)n;
+    }
+}
+
+static void run(const char *file, const char *agent, int editor, const char *mode, int cancel) {
+    int fd, status;
+    int pid = jarv_spawn(agent, file, "/", editor, text, envp, 24, 80, &fd);
+    assert(pid > 1);
+    assert(fcntl(fd, F_GETFL) & O_NONBLOCK);
+    assert(fcntl(fd, F_GETFD) & FD_CLOEXEC);
+    expect(fd, mode);
+    assert(jarv_reap(pid, &status, 0) == 0);
+    if (cancel) {
+        jarv_signal_child(pid, 0);
+    } else {
+        assert(jarv_resize(fd, 0, 20) == -1);
+        assert(jarv_resize(fd, 17, 43) == 0);
+        assert(write(fd, "go\n", 3) == 3);
+        expect(fd, "received input");
+    }
+    assert(jarv_reap(pid, &status, 1) == 1);
+    assert(status == (cancel ? 128 + SIGHUP : 0));
+    assert(jarv_reap(pid, &status, 0) == -1);
+    close(fd);
+}
+
+int main(int argc, char *argv[]) {
+    if (argc != 1) return echo_arguments(argc, argv);
+    int fd, status;
+    const char *file = argv[0]; // check.sh passes an absolute path.
+    assert(jarv_spawn("nope", file, "/", 0, "", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("codex", "codex", "/", 0, "", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("aux", "/bin/zsh", "/", 0, "input", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("shell", file, "/", 0, "", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("claude", file, "/", 0, "\r", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("claude", file, "/", 0, "\x1b[H", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("codex", file, "/", 0, "", envp, 0, -42, &fd) == -1);
+    int pid = jarv_spawn("codex", "/missing-cli", "/", 0, "", envp, 24, 80, &fd);
+    assert(pid > 1 && jarv_reap(pid, &status, 1) == 1 && status == 127);
+    close(fd);
+    run(file, "claude", 0, "ready plan", 0);
+    run(file, "claude", 1, "ready default", 0);
+    run(file, "codex", 0, "ready read-only", 0);
+    run(file, "codex", 1, "ready workspace-write", 0);
+    run(file, "codex", 0, "ready read-only", 1);
+    puts("Terminal modes, boundaries, resize, input, output and cancellation passed.");
+    return 0;
+}
