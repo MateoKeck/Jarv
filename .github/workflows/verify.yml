@@ -1,91 +1,40 @@
-name: Jarv builds
+# Temporary verification. No commit status updates or credential persistence.
+name: Check the first Jarv revision
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    branches: [coding-station]
 
-permissions: {}
-
-concurrency:
-  group: jarv-tests-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 
 jobs:
-  build:
+  verify:
+    if: github.head_ref == 'verify/original-on-macos-15'
     runs-on: macos-15
     timeout-minutes: 14
-    permissions:
-      contents: read
-    defaults:
-      run:
-        shell: bash
-    outputs:
-      detail: ${{ steps.diagnostic.outputs.detail }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         id: checkout
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: 041464b1868e4a4457cd924a958968468ceba973
           persist-credentials: false
-      - name: Select the Apple SDK
+      - name: Check the exact revision and select Xcode
+        id: check
         run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "041464b1868e4a4457cd924a958968468ceba973"
           tools=/Applications/Xcode_26.3.app/Contents/Developer
           if [ -d "$tools" ]; then echo "DEVELOPER_DIR=$tools" >> "$GITHUB_ENV"; fi
-      - name: Unit and terminal tests
-        run: bash scripts/check.sh 2>&1 | tee "$RUNNER_TEMP/unit.log"
-      - name: Mac desktop
-        id: mac
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
-        run: bash Launch.command --build-only 2>&1 | tee "$RUNNER_TEMP/mac.log"
-      - name: WebKit and live terminal smoke test
-        if: ${{ !cancelled() && steps.mac.outcome == 'success' }}
-        run: bash Launch.command --smoke 2>&1 | tee "$RUNNER_TEMP/smoke.log"
-      - name: iPhone simulator
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
-        run: bash scripts/check-ios.sh 2>&1 | tee "$RUNNER_TEMP/ios.log"
-      - name: Summarize first build error
-        id: diagnostic
-        if: failure()
-        run: |
-          python3 - <<'PY'
-          import os, re
-          from pathlib import Path
-          for stage in ("unit", "mac", "smoke", "ios"):
-              file = Path(os.environ["RUNNER_TEMP"], stage + ".log")
-              if not file.exists():
-                  continue
-              for line in file.read_text(errors="replace").splitlines():
-                  if "error:" not in line.lower():
-                      continue
-                  brief = re.sub(r"[^a-zA-Z0-9/_.: '()-]+", " ", line.split("/Jarv/Jarv/")[-1])
-                  with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-                      print("detail=" + stage + " " + brief[:122], file=out)
-                  raise SystemExit(0)
-          PY
-
-  # Separate runner. No checkout, Apple credentials, or user data.
-  status:
-    needs: build
-    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      statuses: write
-    steps:
-      - name: Attach the build result to the reviewed commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          RESULT: ${{ needs.build.result }}
-          DETAIL: ${{ needs.build.outputs.detail }}
-        run: |
-          if [ "$RESULT" = success ]; then
-            state=success
-            detail="Mac desktop, WebKit, terminal I/O, unit tests and iPhone simulator passed."
-          else
-            state=failure
-            detail="${DETAIL:-Build or test failed. Open the run for details.}"
-          fi
-          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
-            -f context="Jarv / Apple builds" -f state="$state" -f description="$detail" \
-            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
+      - name: Original unit tests and terminal checks
+        run: bash scripts/check.sh
+      - name: Original Mac app
+        if: ${{ !cancelled() && steps.check.outcome == 'success' }}
+        id: app
+        run: bash Launch.command --build-only
+      - name: Original WebKit and terminal smoke test
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        run: bash Launch.command --smoke
+      - name: Original iPhone simulator build
+        if: ${{ !cancelled() && steps.check.outcome == 'success' }}
+        run: bash scripts/check-ios.sh
