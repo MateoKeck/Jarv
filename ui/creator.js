@@ -455,8 +455,26 @@ function studioSettings() {
   );
 }
 
+// Retain the most recently clicked destination while a dialog or its
+// successor owns the screen. Never close an edit or approve an action.
+let deferredPost = null;
 function openPostReminder(ref) {
-  if ($('#sheet').open) return toast('Review a planned post in Creator Studio.');
+  const dialog = $('#sheet');
+  if (dialog.open) {
+    if (!deferredPost)
+      dialog.addEventListener(
+        'close',
+        () => {
+          const latest = deferredPost;
+          deferredPost = null;
+          if (latest) openPostReminder(latest);
+        },
+        { once: true }
+      );
+    deferredPost = ref;
+    return toast('Finish this dialog to open your planned post.');
+  }
+  deferredPost = null;
   const [, k, id] = ref.split('.');
   const p = S.posts.find((p) => p.id === id);
   studio.stats = false;
