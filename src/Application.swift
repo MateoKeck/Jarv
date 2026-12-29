@@ -31,6 +31,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     private var quitCheck = false
     private var canQuit = false
     private var allowedInitialLoad = true
+    private var shortcut: NSStatusItem?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         do {
@@ -178,6 +179,42 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         sessions.stopAll()
     }
 
+    private func bringForward() {
+        NSApp.activate(ignoringOtherApps: true)
+        if window?.isMiniaturized == true { window?.deminiaturize(nil) }
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    // A deliberate click reveals the app. It does not start the microphone.
+    @objc private func summonJarvis(_ sender: Any?) {
+        bringForward()
+        guard ready, !quitCheck, NSApp.modalWindow == nil else { return }
+        send(["kind": "summon"])
+    }
+
+    @objc private func toggleShortcut(_ item: NSMenuItem) {
+        let visible = shortcut == nil
+        UserDefaults.standard.set(!visible, forKey: "hideJarvisShortcut")
+        showShortcut(visible, item: item)
+    }
+
+    private func showShortcut(_ visible: Bool, item: NSMenuItem) {
+        item.state = visible ? .on : .off
+        if visible && shortcut == nil {
+            let handle = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            let symbol = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "Show Jarvis")
+            symbol?.isTemplate = true
+            handle.button?.image = symbol
+            handle.button?.toolTip = "Show Jarvis"
+            handle.button?.target = self
+            handle.button?.action = #selector(summonJarvis(_:))
+            shortcut = handle
+        } else if !visible, let existing = shortcut {
+            NSStatusBar.system.removeStatusItem(existing)
+            shortcut = nil
+        }
+    }
+
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                              didReceive response: UNNotificationResponse,
                                              withCompletionHandler completionHandler: @escaping () -> Void) {
@@ -185,9 +222,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         DispatchQueue.main.async { [weak self] in
             defer { completionHandler() }
             guard let self else { return }
-            self.window?.deminiaturize(nil)
-            self.window?.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
+            self.bringForward()
             let event: Payload = ["kind": "notify", "brief": isBrief]
             if self.ready { self.send(event) } else { self.notification = event }
         }
@@ -204,6 +239,12 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         let app = submenu("Jarv")
         app.addItem(withTitle: "About Jarv", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         app.addItem(.separator())
+        #if !JARV_SMOKE
+        let shortcutItem = app.addItem(withTitle: "Show Jarvis in Menu Bar", action: #selector(toggleShortcut(_:)), keyEquivalent: "")
+        shortcutItem.target = self
+        showShortcut(!UserDefaults.standard.bool(forKey: "hideJarvisShortcut"), item: shortcutItem)
+        app.addItem(.separator())
+        #endif
         app.addItem(withTitle: "Hide Jarv", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(withTitle: "Quit Jarv", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let edit = submenu("Edit")

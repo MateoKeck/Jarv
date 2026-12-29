@@ -381,6 +381,22 @@ function personalMetric(history, query, today = dayKey()) {
   const mean = readings.length ? readings.reduce((a, b) => a + b, 0) / readings.length : null;
   return { key, day, reading: history[day]?.[key], latest, mean, count: readings.length, explicit };
 }
+// Dictation may spell a duration out even if the user says an exact number.
+function delayCount(text) {
+  if (/^\d{1,4}$/.test(text)) return Number(text);
+  if (/^an?$/i.test(text)) return 1;
+  const small =
+    'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(
+      ' '
+    );
+  const tens = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+  const [first, second] = text.toLowerCase().split(/[- ]/);
+  const block = tens.indexOf(first);
+  if (block < 0) return second ? 0 : small.indexOf(first) + 1;
+  const units = small.indexOf(second) + 1;
+  if (second && (units < 1 || units > 9)) return 0;
+  return 10 * (block + 2) + units;
+}
 function extractTask(text, today = dayKey(), now = new Date()) {
   let s = text
       .trim()
@@ -389,10 +405,9 @@ function extractTask(text, today = dayKey(), now = new Date()) {
     due = '',
     time = '';
   const dow = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  const delay = s.match(/ in (\d{1,4}|a|an|one|five|ten|fifteen|thirty) (minutes?|mins?|hours?|days?)$/i);
+  const delay = s.match(/ in (\d{1,4}|[a-z]+(?:[- ][a-z]+)?) (minutes?|mins?|hours?|days?)$/i);
   if (delay) {
-    const words = { a: 1, an: 1, one: 1, five: 5, ten: 10, fifteen: 15, thirty: 30 };
-    const amount = words[delay[1].toLowerCase()] || Number(delay[1]);
+    const amount = delayCount(delay[1]);
     if (amount > 0) {
       const title = s.slice(0, delay.index).trim();
       if (/^day/i.test(delay[2])) return { title, due: shiftDay(today, amount), time: '' };

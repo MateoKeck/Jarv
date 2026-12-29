@@ -34,14 +34,41 @@ async function checkDesktop() {
     const reviewer = session(fixture, 'coderabbit');
     if (reviewer.exit !== 0 || !screenText(reviewer).includes('review --uncommitted')) return 'Review mode';
     switchWorkspace(p.id);
-    goArea('jarvis', 'command');
+    await window.jarvEvent({ kind: 'summon' });
+    if (!$('#asktext') || document.activeElement !== $('#asktext') || commandCapture) return 'Summon failed';
     await askJarvis('daily brief');
     if (!$('#answer')?.textContent.includes('tasks')) return 'Daily brief failed';
+    await askJarvis('Remind me in 20 minutes to stretch');
+    if ($('#taskTitle')?.value !== 'stretch' || !$('#dueTime')?.value || S.plan.tasks.length)
+      return 'Reviewing a reminder failed';
+    await window.jarvEvent({ kind: 'summon' });
+    if (!$('#sheet').open) return 'Summon dismissed a draft';
+    await $('.sheetButtons .primary').onclick();
+    if (S.plan.tasks[0]?.title !== 'stretch') return 'Reminder save failed';
     goArea('jarvis', 'planner');
+    const next = $('#planPage [data-focus="next"]');
+    next.focus();
+    next.click();
+    if (document.activeElement.dataset.focus !== 'next') return 'Lost week control focus';
     goArea('health');
-    if (!(await flushState())) return 'Save failed';
+    const date = dayKey();
+    mergeTotals(S.health, { [date]: { sleep: 4 } }, 'Manual');
+    importTotals({ schema: 'jarv.health.v1', days: [{ date, sleep: 6.5 }] }, 'Apple Health');
+    await $('.sheetButtons .primary').onclick();
+    if (!$('#sheet').open || S.health[date].sleep.value !== 4) return 'Unexpected health overwrite';
+    $('#replaceHealth').checked = true;
+    await $('.sheetButtons .primary').onclick();
+    if (S.health[date].sleep.value !== 6.5) return 'Replace retry failed';
+    await askJarvis('How did I sleep?');
+    if (!$('#answer').textContent.includes('6h 30m')) return 'Sleep query failed';
+    goArea('health');
+    const closing = window.jarvFlush();
+    await Promise.resolve();
+    S.name = 'Save during quit';
+    if (!(await closing)) return 'Save failed';
     const saved = readState(JSON.parse((await api('boot')).data));
-    if (saved.projects.length !== 5 || !$('#healthSpace').querySelector('svg')) return 'Round trip failed';
+    if (saved.name !== S.name || saved.projects.length !== 5 || !$('#healthSpace').querySelector('svg'))
+      return 'Round trip failed';
     return 'OK';
   } catch (e) {
     return 'Smoke: ' + String(e?.message || e);

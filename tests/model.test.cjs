@@ -86,6 +86,9 @@ test('relative reminders cross midnight and nonexistent wall times are rejected'
   assert.equal(c.kind, 'task');
   assert.deepEqual(m.extractTask(c.body, today, late), { title: 'walk', due: '2026-12-29', time: '00:10' });
   assert.equal(m.extractTask('walk in an hour', today, late).time, '00:50');
+  assert.equal(m.extractTask('walk in two hours', today, late).time, '01:50');
+  assert.equal(m.extractTask('walk in twenty-five minutes', today, late).time, '00:15');
+  assert.equal(m.extractTask('walk in a few minutes', today, late).time, '');
   assert.equal(m.extractTask('walk at noon', today, late).due, '2026-12-29');
   assert.equal(m.extractTask('walk today at noon', today, late).due, today);
   assert.equal(m.localTimeExists('2024-02-30', '07:30'), false);

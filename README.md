@@ -34,6 +34,8 @@ For a review before you push, install and sign in to the current [CodeRabbit CLI
 
 ## Use Jarvis
 
+Click the waveform icon in the Mac menu bar to bring Jarvis to the front while Jarv is running. It focuses the text field without starting the microphone. To hide the shortcut, uncheck **Jarv → Show Jarvis in Menu Bar** in the system menu.
+
 Try typing or saying any of these.
 
 - “Give me my morning briefing”

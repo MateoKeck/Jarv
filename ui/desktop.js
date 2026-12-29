@@ -136,6 +136,7 @@ function removeProject(p) {
         }
         S.projects = S.projects.filter((x) => x !== p);
         switchWorkspace(S.current === p.id ? S.projects[0].id : S.current);
+        if (alertsOn) attempt(syncAlerts);
       } finally {
         removingWorkspace = false;
       }

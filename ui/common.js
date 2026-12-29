@@ -573,6 +573,7 @@ function backups() {
                   S.projects.push(p);
                 });
                 switchWorkspace(imported[0].id);
+                if (alertsOn) attempt(syncAlerts);
               }
             );
           } else {

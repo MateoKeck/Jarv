@@ -43,6 +43,11 @@ function wallpaper() {
   endVoice();
   document.body.classList.toggle('art-only');
 }
+function summonJarvis() {
+  if ($('#sheet').open) return toast('Finish the open dialog to switch to Jarvis.');
+  goArea('jarvis', 'command');
+  $('#asktext').focus();
+}
 function help() {
   const rows = [
     ['Search and jump', mod + ' K'],
@@ -322,10 +327,7 @@ function register() {
       if ((systemMac ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey) {
         const act = {
           k: palette,
-          j: () => {
-            goArea('jarvis', 'command');
-            $('#asktext').focus();
-          },
+          j: summonJarvis,
           b: S.area === 'station' ? toggleSidebar : null,
         }[e.key.toLowerCase()];
         if (act) {
@@ -350,6 +352,7 @@ function register() {
 window.jarvEvent = async (e) => {
   if (!mac) return;
   if (e.kind === 'speech') speechEvent(e);
+  if (e.kind === 'summon') summonJarvis();
   if (e.kind === 'blur') endVoice();
   if (e.kind === 'bytes' || e.kind === 'exit') await terminalEvent(e);
   if (e.kind === 'notify') {
