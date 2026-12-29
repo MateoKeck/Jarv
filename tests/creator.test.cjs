@@ -153,11 +153,20 @@ test('local color commands are reviewable and healing changes only pixels inside
   assert.equal(photoLook('Remove a person'), null);
   assert.throws(() => photoLook('lighter, brighter and darker'));
   const size = 42,
+    center = 20,
+    radius = 4,
     pixels = new Uint8ClampedArray(size * size * 4).fill(165);
-  const spot = (20 * size + 20) * 4;
+  // Keep a clean patch beside the spot. Distinct rows start at the
+  // brush boundary, so a full-image fill would also erase their alpha.
+  for (let y = 0; y < size; y++) {
+    if (Math.abs(y - center) < radius) continue;
+    for (let x = 0; x < size; x++) pixels.set([5 * y, 120 + y, 220 - 3 * y, 255 - y], (y * size + x) * 4);
+  }
+  const clean = pixels.slice();
+  const spot = (center * size + center) * 4;
   pixels[spot] = 5;
-  repairSpot(pixels, size, size, 20, 20, 4);
+  repairSpot(pixels, size, size, center, center, radius);
   assert.equal(pixels[spot], 165);
-  assert.ok(pixels.every((v) => v === 165));
+  assert.deepEqual(pixels, clean);
   assert.throws(() => repairSpot(pixels, size, size, 0, 0, 80));
 });
