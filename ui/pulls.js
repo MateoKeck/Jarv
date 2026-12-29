@@ -84,6 +84,7 @@ const pullLabels = {
 };
 function updatePull(p) {
   if (getPane(p, 'pulls')) fillPane(p, 'pulls');
+  if (briefOpen()) drawBrief();
 }
 async function refreshPull(p, force = false) {
   const repo = watched[p.id],
@@ -116,7 +117,7 @@ function linkGitHub(p) {
       link || '',
       'placeholder="owner/repository" maxlength="140" autofocus spellcheck="false"'
     ) +
-      '<p>Link one repository. Opening Pull requests lets the GitHub CLI read the 12 most recently updated open PRs. It uses the account signed in on this Mac.</p>' +
+      '<p>Link one repository. Opening Pull requests or viewing the Daily brief lets the GitHub CLI read the 12 most recently updated open PRs. The brief refreshes about every five minutes while visible. It uses the account signed in on this Mac.</p>' +
       '<p class="subtext">Install <code>gh</code> with Homebrew and run <code>gh auth login</code> in Terminal. Jarv stores the repository name locally. Check results stay in memory. Jarv can’t post, rerun, or merge from this connection.</p>',
     [
       cancel,

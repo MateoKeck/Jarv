@@ -1768,3 +1768,198 @@ body:not([data-scene]) #surface {
   background: none;
   color: var(--mute);
 }
+
+[data-scene='brief'] #shade {
+  background:
+    linear-gradient(155deg, #09122950, #0f1833ba 50%, #07111eee),
+    url(assets/observatory.webp) center/cover;
+}
+#briefPage {
+  width: min(93%, 77rem);
+  color: #eef6ff;
+  padding-top: clamp(0.75rem, 3vh, 2.5rem);
+}
+.briefHeading,
+.priorityCard header,
+.planTimeCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.5rem;
+}
+.briefHeading {
+  margin-bottom: clamp(1.25rem, 3vh, 2rem);
+}
+.dayline {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #b7dfff;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 520;
+}
+.briefHeading h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 550;
+  letter-spacing: -0.048em;
+  margin-top: 0.26rem;
+}
+.briefColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.84fr) minmax(16rem, 1fr);
+  gap: 1.28rem;
+  align-items: start;
+}
+.priorityCard,
+.planTimeCard {
+  border: 1px solid #b8ebff30;
+  border-radius: 1.34rem;
+  background: linear-gradient(130deg, #193453d6, #0a1b2cd9);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow: 0 1.2rem 3rem #0002;
+  padding: clamp(1.05rem, 2.4vw, 1.95rem);
+}
+.priorityCard header {
+  margin-bottom: 0.53rem;
+}
+.priorityCard h2,
+.planTimeCard h2 {
+  font-size: 1.26rem;
+  letter-spacing: -0.022em;
+  font-weight: 590;
+}
+.briefLabel,
+.priorityCard header .mutelink {
+  font-size: 0.885rem;
+  color: #a1dcff;
+}
+.priorityCard ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.briefItem {
+  display: flex;
+  gap: 0.96rem;
+  border-top: 1px solid #9fceff23;
+  align-items: flex-start;
+  padding: 1.13rem 0;
+}
+.briefItem:last-child {
+  padding-bottom: 0;
+}
+.briefItem > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.briefItem span,
+.priorityCard p,
+.planTimeCard p,
+.briefSources button > span span {
+  font-size: 0.927rem;
+  line-height: 1.5;
+  color: #b6cde1;
+}
+.briefItem h3,
+.calmDay h3 {
+  font-size: 1.15rem;
+  letter-spacing: -0.012em;
+  line-height: 1.46;
+  margin: 0.2rem 0 0.5rem;
+}
+.taskIcon,
+.briefSources .ico {
+  color: #92d9ff;
+}
+.taskIcon {
+  background: #7abaff20;
+  width: 2.45rem;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+}
+.briefItem .doItem {
+  height: auto;
+  font-size: 0.92rem;
+  border-color: #86d8ff30;
+}
+.briefSources {
+  display: grid;
+  gap: 0.24rem;
+}
+.briefSources button {
+  display: flex;
+  gap: 0.94rem;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+  padding: 0.89rem 0.32rem;
+  border-top: 1px solid #9fceff23;
+  border-radius: 0.48rem;
+}
+.briefSources button:hover {
+  background: #c2e1ff0f;
+}
+.briefSources button b {
+  font-size: 1rem;
+}
+.briefSources button > span {
+  display: grid;
+  gap: 0.14rem;
+  overflow-wrap: anywhere;
+}
+.calmDay {
+  margin-block: 2rem 1rem;
+}
+.calmDay p {
+  margin-bottom: 1rem;
+}
+.priorityCard [data-keep='restore'] {
+  margin-top: 1rem;
+}
+.planTimeCard {
+  margin-top: 1.28rem;
+  background: linear-gradient(130deg, #154b53da, #102536da);
+}
+.planTimeCard h2 {
+  margin: 0.34rem 0;
+}
+.planTimeCard .primary {
+  background: #beece9;
+  color: #0c313a;
+}
+.repo-option {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 770px) {
+  .briefColumns {
+    grid-template-columns: 1fr;
+  }
+  .viewlinks button {
+    padding: 0.54rem 0.48rem;
+  }
+}
+@media (max-width: 450px) {
+  .viewlinks button {
+    font-size: 0.85rem;
+    padding-inline: 0.39rem;
+  }
+  .links-app {
+    padding-inline: 0.52rem;
+  }
+}
+@media (max-width: 350px) {
+  .viewlinks {
+    gap: 0;
+  }
+  .viewlinks button {
+    padding-inline: 0.27rem;
+  }
+}

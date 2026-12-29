@@ -88,6 +88,7 @@ function fresh() {
     font: 14,
     duration: 25,
     voice: '',
+    briefHealth: false,
     plan: { tasks: [], habits: [], goals: [], journal: {}, memory: [], routines: [], briefTime: '' },
     health: {},
     goals: { ...defaultGoals },
@@ -364,6 +365,7 @@ function readState(v) {
     current: projects.some((p) => p.id === v.current) ? v.current : projects[0].id,
     name: validText(v.name, 60) && v.name.trim() ? v.name : 'Mateo Keck',
     area: appViews.includes(v.area) ? v.area : 'station',
+    briefHealth: v.briefHealth === true,
     night: !!v.night,
     fold: !!v.fold,
     opacity: clamp(Number(v.opacity) || 68, 48, 97),
@@ -486,6 +488,12 @@ function parseCommand(text) {
     .trim();
   let m;
   const action = (kind, body = '') => ({ kind, body });
+  if (
+    /^(?:what (?:should i|do i need to) (?:work on|do)(?: next| today)?|priorities|(?:show|open) (?:my |the )?(?:daily brief|top three|priorities))[.!?]?$/i.test(
+      t
+    )
+  )
+    return action('priorities');
   if (/^(?:check (?:my )?(?:prs|pull requests)|github status|are my builds passing)[.!?]?$/i.test(t))
     return action('open', 'pull requests');
   if (

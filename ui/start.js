@@ -1,7 +1,7 @@
 'use strict';
 let focusedApp = false;
-const entryViews = appViews;
-const entryView = () => S.area;
+const entryViews = [...appViews, 'brief'];
+const entryView = () => (S.area === 'jarvis' && assistantPage === 'brief' ? 'brief' : S.area);
 function openView(id) {
   if (!entryViews.includes(id) && id !== 'desktop') return false;
   if ($('#sheet').open) {
@@ -10,6 +10,7 @@ function openView(id) {
   }
   focusedApp = id !== 'desktop';
   if (id === 'desktop') goArea(S.area);
+  else if (id === 'brief') showPriorities();
   else goArea(id, id === 'jarvis' ? 'command' : undefined);
   return true;
 }
@@ -32,7 +33,7 @@ function goArea(area, page) {
   stopSample();
   reactor.stop();
   S.area = area;
-  if (area === 'jarvis' && ['command', 'planner', 'memory'].includes(page)) assistantPage = page;
+  if (area === 'jarvis' && ['command', 'brief', 'planner', 'memory'].includes(page)) assistantPage = page;
   document.title = focusedApp ? names[area] : 'Jarv · ' + names[area];
   if (!mac) $('link[rel="icon"]').href = 'assets/' + (focusedApp ? area : 'studio') + '.svg';
   document.body.classList.toggle('singleApp', focusedApp);
@@ -203,7 +204,7 @@ function palette() {
     ['Memory & routines', () => goArea('jarvis', 'memory'), 'layers', 'Jarvis'],
     ['Health', () => goArea('health'), 'pulse', 'App'],
     ['App shortcuts', appShortcuts, 'grid', 'App'],
-    ['Daily brief', () => askJarvis('daily brief'), 'sun', 'Jarvis'],
+    ['Daily brief', showPriorities, 'sun', 'Jarvis'],
     ['New task', () => taskDialog(), 'plus', 'Jarvis'],
     ['Find time', () => suggestTime(), 'timer', 'Jarvis'],
     ['Weekly review', () => askJarvis('weekly review'), 'receipt', 'Jarvis'],
@@ -430,7 +431,9 @@ window.jarvEvent = async (e) => {
   if (e.kind === 'blur') endVoice();
   if (e.kind === 'bytes' || e.kind === 'exit') await terminalEvent(e);
   if (e.kind === 'notify') {
-    if (e.brief) await askJarvis('daily brief');
+    if ($('#sheet').open)
+      return toast(e.brief ? 'Your daily brief is ready in Jarvis.' : 'A task in your planner is due.');
+    if (e.brief) showPriorities();
     else {
       examplePlan = null;
       plannerDate = dayKey();
@@ -456,6 +459,12 @@ async function start() {
     });
   }
   setInterval(tick, 1000);
+  setInterval(() => {
+    if (briefOpen() && !document.hidden && !$('#sheet').open) {
+      drawBrief();
+      attempt(() => checkBrief());
+    }
+  }, 60000);
   if (mac)
     await attempt(async () => {
       const init = await api('ready');

@@ -37,11 +37,12 @@ async function loadCalendar(prompt = true) {
     agenda = await api('calendar', { prompt });
     calendarOn = true;
     if (!Array.isArray(agenda)) throw Error('Unable to read calendars.');
-    if (assistantPage === 'command') refreshAssist();
+    calendarReadAt = Date.now();
+    if (['command', 'brief'].includes(assistantPage)) refreshAssist();
   } catch (err) {
     calendarOn = false;
     agenda = [];
-    if (assistantPage === 'command') refreshAssist();
+    if (['command', 'brief'].includes(assistantPage)) refreshAssist();
     throw err;
   }
 }
@@ -281,6 +282,7 @@ function daybookTurn(text = '') {
 function refreshAssist() {
   if (S.area !== 'jarvis') return;
   if (assistantPage === 'command') updateDeck();
+  if (assistantPage === 'brief') drawBrief();
   if (assistantPage === 'planner') renderPlanner($('#planPage'));
   if (assistantPage === 'memory') memoryPage($('#memoryPage'));
 }
@@ -292,6 +294,7 @@ function renderAssist() {
     '<div class="subheader"><nav class="viewlinks" aria-label="Jarvis views">' +
     [
       ['command', 'Command', 'atom'],
+      ['brief', 'Brief', 'sun'],
       ['planner', 'Planner', 'calendar'],
       ['memory', 'Memory', 'layers'],
     ]
@@ -315,10 +318,11 @@ function renderAssist() {
   if (!isCommand) {
     const sec = make('main', {
       class: 'dashboard',
-      id: assistantPage === 'planner' ? 'planPage' : 'memoryPage',
+      id: { planner: 'planPage', memory: 'memoryPage', brief: 'briefPage' }[assistantPage],
     });
     root.append(sec);
     refreshAssist();
+    if (assistantPage === 'brief') attempt(() => checkBrief());
     return;
   }
   const deck = make('main', { id: 'deck' });
@@ -479,7 +483,7 @@ function updateDeck() {
         reveal(k);
       })
   );
-  on('#daily', () => askJarvis('Daily brief'));
+  on('#daily', showPriorities);
   on('#recap', () => askJarvis('Weekly review'));
   on('#focusRow', timerMenu);
   updateActivity();
@@ -488,6 +492,7 @@ function updateDeck() {
 
 const commandExamples = [
   'Give me my morning briefing',
+  'What should I work on next?',
   'Check my pull requests',
   'Find time for a 30 minute workout',
   'What’s on my calendar?',
@@ -664,6 +669,9 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
   const answer = (v, b, priv = false) => showReply(q, v, fromVoice && !priv, b);
   try {
     switch (c.kind) {
+      case 'priorities':
+        showPriorities();
+        break;
       case 'block':
         suggestTime(slotNames[c.body], c.minutes || 25);
         break;
@@ -678,7 +686,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         if (id === currentRun)
           answer(
             c.kind === 'agenda' ? agendaReport() : brief(),
-            c.kind === 'agenda' ? ['Connections', connections] : ['Open planner', showPlanner]
+            c.kind === 'agenda' ? ['Connections', connections] : ['Show priorities', showPriorities]
           );
         break;
       case 'agents':
