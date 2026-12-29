@@ -100,14 +100,20 @@ function setImage(p, cv, original = false) {
   const thumb = photoCanvas(cv, cv.width * n, cv.height * n).toDataURL('image/jpeg', 0.86);
   a.undo = original ? null : a.current;
   a.current = cv;
+  a.revision = (a.revision ?? 0) + 1;
   a.proposed = null;
   a.dirty = !original;
   a.thumb = thumb;
   if (studio.post === p && S.area === 'creator') drawPhoto($('#projectMedia'), p);
 }
+function currentPhoto(p, session, revision) {
+  return S.posts.includes(p) && photoSessions.get(p) === session && session?.revision === revision;
+}
 async function choosePhoto(p) {
-  const old = photoSessions.get(p);
+  const old = photoSessions.get(p),
+    revision = old?.revision;
   if (!old && photoSessions.size >= 3) throw Error('Close an open photo in another project first.');
+  if (old?.busy || old?.proposed) throw Error('Finish reviewing your photo edit first.');
   async function open(source) {
     let name, url, cv;
     if (mac) {
@@ -130,7 +136,7 @@ async function choosePhoto(p) {
     } finally {
       if (!mac) URL.revokeObjectURL(url);
     }
-    if (!S.posts.includes(p) || photoSessions.get(p) !== old || (!old && photoSessions.size >= 3))
+    if (!currentPhoto(p, old, revision) || old?.busy || old?.proposed || (!old && photoSessions.size >= 3))
       throw Error('Project changed. Choose again.');
     p.photo = name.replace(/[/\\\x00-\x1f]/g, '_').slice(0, 512);
     photoSessions.set(p, { original: cv, size: 1.5, zoom: 0, heal: false, prompt: '' });
