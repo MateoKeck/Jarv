@@ -3,7 +3,7 @@
 const validRepo = (s) =>
   typeof s === 'string' && /^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/i.test(s) && !/\/\.{1,2}$/.test(s);
 
-function readPulls(payload, repo) {
+function readPulls(payload, repo, expanded = false) {
   const source = payload?.data?.repository,
     list = source?.pullRequests;
   if (
@@ -13,7 +13,7 @@ function readPulls(payload, repo) {
     !Array.isArray(list?.nodes) ||
     !Number.isInteger(list.totalCount) ||
     list.totalCount < list.nodes.length ||
-    list.nodes.length > 12
+    list.nodes.length > (expanded ? 60 : 12)
   )
     throw Error('GitHub returned an incomplete response. Check the repository name and access.');
   const rows = list.nodes.map((pr) => {
@@ -86,17 +86,17 @@ function updatePull(p) {
   if (getPane(p, 'pulls')) fillPane(p, 'pulls');
   if (briefOpen()) drawBrief();
 }
-async function refreshPull(p, force = false) {
+async function refreshPull(p, force = false, expanded = false) {
   const repo = watched[p.id],
     previous = pullStates.get(p.id);
   if (!mac || !repo || previous?.busy || (!force && previous?.at && Date.now() - previous.at < pullsTTL))
     return;
-  const s = { busy: true, repo };
+  const s = { busy: true, repo, expanded };
   pullStates.set(p.id, s);
   updatePull(p);
   try {
-    const payload = JSON.parse(await api('pulls', { project: p.id, repo }));
-    Object.assign(s, readPulls(payload, repo));
+    const payload = JSON.parse(await api('pulls', { project: p.id, repo, expanded }));
+    Object.assign(s, readPulls(payload, repo, expanded));
   } catch (e) {
     s.error = String(e.message || e);
   } finally {
@@ -117,7 +117,7 @@ function linkGitHub(p) {
       link || '',
       'placeholder="owner/repository" maxlength="140" autofocus spellcheck="false"'
     ) +
-      '<p>Link one repository. Opening Pull requests or viewing the Daily brief lets the GitHub CLI read the 12 most recently updated open PRs. The brief refreshes about every five minutes while visible. It uses the account signed in on this Mac.</p>' +
+      '<p>Opening Pull requests or the Daily brief reads the 12 most recently updated open PRs on this repository. You can choose to load up to 60 once. Automatic refreshes read up to 12. The brief refreshes about every five minutes while visible, using the GitHub CLI account on this Mac.</p>' +
       '<p class="subtext">Install <code>gh</code> with Homebrew and run <code>gh auth login</code> in Terminal. Jarv stores the repository name locally. Check results stay in memory. Jarv can’t post, rerun, or merge from this connection.</p>',
     [
       cancel,
@@ -196,13 +196,15 @@ function pullView(p, host) {
     return;
   }
   button(bar, 'Manage', () => linkGitHub(p));
-  const read = button(bar, 'Refresh', () => refreshPull(p, true));
+  const read = button(bar, state?.expanded ? 'Refresh 12' : 'Refresh', () => refreshPull(p, true));
   if (!state) return note('Select Refresh to read checks.');
   if (state.busy) {
     read.disabled = true;
     return note('Reading GitHub…');
   }
   if (state.error) return note('Unavailable. ' + state.error);
+  if (state.total > 12)
+    button(root, state.expanded ? 'Refresh up to 60' : 'Load up to 60', () => refreshPull(p, true, true));
   note(
     state.rows.length +
       ' of ' +

@@ -23,12 +23,12 @@ struct GitHubRepo {
     }
 
     // Fixed query with raw variables. No PR bodies, logs, patches or mutation.
-    var arguments: [String] {
+    func arguments(expanded: Bool) -> [String] {
         let query = """
         query($owner: String!, $repo: String!) {
           repository(owner: $owner, name: $repo) {
             nameWithOwner
-            pullRequests(first: 12, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) {
+            pullRequests(first: \(expanded ? 60 : 12), states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) {
               totalCount
               nodes {
                 number title headRefOid isDraft reviewDecision
@@ -72,7 +72,7 @@ final class PullRequests {
         for key in Array(active.keys) { cancel(key) }
     }
 
-    func load(_ project: String, repo: GitHubRepo) async throws -> String {
+    func load(_ project: String, repo: GitHubRepo, expanded: Bool) async throws -> String {
         guard active[project] == nil, active.count < 4 else {
             throw Problem("Wait for the current GitHub refresh and try again.")
         }
@@ -84,7 +84,7 @@ final class PullRequests {
         let process = Process()
         let pipe = Pipe()
         process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = repo.arguments
+        process.arguments = repo.arguments(expanded: expanded)
         process.currentDirectoryURL = URL(fileURLWithPath: "/")
         process.environment = ["HOME": fs.homeDirectoryForCurrentUser.path,
                                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
@@ -109,7 +109,8 @@ final class PullRequests {
                 do {
                     var data = Data()
                     while let chunk = try file.read(upToCount: 32768), !chunk.isEmpty {
-                        guard data.count + chunk.count <= 1_048_576 else {
+                        let limit = expanded ? 4_194_304 : 1_048_576
+                        guard data.count + chunk.count <= limit else {
                             throw Problem("The GitHub response is too large.")
                         }
                         data.append(chunk)
