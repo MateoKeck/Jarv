@@ -65,6 +65,26 @@ function checkMaskedEdit() {
   if (Array.from(row).join() !== '0,0,255,255,255,0,0,255') throw Error('Selection boundary failed');
 }
 
+// Distinguish a timeout, unsuccessful exit and missing echo. Only synthetic
+// status values go to the workflow summary, never actual terminal contents.
+async function checkTerminals(project, expected) {
+  const kinds = Object.keys(expected);
+  for (let i = 0; i < 100 && kinds.some((k) => running(project, k)); i++) {
+    await new Promise((r) => setTimeout(r, 80));
+  }
+  for (const k of kinds) {
+    const s = session(project, k);
+    const label = 'PTY ' + k + ' ';
+    if (!s) throw Error(label + 'missing session');
+    const output = screenText(s);
+    const received = ' · received ' + (s.last ? 'yes' : 'no') + ' · characters ' + output.length;
+    if (s.live) throw Error(label + 'timed out' + received);
+    if (s.exit !== 0) throw Error(label + 'exit ' + s.exit + received);
+    const missing = expected[k].find((marker) => !output.includes(marker));
+    if (missing) throw Error(label + 'missing ' + missing + received);
+  }
+}
+
 async function checkDesktop() {
   try {
     if (!mac || storageLocked || !window.Terminal || !window.FitAddon) return 'Boot / vendor scripts';
@@ -74,31 +94,17 @@ async function checkDesktop() {
     fixture.id = testID;
     S.projects.push(fixture);
     switchWorkspace(testID);
-    if (!folders[testID] || binaries.codex !== '/bin/echo') return 'Missing test overrides';
+    if (!folders[testID] || [...agents, 'coderabbit'].some((k) => binaries[k] !== '/bin/echo'))
+      return 'Missing test overrides';
     await Promise.all(agents.map((k) => spawnTerminal(fixture, k, false, 'PULSE_' + k)));
-    for (let i = 0; i < 100; i++) {
-      if (!agents.some((k) => running(fixture, k))) break;
-      await new Promise((r) => setTimeout(r, 80));
-    }
-    for (const k of agents) {
-      const s = session(fixture, k);
-      const output = screenText(s);
-      if (
-        s.exit !== 0 ||
-        !output.includes('PULSE_' + k) ||
-        !output.includes(k === 'claude' ? 'plan' : 'read-only')
-      ) {
-        return 'PTY failed for ' + k;
-      }
-    }
+    await checkTerminals(fixture, {
+      claude: ['--permission-mode plan', 'PULSE_claude'],
+      codex: ['--sandbox read-only', '--ask-for-approval on-request', 'PULSE_codex'],
+    });
     await askJarvis('open CodeRabbit');
     if (front(fixture) !== 'coderabbit' || session(fixture, 'coderabbit')) return 'Unexpected review launch';
     await spawnTerminal(fixture, 'coderabbit', false, '');
-    for (let i = 0; i < 100 && running(fixture, 'coderabbit'); i++) {
-      await new Promise((r) => setTimeout(r, 80));
-    }
-    const reviewer = session(fixture, 'coderabbit');
-    if (reviewer.exit !== 0 || !screenText(reviewer).includes('review --uncommitted')) return 'Review mode';
+    await checkTerminals(fixture, { coderabbit: ['review --uncommitted'] });
     switchWorkspace(p.id);
     await window.jarvEvent({ kind: 'summon' });
     if (!$('#asktext') || document.activeElement !== $('#asktext') || commandCapture) return 'Summon failed';
