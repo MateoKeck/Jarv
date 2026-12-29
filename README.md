@@ -46,7 +46,9 @@ For a single shared prompt, use the bottom bar and choose **Start pair**. Neithe
 - Read the exit code beside **Ended**. Confirm the workspace folder, then check the CLI path under **Help → Coding tools**. Try the CLI in Terminal to finish any account setup. Check the project for changes before repeating an editing request.
 - From the unzipped source folder, run `bash Launch.command --smoke`. Jarv opens a temporary desktop with `/bin/echo` in place of the providers. It starts a read-only pair, restarts with each editor in turn and checks for fresh, separate output. This works without access to your provider accounts.
 - A failure mentioning `PTY` identifies the simulated CLI. `received no` means the window got no bytes. The report distinguishes a timeout, a nonzero exit and a missing argument. `bash scripts/check.sh` also tests a delayed reader and quitting with output still pending.
-- On GitHub, first check whether the **build** job started and checked out the PR. If no Mac was assigned, rerun the workflow. If a test ran and failed, keep the run link, commit, Mac architecture and first error. You can share those details without pasting your live terminal history.
+- On GitHub, open the **build** job and check whether a Mac started and checked out the PR. If no Mac started, inspect the annotations before retrying. A rerun can use a different architecture. Check the runner label on each attempt against the [Mac runner table](#which-mac-runs-the-build).
+- For branches that start on Apple Silicon, the current workflow requests Intel on the second attempt. If you still need an Apple Silicon result, run a third attempt and confirm the job ran on `macos-15`. If only the **status** job failed, inspect the **build** job directly before repeating the build.
+- If a test ran and failed, keep the run link, commit, Mac architecture and first error. Check those details for secrets before sharing them. Leave out your live terminal history.
 
 ## Review a working tree
 
