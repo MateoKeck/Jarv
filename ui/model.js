@@ -513,6 +513,22 @@ function parseCommand(text) {
     return action('priorities');
   if (/^(?:check (?:my )?(?:prs|pull requests)|github status|are my builds passing)[.!?]?$/i.test(t))
     return action('open', 'pull requests');
+  if (/^(?:(?:show|read|give me) (?:a |my |the )?)?market (?:brief(?:ing)?|recap)[.!?]?$/i.test(t))
+    return action('market');
+  if ((m = t.match(/^(?:quote|(?:what(?:'s| is) the )?price of) ([\w$ .&-]{1,48}?)[.!?]?$/i)))
+    return action('market', m[1]);
+  if (
+    (m = t.match(
+      /^(?:how did (.+?) (?:do|perform) (?:vs\.?|versus|against)|compare (.+?) (?:with|to|vs\.?|versus)) spy[.!?]?$/i
+    ))
+  )
+    return { ...action('market', m[1] || m[2]), compare: true };
+  if (
+    (m = t.match(/^(?:what(?:'s| is) the )?(\d{1,2}|two|ten|thirty)[- ]year (?:treasury )?yield[.!?]?$/i))
+  ) {
+    const tenor = { two: '2', ten: '10', thirty: '30' }[m[1].toLowerCase()] || m[1];
+    return action('market', 'US' + tenor + 'Y');
+  }
   if (
     (m = t.match(
       /^(?:plan (?:a |my )?|find time (?:to |for (?:a |my )?))(?:(\d{1,3})[- ]min(?:ute)?s? )?(focus(?: block)?|workout|work out|walk|exercise|run|film|study)[.!?]?$/i

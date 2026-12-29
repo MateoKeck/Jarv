@@ -495,6 +495,10 @@ const commandExamples = [
   'What should I work on next?',
   'Check my pull requests',
   'Open Market Desk',
+  'Read my market brief',
+  'How did NVIDIA do versus SPY?',
+  'What is the ten-year Treasury yield?',
+  'Quote Bitcoin',
   'Open Creator Studio',
   'Find time for a 30 minute workout',
   'What’s on my calendar?',
@@ -734,6 +738,11 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
       case 'fitness': {
         const result = fitnessReply(c.body);
         answer(result.message, ['Open Health', result.show], true);
+        break;
+      }
+      case 'market': {
+        const result = marketAnswer(S.markets, c);
+        answer(result.message, ['Open Market Desk', () => openSavedMarket(result.symbol)]);
         break;
       }
       case 'open':
