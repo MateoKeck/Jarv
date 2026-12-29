@@ -439,6 +439,7 @@ window.jarvEvent = async (e) => {
   if (e.kind === 'blur') endVoice();
   if (e.kind === 'bytes' || e.kind === 'exit') await terminalEvent(e);
   if (e.kind === 'notify') {
+    if (e.ref?.startsWith('post.')) return openPostReminder(e.ref);
     if ($('#sheet').open)
       return toast(e.brief ? 'Your daily brief is ready in Jarvis.' : 'A task in your planner is due.');
     if (e.brief) showPriorities();

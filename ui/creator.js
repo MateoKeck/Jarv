@@ -265,7 +265,7 @@ function postEditor(root, p) {
       : '<button class="primary" id="setPostPlan">' +
         (c.when ? 'Change plan' : 'Plan time') +
         '</button><button class="secondary" id="markPost">Mark posted</button>') +
-    '</div></div><p class="subtext">Planning sets a local date. Publish in ' +
+    '<button class="secondary" id="postHandoff">Publishing &amp; reminders</button></div></div><p class="subtext">Planning sets a reminder. Publish in ' +
     Creator.brand[k] +
     ' yourself, then mark it here.</p></section></div>' +
     '<p class="subtext">Text saves on this device. To collaborate, copy the brief and choose where to paste it.</p>';
@@ -332,6 +332,7 @@ function postEditor(root, p) {
     root
   );
   on('#setPostPlan', () => postTime(p, k), root);
+  on('#postHandoff', () => postHandoff(p, k), root);
   on('#markPost', () => postTime(p, k, true), root);
   on(
     '#unpost',
@@ -350,6 +351,7 @@ function postEditor(root, p) {
 }
 function savedPost() {
   save();
+  if (alertsOn && !storageLocked) attempt(syncAlerts);
   renderCreator();
 }
 function postTime(p, k, posted = false, day = null) {
@@ -434,4 +436,50 @@ function studioSettings() {
       done,
     ]
   );
+}
+
+function openPostReminder(ref) {
+  if ($('#sheet').open) return toast('Review a planned post in Creator Studio.');
+  const [, k, id] = ref.split('.');
+  const p = S.posts.find((p) => p.id === id);
+  openView('creator');
+  if (p && Creator.platforms.includes(k)) compose(p, k);
+  else compose();
+}
+function postHandoff(p, k) {
+  const c = p[k],
+    service = k === 'ig' ? 'Meta Business Suite' : 'TikTok Studio';
+  const b = sheet(
+    Creator.brand[k] + ' · Publishing',
+    '<div class="island"><h3>Finish in ' +
+      service +
+      '</h3>' +
+      '<p class="helptext">Copy your caption, then open ' +
+      service +
+      ' and choose the finished media there. Check your profile, time zone and the options available to your account. Opening the site sends no drafts or files.</p>' +
+      '<div class="buttonrow"><button id="copyToPost" class="secondary">Copy caption</button>' +
+      (mac
+        ? '<button id="goService" class="primary">Open ' + service + '</button>'
+        : '<a class="cta" target="_blank" rel="noopener noreferrer" href="' +
+          (k === 'ig' ? 'https://business.facebook.com/' : 'https://www.tiktok.com/tiktokstudio') +
+          '">Open ' +
+          service +
+          '</a>') +
+      '</div></div><div class="island"><h3>' +
+      planStatus(c) +
+      '</h3><p class="helptext">' +
+      (mac && alertsOn
+        ? 'Mac alerts cover your next 50 reminders and timed tasks combined.'
+        : 'Jarv can remind you while it’s open.') +
+      ' To set an alert in another calendar, save a reminder file and import it. It contains the platform and time only. Later changes won’t sync.</p>' +
+      '<div class="buttonrow"><button class="secondary" id="remindICS">Save calendar reminder</button>' +
+      (mac ? '<button class="mutelink" id="postAlertPrefs">Manage Mac alerts</button>' : '') +
+      '</div></div>',
+    [done]
+  );
+  on('#copyToPost', () => copy(c.caption), b).disabled = !c.caption.trim();
+  on('#goService', () => api('link', { target: k }), b);
+  on('#postAlertPrefs', alertSettings, b);
+  on('#remindICS', () => download(Creator.reminder(p, k), 'post'), b).disabled =
+    !!c.posted || c.when <= Date.now();
 }

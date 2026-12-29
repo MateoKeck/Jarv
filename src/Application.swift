@@ -257,12 +257,12 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                              didReceive response: UNNotificationResponse,
                                              withCompletionHandler completionHandler: @escaping () -> Void) {
-        let isBrief = response.notification.request.identifier == "brief"
+        let id = response.notification.request.identifier
         DispatchQueue.main.async { [weak self] in
             defer { completionHandler() }
             guard let self else { return }
             self.bringForward()
-            let event: Payload = ["kind": "notify", "brief": isBrief]
+            let event: Payload = ["kind": "notify", "brief": id == "brief", "ref": id]
             if self.ready { self.send(event) } else { self.notification = event }
         }
     }

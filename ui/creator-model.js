@@ -52,6 +52,37 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists }) {
       )
       .sort((a, b) => a.at - b.at);
   }
-  return { platforms, brand, label, create, time, limit, validate, queue };
+  // Use only fixed labels and a stable, opaque UID. Keep titles and captions private.
+  function reminder(p, k, now = Date.now()) {
+    if (!platforms.includes(k) || !validId(p.id) || p[k].posted || !validWhen(p[k].when) || p[k].when <= now)
+      throw Error('Plan a future time for this platform first.');
+    const stamp = (ms) =>
+      new Date(ms)
+        .toISOString()
+        .replace(/[-:]/g, '')
+        .replace(/\.\d{3}Z$/, 'Z');
+    const text = 'Review ' + brand[k] + ' post';
+    return [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Jarv//Creator Studio//EN',
+      'BEGIN:VEVENT',
+      'UID:' + p.id + '.' + k + '@jarv.local',
+      'DTSTAMP:' + stamp(now),
+      'DTSTART:' + stamp(p[k].when),
+      'DURATION:PT15M',
+      'CLASS:PRIVATE',
+      'SUMMARY:' + text,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      'TRIGGER:-PT10M',
+      'DESCRIPTION:' + text,
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR',
+      '',
+    ].join('\r\n');
+  }
+  return { platforms, brand, label, create, time, limit, validate, queue, reminder };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeCreator;

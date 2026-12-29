@@ -773,10 +773,15 @@ function remindersTick(now) {
     return true;
   };
   const count = allTasks().filter(([t]) => !t.done && hit(t.id, t.due, t.time)).length;
-  if (count)
-    toast(count + ' timed task' + (count === 1 ? ' is' : 's are') + ' due. Open the Jarvis planner.', 13000);
-  if (hit('daily', day, S.plan.briefTime))
-    toast('Time for your daily briefing. Open Jarvis and choose Daily brief.', 15000);
+  const plans = Creator.queue(S.posts).filter((q) => q.at > lastReminderCheck && q.at <= stamp);
+  const notices = [];
+  if (count) notices.push(count + ' timed task' + (count === 1 ? ' is' : 's are') + ' due in the planner.');
+  if (hit('daily', day, S.plan.briefTime)) notices.push('Open Jarvis for your daily brief.');
+  if (plans.length) {
+    notices.push('Review a posting time in Creator Studio.');
+    if (S.area === 'creator' && !studio.post && $('.postCalendar')) drawQueue($('.postCalendar'));
+  }
+  if (notices.length) toast(notices.join(' '), 15000);
   lastReminderCheck = stamp;
 }
 function dateChanged(was, now) {
@@ -786,6 +791,8 @@ function dateChanged(was, now) {
   if (calendarOn) attempt(() => loadCalendar(false));
   if (alertsOn) attempt(syncAlerts);
   if (S.area === 'health') renderHealth();
+  if (studio.day === was) studio.day = now;
+  if (S.area === 'creator' && !studio.post && $('.postCalendar')) drawQueue($('.postCalendar'));
   refreshAssist();
 }
 async function syncAlerts() {
@@ -794,6 +801,7 @@ async function syncAlerts() {
     .map(([t]) => t)
     .filter((t) => !t.done && t.due && t.time && localTimeExists(t.due, t.time))
     .map((t) => ({ id: t.id, when: Date.parse(t.due + 'T' + t.time) }))
+    .concat(Creator.queue(S.posts).map(({ p, k, at }) => ({ id: p.id, platform: k, when: at })))
     .filter((x) => x.when > Date.now())
     .sort((a, b) => a.when - b.when)
     .slice(0, 50);
@@ -808,7 +816,7 @@ function alertSettings() {
       (mac
         ? '<label class="choiceRow"><input type="checkbox" id="notif" ' +
           (alertsOn ? 'checked' : '') +
-          '> Also use Mac notifications</label><p class="subtext">Mac notifications cover the next 50 timed tasks and the daily cue. Task titles stay out of notifications. Check System Settings if delivery is blocked.</p>'
+          '> Also use Mac notifications</label><p class="subtext">Mac notifications cover the daily cue and the next 50 timed tasks and planned posts combined. A post reminder shows the platform only. Check System Settings if delivery is blocked.</p>'
         : '<p class="subtext">Browser alerts appear only while Jarv is open. Use the Mac app for system notifications.</p>'),
     [
       cancel,

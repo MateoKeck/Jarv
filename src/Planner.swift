@@ -69,6 +69,10 @@ final class Planner {
         let content = UNMutableNotificationContent()
         content.title = brief ? "Your daily brief" : "Jarv reminder"
         content.body = brief ? "Open Jarvis to check your day." : "A task in your planner is due."
+        if id.hasPrefix("post.") {
+            let name = id.hasPrefix("post.ig.") ? "Instagram" : "TikTok"
+            content.body = "Open Creator Studio to review a planned \(name) post."
+        }
         content.sound = .default
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: brief)
         return UNNotificationRequest(identifier: id, content: content, trigger: trigger)
@@ -85,8 +89,18 @@ final class Planner {
             }
             let when = Date(timeIntervalSince1970: ms / 1000)
             if when <= Date() { continue }
-            let fields = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: when)
-            requests.append(request(id, components: fields))
+            if let platform = item["platform"] as? String {
+                guard ["ig", "tt"].contains(platform) else { throw Problem("Unknown posting platform.") }
+                var clock = Calendar(identifier: .gregorian)
+                clock.timeZone = TimeZone(secondsFromGMT: 0)!
+                var fields = clock.dateComponents([.year, .month, .day, .hour, .minute], from: when)
+                fields.calendar = clock
+                fields.timeZone = clock.timeZone
+                requests.append(request("post.\(platform).\(id)", components: fields))
+            } else {
+                let fields = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: when)
+                requests.append(request(id, components: fields))
+            }
         }
         let brief = try m.string("brief", limit: 5)
         if !brief.isEmpty {

@@ -114,6 +114,8 @@ extension Desktop: WKScriptMessageHandlerWithReply {
         case "codex": address = "https://developers.openai.com/codex/cli/"
         case "coderabbit": address = "https://docs.coderabbit.ai/cli"
         case "github": address = "https://cli.github.com/"
+        case "ig": address = "https://business.facebook.com/"
+        case "tt": address = "https://www.tiktok.com/tiktokstudio"
         case "daybook" where daybook.connected: address = Daybook.address
         default: throw Problem("That link is unavailable.")
         }

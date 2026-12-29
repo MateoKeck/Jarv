@@ -222,12 +222,13 @@ final class Files {
 
     func export(_ type: String, data: String) throws -> Bool {
         let json = ["projects", "planner", "records", "markets", "creator"].contains(type)
-        guard json || ["memory", "journal", "skill"].contains(type) else {
+        guard json || ["memory", "journal", "skill", "post"].contains(type) else {
             throw Problem("Unknown file type.")
         }
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [json ? .json : UTType(filenameExtension: "md") ?? .plainText]
-        panel.nameFieldStringValue = type == "skill" ? "SKILL.md" : "Jarv-\(type).\(json ? "json" : "md")"
+        let suffix = json ? "json" : (type == "post" ? "ics" : "md")
+        panel.allowedContentTypes = [UTType(filenameExtension: suffix) ?? .plainText]
+        panel.nameFieldStringValue = type == "skill" ? "SKILL.md" : "Jarv-\(type).\(suffix)"
         panel.message = "This export is plain text. Choose a private folder outside your Git repositories."
         guard panel.runModal() == .OK, let url = panel.url else { return false }
         try write(Data(data.utf8), to: url)

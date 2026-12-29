@@ -477,15 +477,18 @@ function settings() {
 }
 async function download(data, type) {
   const asMD = ['memory', 'journal', 'skill'].includes(type);
-  const content = asMD ? data : JSON.stringify(data, null, 2);
+  const ics = type === 'post';
+  const content = asMD || ics ? data : JSON.stringify(data, null, 2);
   if (mac) {
     if (await api('export', { type, data: content })) toast('File saved');
     return;
   }
-  const url = URL.createObjectURL(new Blob([content], { type: asMD ? 'text/markdown' : 'application/json' }));
+  const url = URL.createObjectURL(
+    new Blob([content], { type: ics ? 'text/calendar' : asMD ? 'text/markdown' : 'application/json' })
+  );
   const a = document.createElement('a');
   a.href = url;
-  a.download = type === 'skill' ? 'SKILL.md' : 'Jarv-' + type + (asMD ? '.md' : '.json');
+  a.download = type === 'skill' ? 'SKILL.md' : 'Jarv-' + type + (ics ? '.ics' : asMD ? '.md' : '.json');
   document.body.append(a);
   a.click();
   a.remove();
