@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import WebKit
 import AVFoundation
@@ -78,6 +79,26 @@ extension Desktop {
         }
         let outputSize = try await track.load(.naturalSize)
         guard outputSize == target else { throw Problem("Exported dimensions were \(outputSize).") }
+        let decoder = AVAssetImageGenerator(asset: asset)
+        decoder.maximumSize = CGSize(width: 64, height: 64)
+        decoder.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 20)
+        decoder.requestedTimeToleranceAfter = decoder.requestedTimeToleranceBefore
+        for (i, mark) in [0.25, 0.75].enumerated() {
+            let shot = try await decoder.image(at: CMTime(seconds: mark, preferredTimescale: 600))
+            let bmp = NSBitmapImageRep(cgImage: shot.image)
+            guard abs(shot.actualTime.seconds - mark) < 0.07,
+                  let color = bmp.colorAt(x: bmp.pixelsWide / 2, y: bmp.pixelsHigh / 2)?.usingColorSpace(.sRGB) else {
+                throw Problem("Could not decode frame at \(mark).")
+            }
+            // Allow YUV and color-profile variation, while rejecting a repeated,
+            // blank or swapped frame on either side of the cut.
+            let rgb: [CGFloat] = i == 0 ? [0.98, 0.42, 0.31] : [0.31, 0.42, 0.98]
+            guard abs(color.redComponent - rgb[0]) < 0.20,
+                  abs(color.greenComponent - rgb[1]) < 0.20,
+                  abs(color.blueComponent - rgb[2]) < 0.20 else {
+                throw Problem("Wrong clip at \(mark) seconds.")
+            }
+        }
         let original = try Data(contentsOf: url)
         var rejected = false
         do { _ = try await reels.render(movie, cuts, url) }
