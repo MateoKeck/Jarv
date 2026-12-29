@@ -12,7 +12,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    # A manual second attempt uses a different standard Mac runner pool.
+    # The first and all later attempts use Apple Silicon.
+    runs-on: ${{ github.run_attempt == '2' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 14
     permissions:
       contents: read
@@ -20,6 +22,7 @@ jobs:
       run:
         shell: bash
     outputs:
+      checkout: ${{ steps.checkout.outcome }}
       detail: ${{ steps.diagnostic.outputs.detail }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -77,11 +80,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RESULT: ${{ needs.build.result }}
+          CHECKOUT: ${{ needs.build.outputs.checkout }}
           DETAIL: ${{ needs.build.outputs.detail }}
         run: |
           if [ "$RESULT" = success ]; then
             state=success
             detail="Mac desktop, WebKit, terminal I/O, unit tests and iPhone simulator passed."
+          elif [ "$CHECKOUT" != success ]; then
+            state=error
+            detail="No confirmed Mac checkout. Inspect the runner and checkout logs before retrying."
           else
             state=failure
             detail="${DETAIL:-Build or test failed. Open the run for details.}"
