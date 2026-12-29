@@ -1,0 +1,121 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+global.crypto ??= require('node:crypto').webcrypto;
+const {
+  dayKey,
+  checkTask,
+  planTask,
+  parseCommand,
+  targetProgress,
+  readState,
+  fresh,
+} = require('../ui/model.js');
+const { rankFacts } = require('../ui/brief.js');
+const { validRepo, readPulls, pullGoal } = require('../ui/pulls.js');
+const { findTimes } = require('../ui/slots.js');
+
+test('existing desktops restore with health off and duration optional', () => {
+  const old = fresh();
+  delete old.briefHealth;
+  old.plan.tasks.push(planTask('Meet', '2026-12-29', '10:00'));
+  let stored = readState(old);
+  assert.equal(stored.briefHealth, false);
+  assert.deepEqual(checkTask(old.plan.tasks[0]), old.plan.tasks[0]);
+  stored.plan.tasks[0].minutes = 90;
+  assert.equal(readState(stored).plan.tasks[0].minutes, 90);
+  for (const minutes of [0, -1, 481, '15', null, 1.3])
+    assert.throws(() => checkTask({ ...old.plan.tasks[0], minutes }));
+  assert.throws(() => checkTask({ ...planTask('Any time'), minutes: 45 }));
+  assert.equal(parseCommand('What should I work on next?').kind, 'priorities');
+  assert.deepEqual(parseCommand('Find time for a 30 minute workout.'), {
+    kind: 'block',
+    body: 'workout',
+    minutes: 30,
+  });
+  assert.equal(parseCommand('Check my PRs').body, 'pull requests');
+});
+test('search handles overlaps, a DST boundary, an all-day event and timed reminders', () => {
+  const t = (s) => Date.parse('2026-03-' + s);
+  const events = [
+    { start: t('08T00:00'), end: t('09T00:00'), allDay: true },
+    { start: t('09T08:05'), end: t('09T08:45') },
+    { start: t('09T08:30'), end: t('09T09:20') },
+  ];
+  const tasks = [
+    planTask('Reminder', '2026-03-09', '09:20'),
+    { ...planTask('Done', '2026-03-09', '09:40'), done: true },
+  ];
+  const now = t('07T19:33'),
+    today = dayKey(new Date(now));
+  const slots = findTimes(today, now, tasks, events, 30);
+  assert.equal(slots.length, 3);
+  assert.equal(slots[0].start, t('09T09:35'));
+  assert.equal(slots[0].end, t('09T10:05'));
+  assert.deepEqual(findTimes(today, now, [], [{ start: now, end: t('11T00:00') }], 15), []);
+  assert.deepEqual(findTimes(today, now, [], [], 0), []);
+});
+test('only matched weekdays affect the weekly delta and recorded zero is a reading', () => {
+  const history = {
+    '2026-12-29': { minutes: { value: 0 } },
+    '2026-12-28': { minutes: { value: 30 } },
+    '2026-12-27': { steps: { value: 0 } },
+    '2026-12-22': { minutes: { value: 25 } },
+    '2026-12-20': { minutes: { value: 50 } },
+  };
+  const { hits, recorded, delta, matched } = targetProgress(history, 'minutes', '2026-12-29', 30);
+  assert.deepEqual([hits, recorded, delta, matched], [1, 2, -25, 1]);
+  assert.equal(targetProgress({}, 'steps', '2026-12-29', 8000).delta, null);
+});
+test('priority order is stable, skippable and never padded', () => {
+  const list = [5, 1, 1, 1, 0].map((tier, key) => ({ tier, key }));
+  assert.deepEqual(
+    rankFacts(list, new Set([1])).map((f) => f.key),
+    [4, 2, 3]
+  );
+  assert.equal(rankFacts(list.slice(0, 1), new Set()).length, 1);
+  assert.deepEqual(rankFacts([], new Set()), []);
+  assert.equal(list[0].tier, 5);
+});
+test('only matching head checks reach the report and PR text never becomes a prompt', () => {
+  for (let s of [
+    'x/..',
+    '/repo',
+    'org/r/1',
+    'org/r\n',
+    'x/r?q=1',
+    'x/https://example.com',
+    'x/😃',
+    'x/.',
+    'x/%2e%2e',
+  ])
+    assert(!validRepo(s));
+  const sha = 'a'.repeat(40),
+    repo = 'owner/repo';
+  const commit = {
+    oid: sha,
+    statusCheckRollup: {
+      state: 'FAILURE',
+      contexts: { totalCount: 1, nodes: [{ name: 'CodeRabbit', conclusion: 'SUCCESS' }] },
+    },
+  };
+  const pr = { headRefOid: sha, title: 'PRIVATE_PR_TEXT', number: 9, commits: { nodes: [{ commit }] } };
+  const payload = {
+    data: { repository: { nameWithOwner: repo, pullRequests: { totalCount: 27, nodes: [pr] } } },
+  };
+  let response = readPulls(payload, repo);
+  assert.equal(response.total, 27);
+  assert.equal(response.rows[0].ci, 'failed');
+  assert.equal(response.rows[0].checks[0].result, 'success');
+  const draft = pullGoal(repo, response.rows[0]);
+  assert(!draft.includes(pr.title));
+  assert(draft.includes(sha));
+  commit.oid = 'b'.repeat(40);
+  assert.equal(readPulls(payload, repo).rows[0].ci, 'unknown');
+  commit.oid = sha;
+  commit.statusCheckRollup = null;
+  assert.equal(readPulls(payload, repo).rows[0].ci, 'unknown');
+  assert.throws(() => readPulls(payload, 'other/repo'));
+  assert.throws(() => readPulls({ ...payload, errors: ['partial'] }, repo));
+  assert.throws(() => pullGoal(repo, { head: 'main; quit', number: 2 }));
+});

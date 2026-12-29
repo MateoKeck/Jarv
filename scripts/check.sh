@@ -4,8 +4,8 @@ cd "$(dirname "$0")/.."
 stage="$(mktemp -d "${TMPDIR:-/tmp}/jarv-check.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
 for file in ui/*.js tests/*.js; do node --check "$file"; done
-TZ=America/Los_Angeles node tests/model.test.cjs
-TZ=America/Guatemala node tests/model.test.cjs
+TZ=America/Los_Angeles node --test tests/*.test.cjs
+TZ=America/Guatemala node --test tests/*.test.cjs
 python3 -B -m unittest discover -s tests -p 'test_*.py'
 if [ "$(uname -s)" = Darwin ]; then
   cc -Wall -Wextra -Werror -std=gnu11 src/Terminal.c tests/terminal.c -o "$stage/terminal"
