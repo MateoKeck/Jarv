@@ -452,7 +452,7 @@ async function start() {
   if (!mac) {
     if (!lastData) save();
     window.addEventListener('hashchange', () => {
-      if (!openView(location.hash.slice(1))) updateAddress();
+      if (!openView(location.hash.slice(1) || 'desktop')) updateAddress();
     });
   }
   setInterval(tick, 1000);
