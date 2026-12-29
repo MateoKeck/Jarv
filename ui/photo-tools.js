@@ -73,7 +73,7 @@ function photoLook(text) {
 if (typeof module !== 'undefined' && module.exports) module.exports = { repairSpot, photoLook };
 
 const photoSessions = new Map();
-const changedPhotos = () => [...photoSessions.values()].some((img) => img.dirty);
+const changedPhotos = () => [...photoSessions.values()].some((img) => img.dirty || img.proposed || img.busy);
 function photoCanvas(image, w = image.width, h = image.height) {
   const cv = make('canvas', { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
   cv.getContext('2d', { willReadFrequently: true }).drawImage(image, 0, 0, cv.width, cv.height);
@@ -100,6 +100,7 @@ function setImage(p, cv, original = false) {
   const thumb = photoCanvas(cv, cv.width * n, cv.height * n).toDataURL('image/jpeg', 0.86);
   a.undo = original ? null : a.current;
   a.current = cv;
+  a.proposed = null;
   a.dirty = !original;
   a.thumb = thumb;
   if (studio.post === p && S.area === 'creator') drawPhoto($('#projectMedia'), p);
@@ -254,7 +255,7 @@ function drawPhoto(host, p) {
         '<button class="mutelink" id="photoUndo">Undo last edit</button></div>' +
         '<label class="field"><span>Describe an edit</span><textarea class="edit" rows="3" id="photoAsk" maxlength="600" placeholder="Make it warmer and crop to 4:5"></textarea></label>' +
         '<p class="subtext">Local commands include warmer, cooler, brighter, darker, black and white, and centered 1:1, 4:5 or 9:16 crops.</p>' +
-        '<div class="buttonrow"><button class="secondary" id="lookPrompt">Preview local edit</button></div>' +
+        '<div class="buttonrow"><button class="secondary" id="lookPrompt">Preview local edit</button><button class="secondary" id="promptPhoto">AI edit options</button></div>' +
         '<div class="deskBar"><label><input type="checkbox" id="healSwitch"> Heal a spot</label>' +
         '<label class="brushRange">Size <input id="brush" type="range" min="0.2" max="8" step="0.1"></label></div>' +
         '<p class="subtext" id="brushTip"></p>' +
@@ -267,6 +268,8 @@ function drawPhoto(host, p) {
     cv = a.current;
   cv.className = 'livePhoto';
   box.append(cv);
+  if (showImageJob(host, p, a)) return;
+  on('#promptPhoto', () => photoPromptOptions(p, a), host);
   const heal = $('#healSwitch', host),
     brush = $('#brush', host),
     zoom = $('#photoZoom', host);

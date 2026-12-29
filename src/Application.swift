@@ -146,6 +146,10 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if canQuit || !ready { return .terminateNow }
+        if PhotoPrompt.busy {
+            send(["kind": "error", "message": "Finish the current image request before quitting."])
+            return .terminateCancel
+        }
         if reels.exporting {
             send(["kind": "error", "message": "Finish or cancel the MP4 export before quitting."])
             return .terminateCancel

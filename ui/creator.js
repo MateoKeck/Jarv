@@ -292,6 +292,8 @@ function postEditor(root, p) {
           ', its cuts, unsaved image edits and platform entries will be removed from this device. Original media and exported files remain.',
         'Delete',
         () => {
+          if (photoSessions.get(p)?.busy)
+            throw Error('Finish the photo request before deleting the project.');
           releaseMedia(p);
           S.posts = S.posts.filter((item) => item !== p);
           studio.post = null;
@@ -442,6 +444,8 @@ function studioSettings() {
                 ' from the backup. Unsaved photo edits will be lost. Save edited PNGs and back up your projects before replacing them.',
               'Replace',
               () => {
+                if ([...photoSessions.values()].some((a) => a.busy))
+                  throw Error('Finish the photo request before restoring.');
                 S.posts.forEach(releaseMedia);
                 S.posts = next;
                 studio.post = null;
