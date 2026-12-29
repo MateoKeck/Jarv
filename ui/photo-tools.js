@@ -221,21 +221,47 @@ function reviewPhoto(p, cv, details) {
 }
 async function writePhoto(p) {
   const a = photoSessions.get(p),
-    current = a.current;
+    current = a.current,
+    revision = a.revision;
+  const canMarkSaved = () => currentPhoto(p, a, revision) && !a.busy && !a.proposed;
   if (mac) {
-    if (!(await api('photoSave', { png: photoData(current) }))) return;
-  } else {
-    const blob = await new Promise((resolve) => current.toBlob(resolve, 'image/png'));
-    if (!blob) throw Error('Couldn’t prepare a PNG download.');
-    const url = URL.createObjectURL(blob),
-      link = make('a', { href: url, download: 'Edited-' + Date.now() + '.png' });
-    document.body.append(link);
+    if ((await api('photoSave', { png: photoData(current) })) !== true) return;
+    if (canMarkSaved()) a.dirty = false;
+    toast('PNG saved.');
+    return;
+  }
+  const blob = await new Promise((resolve) => current.toBlob(resolve, 'image/png'));
+  if (!blob) throw Error('Couldn’t prepare a PNG download.');
+  const url = URL.createObjectURL(blob),
+    name = 'Edited-' + Date.now() + '.png',
+    link = make('a', { href: url, download: name });
+  document.body.append(link);
+  try {
     link.click();
+  } finally {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
-  if (a.current === current) a.dirty = false;
-  toast(mac ? 'PNG saved.' : 'Download requested. Check your Downloads before closing.', 5500);
+  // Browsers don't report whether a download was saved or cancelled.
+  if (canMarkSaved() && a.dirty && studio.post === p && S.area === 'creator' && !$('#sheet').open) {
+    sheet(
+      'Did the edited PNG save?',
+      '<p>Check your downloads for ' +
+        name +
+        '. Keep editing to retain the unsaved warning and try again.</p>',
+      [
+        ['Keep editing', hideSheet],
+        [
+          'I saved the file',
+          () => {
+            if (canMarkSaved()) a.dirty = false;
+            hideSheet();
+          },
+          'primary',
+        ],
+      ]
+    );
+  } else toast('Download requested. Check your downloads before closing.', 5500);
 }
 
 function drawPhoto(host, p) {
