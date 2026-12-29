@@ -275,11 +275,12 @@ function weeklyTarget(card, history, limits, selectDay) {
     weeklyTarget(card, history, limits, selectDay);
     $('select', card).focus({ preventScroll: true });
   };
+  const magnitude = Math.round(Math.abs(data.delta || 0) * 10) / 10;
   const change =
     data.delta === null
       ? 'No matched days a week earlier.'
-      : (data.delta > 0 ? '+' : data.delta < 0 ? '−' : '') +
-        Math.abs(data.delta).toLocaleString('en-US', { maximumFractionDigits: 1 }) +
+      : (magnitude === 0 ? '' : data.delta > 0 ? '+' : '−') +
+        magnitude.toLocaleString('en-US', { maximumFractionDigits: 1 }) +
         ' ' +
         m.unit +
         ' per day vs. a week earlier · ' +
