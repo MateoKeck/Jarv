@@ -229,6 +229,7 @@ function reelTimeline(host, p) {
   on('#playReel', () => outputReel(p, 'play'), host).disabled = !!missing.length;
   on('#saveReel', () => (mac ? outputReel(p, 'save') : macGuide()), host).disabled = mac && !!missing.length;
   const text = $('#cutText', host);
+  text.value = cutDrafts.get(r)?.prompt || '';
   on('#previewPlan', () => cutProposal(p, text.value), host);
   on('#collaborateReel', () => cutEditor(p, text.value), host);
   text.onkeydown = (e) => {
@@ -297,11 +298,30 @@ function reviewCuts(p, before, { recipe, notes }, back = cancel) {
 // carries no clip ID, filename or file permission into a copied request.
 function cutEditor(p, prompt) {
   const before = p.reel;
-  if (!cutDrafts.has(before)) {
+  const old = cutDrafts.get(before);
+  prompt = prompt.trim();
+  if (old?.prompt === prompt) return showCutDraft(p, before, old);
+  function freshDraft() {
     const code = uid().slice(1);
-    cutDrafts.set(before, { code, request: Reels.cutRequest(before, code, prompt), reply: '' });
+    showCutDraft(p, before, { prompt, code, request: Reels.cutRequest(before, code, prompt), reply: '' });
   }
-  const draft = cutDrafts.get(before);
+  if (old && (old.reply || old.request !== Reels.cutRequest(before, old.code, old.prompt))) {
+    sheet(
+      'Use the new cut description?',
+      '<p>Replacing this draft clears the edited request and any pasted cuts. It gives the new request a fresh code. Your timeline stays the same.</p>',
+      [
+        ['Keep previous draft', () => showCutDraft(p, before, old)],
+        ['Replace draft', freshDraft, 'primary danger'],
+      ]
+    );
+    return;
+  }
+  freshDraft();
+}
+function showCutDraft(p, before, draft) {
+  if (!S.posts.includes(p) || p.reel !== before)
+    throw Error('The timeline changed. Open Work on cuts again.');
+  cutDrafts.set(before, draft);
   const body = sheet(
     'Work on cuts',
     '<p>Add the moments you want by clip number. Copy the request to chat and paste the suggested list below. You choose whether to share any recordings there.</p>' +
@@ -322,7 +342,7 @@ function cutEditor(p, prompt) {
             p,
             before,
             { recipe, notes: ['Update timing and playback order. Keep framing and sound settings.'] },
-            ['Back', () => cutEditor(p, prompt)]
+            ['Back', () => showCutDraft(p, before, draft)]
           );
         },
         'primary',
