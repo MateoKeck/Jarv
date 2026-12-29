@@ -27,6 +27,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     let daybook = Daybook()
     let importer = HealthImporter()
     let github = PullRequests()
+    let feeds = MarketFeeds()
     var ready = false
     var notification: Payload?
     var pendingView: DesktopView?

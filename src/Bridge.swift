@@ -42,6 +42,8 @@ extension Desktop: WKScriptMessageHandlerWithReply {
         case "export": return try files.export(m.string("type"), data: m.string("data", limit: Files.limit))
         case "choose": return try files.chooseJSON()
         case "zip": return try await importer.read(resources)
+        case "marketGet": return try await feeds.get(m)
+        case "marketKey": return try feeds.key(m.string("action"))
         case "copy":
             let text = try m.string("text", limit: 2 * 1024 * 1024)
             let board = NSPasteboard.general

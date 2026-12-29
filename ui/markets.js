@@ -574,11 +574,16 @@ function marketSources() {
     'Market data',
     '<div class="island"><h3>My readings</h3><p class="helptext">Paste closing prices or percentage yields from a spreadsheet. Use a single source per symbol and check any large moves for corporate actions.</p>' +
       '<div class="buttonrow"><button id="pasteQuotes" class="primary">Paste readings</button><button id="myList" class="secondary">Edit list</button></div></div>' +
-      '<div class="buttonrow"><button class="secondary" id="outTape">Export my desk</button><button class="secondary" id="inTape">Restore desk</button></div>' +
+      '<div class="island"><h3>Get daily data</h3><p class="helptext">On the Mac, request US Treasury par yields and Coinbase daily closes. Add your own Alpha Vantage key for US equities and ETFs. Nothing refreshes in the background.</p>' +
+      (mac
+        ? '<button id="feedSetup" class="primary">Choose sources</button>'
+        : '<p class="subtext">Find the Mac download under Web preview.</p>') +
+      '</div><div class="buttonrow"><button class="secondary" id="outTape">Export my desk</button><button class="secondary" id="inTape">Restore desk</button></div>' +
       '<p class="subtext">Simulations stay separate. Backups contain your personal watchlist and observations. Use sources you are licensed to access, store and share.</p>',
     [done]
   );
   on('#pasteQuotes', manualPrices, b);
+  on('#feedSetup', () => selectFeeds(b), b);
   on('#myList', manageTickers, b);
   on('#outTape', () => download({ schema: 'jarv.markets.v1', data: S.markets }, 'markets'), b);
   on(
