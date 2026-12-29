@@ -1,5 +1,6 @@
 import Foundation
 import WebKit
+import AVFoundation
 
 // Only compiled by Launch.command --smoke. Never uses real data or CLI accounts.
 extension Desktop {
@@ -32,12 +33,58 @@ extension Desktop {
                         exit(1)
                     }
                     print("Desktop probe passed.")
-                    exit(0)
+                    Task { @MainActor in
+                        do {
+                            try await self.checkReel()
+                            print("Synthetic reel exported and verified.")
+                            exit(0)
+                        } catch {
+                            print("error: Reel probe \(error.localizedDescription)")
+                            exit(1)
+                        }
+                    }
                 case .failure(let error):
                     print("error: \(error.localizedDescription)")
                     exit(1)
                 }
             }
         }
+    }
+
+    // Synthetic inputs: three seconds of landscape orange without a sound
+    // track and two seconds of portrait blue with a silent mono AAC track.
+    private func checkReel() async throws {
+        let size = CGSize(width: 1920, height: 1080)
+        let target = CGSize(width: 1080, height: 1920)
+        let rotated = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 0, ty: 0)
+        let frame = try ReelEngine.framing(size, rotated, target, fill: true, position: 0.5)
+        guard CGRect(origin: .zero, size: size).applying(frame) == CGRect(origin: .zero, size: target)
+        else { throw Problem("Portrait transform lost the frame.") }
+        let names = ["orange.mp4", "blue.mp4"]
+        let sources = try await reels.link(names.map { resources.appendingPathComponent($0) })
+        guard sources.count == 2 else { throw Problem("Missing synthetic media.") }
+        let clips: [Payload] = try sources.map { row in
+            ["handle": try row.string("handle"), "start": 100, "end": 600, "pos": 50]
+        }
+        let (movie, cuts) = try await reels.assemble(["fill": true, "mute": false, "clips": clips])
+        let url = files.root.appendingPathComponent("output.mp4")
+        guard try await reels.render(movie, cuts, url) else { throw Problem("Export was cancelled.") }
+        let asset = try ReelFile(url).asset()
+        let audio = try await asset.loadTracks(withMediaType: .audio)
+        let duration = try await asset.load(.duration)
+        guard let track = try await asset.loadTracks(withMediaType: .video).first,
+              audio.count == 1, abs(duration.seconds - 1) < 0.10 else {
+            throw Problem("Expected video, audio and a one second reel.")
+        }
+        let outputSize = try await track.load(.naturalSize)
+        guard outputSize == target else { throw Problem("Exported dimensions were \(outputSize).") }
+        let original = try Data(contentsOf: url)
+        var rejected = false
+        do { _ = try await reels.render(movie, cuts, url) }
+        catch { rejected = true }
+        guard rejected, try Data(contentsOf: url) == original else { throw Problem("An export replaced a file.") }
+        let (silent, _) = try await reels.assemble(["fill": false, "mute": true, "clips": clips])
+        let mutedTracks = try await silent.loadTracks(withMediaType: .audio)
+        guard mutedTracks.isEmpty else { throw Problem("Mute left an audio track.") }
     }
 }

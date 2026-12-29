@@ -38,6 +38,7 @@ options=(-parse-as-library -swift-version 5 -target "$target" -sdk "$sdk")
 if [ "$mode" = --smoke ]; then
   options+=(-D JARV_SMOKE tests/Smoke.swift)
   cp tests/smoke.js "$app/Resources/"
+  cp tests/fixtures/{orange,blue}.mp4 "$app/Resources/"
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier dev.mateokeck.jarv.smoke" "$app/Info.plist"
   /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$app/Info.plist"
 else
