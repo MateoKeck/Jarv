@@ -18,6 +18,7 @@ struct Shortcut {
         }
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = false
+        config.allowsRunningApplicationSubstitution = false
         NSWorkspace.shared.open([url], withApplicationAt: desktop, configuration: config) { _, error in
             DispatchQueue.main.async {
                 if let error { fail(error.localizedDescription) }
