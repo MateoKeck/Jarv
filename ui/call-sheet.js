@@ -116,12 +116,12 @@ function callPage(root, state) {
     ? marketDay(spy.start) + ' → ' + marketDay(spy.end) + ' · ' + spy.via
     : 'SPY change unavailable';
   root.innerHTML =
-    '<section class="marketChart panel callDraft"><header class="deskBar"><h2>Call sheet</h2><button id="newRecap" class="secondary">Build from readings</button></header>' +
+    '<section class="marketChart panel callDraft"><header class="deskBar"><h2>Call sheet</h2><button id="practiceCall" class="primary">Practice a call</button></header>' +
     '<label class="field"><span>' +
     (simulated ? 'Sample · Read only' : 'Local notes · Dates stay fixed until you rebuild') +
     '</span>' +
     '<textarea id="deskNotes" class="edit" maxlength="12000" rows="11" placeholder="What moved? What might explain it? What question will you ask?"></textarea></label>' +
-    '<div class="buttonrow"><button class="primary" id="copyRecap">Copy notes</button></div><p class="subtext">Check dates, sources and corporate actions before use. Keep confidential client details out of personal backups.</p></section>' +
+    '<div class="buttonrow"><button id="newRecap" class="secondary">Build from readings</button><button class="secondary" id="copyRecap">Copy notes</button></div><p class="subtext">Check dates, sources and corporate actions before use. Keep confidential client details out of personal backups.</p></section>' +
     '<aside class="panel marketChart"><h2>Relative to SPY</h2><p class="subtext">' +
     esc(desc) +
     '</p>' +
@@ -139,6 +139,7 @@ function callPage(root, state) {
     save();
   };
   if (!simulated) notes.oninput = commit;
+  on('#practiceCall', () => practiceCall(state, simulated, marketHorizon), root);
   $('#newRecap', root).hidden = simulated;
   on(
     '#newRecap',

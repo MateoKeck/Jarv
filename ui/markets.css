@@ -402,3 +402,51 @@ body[data-scene='markets'] .primary {
 .eventReading:hover {
   color: #a7ecd9;
 }
+.callChoices,
+.pitchMoves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.64rem;
+}
+.callChoices select {
+  width: 100%;
+}
+.pitchMoves {
+  grid-template-columns: repeat(auto-fit, minmax(5.3rem, 1fr));
+  border-block: 1px solid var(--line);
+  padding-block: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.pitchMoves div {
+  display: grid;
+  gap: 0.38rem;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+.pitchMoves b {
+  font-size: 0.89rem;
+  color: #c2d6dc;
+}
+.pitchCue {
+  display: grid;
+  grid-template-columns: clamp(4.6rem, 20vw, 6rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  min-height: 8.8rem;
+}
+.pitchCue [role='timer'] {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #dcfcf0;
+  background:
+    radial-gradient(closest-side, #122631 88%, transparent 91%),
+    conic-gradient(#a7ecd9 var(--angle), #a7ecd91c 0);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.32rem;
+}
+.pitchCue h3 {
+  color: #c1f7e7;
+  margin-bottom: 0.34rem;
+}

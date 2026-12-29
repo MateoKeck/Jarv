@@ -171,10 +171,10 @@ function makeMarket({ isDay, dayKey, shiftDay }) {
           : 100 * (recent[1] / prior[1] - 1),
     };
   }
-  function excess(tape, s, horizon = 1) {
-    if (kind(s) !== 'equity' || s === 'SPY') return null;
+  function excess(tape, s, horizon = 1, benchmark = 'SPY') {
+    if (kind(s) !== 'equity' || kind(benchmark) !== 'equity' || s === benchmark) return null;
     const a = move(tape, s, horizon),
-      b = move(tape, 'SPY', horizon);
+      b = move(tape, benchmark, horizon);
     if (!a?.start || a.start !== b?.start || a.end !== b.end || a.via !== b.via) return null;
     return a.delta - b.delta;
   }
