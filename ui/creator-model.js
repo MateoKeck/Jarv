@@ -64,6 +64,7 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists, Reels }
     if (!['photo', 'reel'].includes(kind)) throw Error('Choose a photo or a reel.');
     const p = { id: uid(), kind, title: '', idea: '', ig: channel(), tt: channel() };
     if (kind === 'reel') p.reel = Reels.empty();
+    else p.photo = '';
     return p;
   }
   function time(day, local) {
@@ -90,6 +91,11 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists, Reels }
       seen.add(p.id);
       const row = { id: p.id, kind: p.kind, title: p.title, idea: p.idea };
       if (p.kind === 'reel') row.reel = Reels.validate(p.reel === undefined ? Reels.empty() : p.reel);
+      else {
+        const photo = p.photo ?? '';
+        if (!validText(photo, 512) || /[/\\\x00-\x1f]/.test(photo)) throw Error('Invalid photo filename.');
+        row.photo = photo;
+      }
       for (const k of platforms) {
         const c = p[k];
         if (!c || !validText(c.caption, 3500) || !validWhen(c.when) || !validWhen(c.posted))

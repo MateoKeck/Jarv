@@ -493,3 +493,63 @@ body[data-scene='creator'] .primary {
   margin: auto;
   border-radius: 0.6rem;
 }
+
+.photoGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 1.35rem;
+  margin: 1.2rem 0 0.44rem;
+}
+.photoControls {
+  display: grid;
+  align-content: center;
+  gap: 0.86rem;
+}
+.photoControls .field,
+.photoControls p {
+  margin: 0;
+}
+.photoControls > button {
+  justify-self: start;
+}
+.brushRange {
+  display: flex;
+  align-items: center;
+  gap: 0.58rem;
+  font-size: 0.885rem;
+}
+.canvasFrame {
+  overflow: auto;
+  border-radius: 0.74rem;
+  height: clamp(16rem, 46vh, 38rem);
+  display: flex;
+  background: #16111b;
+}
+.livePhoto {
+  flex: none;
+  align-self: flex-start;
+  margin: auto;
+  max-width: none;
+  max-height: none;
+}
+.fitPhoto,
+.comparePhoto canvas {
+  max-width: 100%;
+  max-height: 100%;
+  height: auto;
+}
+.comparePhoto {
+  height: clamp(12rem, 48vh, 27rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #15131a;
+}
+@media (max-width: 810px) {
+  .photoGrid {
+    grid-template-columns: 1fr;
+  }
+  .canvasFrame {
+    height: 40vh;
+  }
+}

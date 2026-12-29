@@ -162,7 +162,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             guard let self else { return }
             var saved = false
             if case .success(let value) = result { saved = (value as? Bool) == true }
-            if saved || self.confirmQuit("Quit without saving?", "Cancel and open Data and backup to export recent changes.") {
+            if saved || self.confirmQuit("Quit without saving all edits?", "Cancel to save edited photos as PNGs in Creator Studio or export recent changes from Data and backup.") {
                 self.canQuit = true
                 sender.terminate(nil)
             } else {

@@ -44,6 +44,8 @@ extension Desktop: WKScriptMessageHandlerWithReply {
         case "zip": return try await importer.read(resources)
         case "marketGet": return try await feeds.get(m)
         case "reel": return try await reels.call(m)
+        case "photoOpen": return try PhotoEditor.choose()
+        case "photoSave": return try PhotoEditor.save(m)
         case "marketKey": return try feeds.key(m.string("action"))
         case "copy":
             let text = try m.string("text", limit: 2 * 1024 * 1024)

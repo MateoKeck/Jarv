@@ -187,7 +187,7 @@ async function persistLatest() {
 }
 if (!mac) {
   window.addEventListener('beforeunload', (e) => {
-    if (dirty && JSON.stringify(S) !== lastData) {
+    if (changedPhotos() || (dirty && JSON.stringify(S) !== lastData)) {
       flushState();
       e.preventDefault();
       e.returnValue = true;
@@ -206,6 +206,7 @@ window.jarvFlush = async () => {
     do {
       saved = await flushState();
     } while (saved && JSON.stringify(S) !== lastData);
+    if (changedPhotos()) saved = false;
     return saved;
   } finally {
     if (!saved) document.body.inert = $('#sheet').inert = false;

@@ -8,6 +8,7 @@ function mediaLinks(p) {
   return mediaSessions.get(p);
 }
 function projectPoster(p) {
+  if (p.kind === 'photo') return photoSessions.get(p)?.thumb || '';
   return mediaSessions.get(p)?.get(p.reel?.clips[0]?.id)?.thumb || '';
 }
 function releaseClips(links) {
@@ -17,6 +18,7 @@ function releaseClips(links) {
   } else for (const q of links) if (q.url) URL.revokeObjectURL(q.url);
 }
 function releaseMedia(p) {
+  photoSessions.delete(p);
   releaseClips([...mediaLinks(p).values()]);
   mediaSessions.delete(p);
   cutUndo.delete(p);

@@ -282,12 +282,14 @@ function postEditor(root, p) {
     '<p class="subtext">Text saves on this device. To collaborate, copy the brief and choose where to paste it.</p>';
   on('#postBack', () => compose(), root);
   if (p.kind === 'reel') reelTimeline($('#projectMedia', root), p);
+  else drawPhoto($('#projectMedia', root), p);
   on(
     '#removePost',
     () =>
       ask(
         'Delete this project?',
-        Creator.label(p) + ' and both platform entries will be removed from this device only.',
+        Creator.label(p) +
+          ', its cuts, unsaved image edits and platform entries will be removed from this device. Original media and exported files remain.',
         'Delete',
         () => {
           releaseMedia(p);
@@ -437,7 +439,7 @@ function studioSettings() {
               'Replace Creator Studio?',
               'This replaces your local projects with ' +
                 next.length +
-                ' from the backup. Export first if you want to keep your current work.',
+                ' from the backup. Unsaved photo edits will be lost. Save edited PNGs and back up your projects before replacing them.',
               'Replace',
               () => {
                 S.posts.forEach(releaseMedia);
