@@ -142,7 +142,9 @@ function collectBrief() {
     total += s.total;
     inspected += s.rows.length;
     for (const pr of s.rows) {
-      if (pr.ci !== 'failed' && !pr.changes) continue;
+      // A requested review can refer to an older revision. Keep it in the
+      // monitor, but only rank it alongside checks observed on this head.
+      if (pr.ci === 'unknown' || (pr.ci !== 'failed' && !pr.changes)) continue;
       add(
         'pr' + p.id + ':' + pr.number + pr.head,
         pr.ci === 'failed' ? 2 : 3,
