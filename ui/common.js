@@ -112,7 +112,7 @@ async function initStorage() {
       nativeEntry = state.openView || '';
       binaries = state.binaries;
       raw = state.data;
-    } else raw = localStorage.getItem(storageKey);
+    } else return await startBrowserStore();
     if (raw) {
       lastData = raw;
       S = readState(JSON.parse(raw));
@@ -123,14 +123,6 @@ async function initStorage() {
       true
     );
   }
-  if (!mac)
-    window.addEventListener('storage', (event) => {
-      if ((event.key === storageKey || !event.key) && event.newValue !== lastData)
-        statusError(
-          'Another tab changed this desktop. Back up any recent edits here, then refresh this tab.',
-          true
-        );
-    });
 }
 function save() {
   dirty = true;
@@ -161,20 +153,7 @@ async function persistLatest() {
         );
         return false;
       }
-      const ok = await navigator.locks.request(storageKey, () => {
-        if (storageLocked || (localStorage.getItem(storageKey) || '') !== lastData) {
-          statusError(
-            'This desktop changed in another tab. Saving is paused. Back up recent edits and reload.',
-            true
-          );
-          return false;
-        }
-        const data = JSON.stringify(S);
-        if (data !== lastData) localStorage.setItem(storageKey, data);
-        lastData = data;
-        dirty = false;
-        return true;
-      });
+      const ok = await navigator.locks.request(storageKey, saveBrowserCopy);
       if (!ok || storageLocked) return false;
     }
     if (mac) dirty = false;
@@ -540,11 +519,14 @@ function backups() {
             '</div></div>'
         )
         .join('') +
+      '<div class="buttonrow"><button class="secondary" id="tapeBackup">Market backups</button><button class="secondary" id="studioBackup">Creator backups</button></div>' +
       '<button class="secondary" id="mdSave">' +
       ico('notes') +
       'Export memory to Markdown</button>',
     [done]
   );
+  on('#tapeBackup', marketSources, b);
+  on('#studioBackup', studioSettings, b);
   for (const k of ['projects', 'planner', 'records']) {
     const key = k === 'planner' ? 'plan' : k === 'records' ? 'health' : 'projects';
     on(

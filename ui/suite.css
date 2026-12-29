@@ -1963,3 +1963,13 @@ body:not([data-scene]) #surface {
     padding-inline: 0.27rem;
   }
 }
+#tabUpdate {
+  color: #ffdfac;
+  font-size: 1.33rem;
+  background: #fbc58523;
+}
+@media (max-width: 760px) {
+  body:has(#tabUpdate:not([hidden])):not(.singleApp) #clock {
+    display: none;
+  }
+}
