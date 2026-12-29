@@ -113,6 +113,7 @@ function details(p, button) {
     ['Remove workspace…', () => removeProject(p), 'trash', '', 'danger'],
   ]);
 }
+let removingWorkspace = false;
 function removeProject(p) {
   if (S.projects.length === 1) throw Error('Add another workspace before removing this one.');
   if (projectBusy(p)) throw Error('Stop running sessions in this workspace first.');
@@ -121,16 +122,23 @@ function removeProject(p) {
     'This removes its Jarv tasks, prompts, and notes from this device. Files in your project folder stay where they are.',
     'Remove',
     async () => {
+      if (removingWorkspace || !S.projects.includes(p) || S.projects.length < 2)
+        throw Error('Workspace list changed. Keep at least one workspace open.');
       if (projectBusy(p)) throw Error('Stop running sessions first.');
-      if (mac) await api('forget', { project: p.id });
-      delete folders[p.id];
-      for (const k of kinds) {
-        disposeSession(p, k);
-        getPane(p, k)?.remove();
-        windows.delete(paneKey(p, k));
+      removingWorkspace = true;
+      try {
+        if (mac) await api('forget', { project: p.id });
+        delete folders[p.id];
+        for (const k of kinds) {
+          disposeSession(p, k);
+          getPane(p, k)?.remove();
+          windows.delete(paneKey(p, k));
+        }
+        S.projects = S.projects.filter((x) => x !== p);
+        switchWorkspace(S.current === p.id ? S.projects[0].id : S.current);
+      } finally {
+        removingWorkspace = false;
       }
-      S.projects = S.projects.filter((x) => x !== p);
-      switchWorkspace(S.current === p.id ? S.projects[0].id : S.current);
     },
     true
   );
@@ -162,7 +170,7 @@ function nav() {
     if (x !== p) continue;
     const nest = make('div', { class: 'nested' });
     const entries = terminals.filter(
-      (k) => agents.includes(k) || running(p, k) || p.visible.includes(k) || p.min.includes(k)
+      (k) => namedCLIs.includes(k) || running(p, k) || p.visible.includes(k) || p.min.includes(k)
     );
     for (const k of entries) {
       const live = running(p, k),
@@ -383,8 +391,8 @@ function geo(p, k, w, h, y) {
   }
   if (p.layout === 'grid' && terminals.includes(k)) {
     const list = terminals.filter((k) => p.visible.includes(k));
-    const cols = Math.min(list.length, 2),
-      rows = Math.ceil(list.length / 2);
+    const cols = list.length === 5 && w >= 1060 ? 3 : Math.min(list.length, 2),
+      rows = Math.ceil(list.length / cols);
     const pos = list.indexOf(k),
       pw = (w - gap * (cols - 1)) / cols,
       ph = (h - gap * (rows - 1)) / rows;
@@ -410,7 +418,7 @@ function geo(p, k, w, h, y) {
     const pw = (span - gap) / 2;
     return [(w - span) / 2 + (pw + gap) * i, t, pw, ph];
   }
-  const pw = Math.min(w * 0.92, ['activity', 'shell', 'aux'].includes(k) ? 812 : 552),
+  const pw = Math.min(w * 0.92, ['activity', 'shell', 'aux', 'coderabbit'].includes(k) ? 812 : 552),
     ph = Math.min(h * 0.96, k === 'activity' ? 540 : 490);
   const stagger = kinds.indexOf(k) - 4;
   return [

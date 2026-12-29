@@ -102,7 +102,9 @@ final class HealthReader {
     }
 
     private func samplesFor(_ metric: Metric, from: Date, to: Date) async throws -> [HKSample] {
-        let range = HKQuery.predicateForSamples(withStart: from, end: to, options: .strictStartDate)
+        // Sleep is attributed to wake date and can straddle the start of the window.
+        let options: HKQueryOptions = metric == .sleep ? [] : .strictStartDate
+        let range = HKQuery.predicateForSamples(withStart: from, end: to, options: options)
         return try await withCheckedThrowingContinuation { c in
             let q = HKSampleQuery(sampleType: metric.sampleType, predicate: range,
                                   limit: 100001, sortDescriptors: nil) { _, samples, error in

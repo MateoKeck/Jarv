@@ -582,6 +582,41 @@ function healthBrief() {
       .join('\n')
   );
 }
+function fitnessReply(query) {
+  const match = personalMetric(S.health, query);
+  const show = () => {
+    showSampleHealth = false;
+    healthDate = match?.day || latestDate(S.health);
+    period = 7;
+    if (match) metric = match.key;
+    goArea('health');
+  };
+  if (!match) return { message: healthBrief(), show };
+  const { key, day, reading, latest, mean, count } = match;
+  const dateLabel = (d) => displayDay(d, { month: 'short', day: 'numeric', year: 'numeric' });
+  const quantity = (value) => (measurement(key, value) + ' ' + unit(key)).trim();
+  const title = metrics[key].label + ' · ' + dateLabel(day) + '\n';
+  if (!reading) {
+    const next = latest
+      ? 'Latest entry · ' + dateLabel(latest)
+      : 'Log a measurement or import an Apple Health summary. Example data is excluded.';
+    return { message: title + 'No personal reading for this date.\n' + next, show };
+  }
+  const average = key === 'workouts' ? mean.toFixed(1) : quantity(mean);
+  const message =
+    title +
+    quantity(reading.value) +
+    '   ·   ' +
+    reading.source +
+    '\n7-day average · ' +
+    average +
+    ' (' +
+    count +
+    ' recorded ' +
+    (count === 1 ? 'day' : 'days') +
+    ')';
+  return { message, show };
+}
 function importTotals(data, source) {
   const days = parseHealth(data),
     dates = Object.keys(days).sort();
@@ -629,20 +664,14 @@ function importTotals(data, source) {
         'Import',
         () => {
           const overwrite = !!$('#replaceHealth', b)?.checked;
-          if (!overwrite) {
-            dates.forEach((d) => {
-              Object.keys(days[d]).forEach((k) => {
-                if (S.health[d]?.[k]) delete days[d][k];
-              });
-              if (!Object.keys(days[d]).length) delete days[d];
-            });
-          }
-          if (!Object.keys(days).length) throw Error('No new values. Choose Replace to refresh these days.');
-          mergeTotals(S.health, days, source);
+          const pending = pendingTotals(S.health, days, overwrite);
+          const count = Object.values(pending).reduce((n, row) => n + Object.keys(row).length, 0);
+          if (!count) throw Error('No new values. Choose Replace to refresh these days.');
+          mergeTotals(S.health, pending, source);
           hideSheet();
           goArea('health');
-          afterHealthWrite(latestDate(days));
-          toast((overwrite ? num : num - duplicates) + ' measurements imported');
+          afterHealthWrite(latestDate(pending));
+          toast(count + ' measurements imported');
         },
         'primary',
       ],

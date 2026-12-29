@@ -268,11 +268,13 @@ body:not([data-scene='station']) .moonlit {
 #greeting h1 {
   margin: 0;
   color: #f4fcff;
-  letter-spacing: 0.37em;
+  background: radial-gradient(ellipse 4.3em 1.2em at center, #05121fb3 49%, transparent);
   text-indent: 0.37em;
   font: 400 clamp(1.65rem, 3.65vh, 3.4rem) / 1.27 var(--head);
   letter-spacing: 0.37em;
-  text-shadow: 0 1px 18px #9aeaff85;
+  text-shadow:
+    0 0 3px #04141c,
+    0 1px 18px #9aeaff85;
 }
 #greeting p {
   margin: 0.28rem auto 0;

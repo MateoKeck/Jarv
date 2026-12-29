@@ -8,6 +8,7 @@ final class Planner {
     private let prefs = UserDefaults.standard
     private let center = UNUserNotificationCenter.current()
     private var scheduleID = 0
+    private var authorizationID = 0
 
     var calendarOn: Bool {
         prefs.bool(forKey: "showCalendars") && EKEventStore.authorizationStatus(for: .event) == .fullAccess
@@ -51,8 +52,11 @@ final class Planner {
     }
 
     func alerts(_ enabled: Bool) async throws -> Bool {
+        authorizationID += 1
+        let token = authorizationID
         var granted = false
         if enabled { granted = try await center.requestAuthorization(options: [.alert, .sound]) }
+        guard token == authorizationID else { return prefs.bool(forKey: "notifications") }
         prefs.set(granted, forKey: "notifications")
         if !granted {
             scheduleID += 1

@@ -168,7 +168,7 @@ async function connections() {
             connections();
           },
         ],
-        ['shell', 'Coding tools', 'Claude Code and Codex command paths', 'Manage', agentSettings],
+        ['shell', 'Coding tools', 'Claude Code, Codex and CodeRabbit', 'Manage', agentSettings],
         [
           'timer',
           'Briefing and task alerts',
@@ -493,10 +493,14 @@ const commandExamples = [
   'Run deep work',
   'Start a 25 minute focus timer',
   'Agent status',
+  'Open CodeRabbit',
   'Open Coding Station',
   'Ask both agents to plan a new feature',
   'Pair agents to add a voice shortcut',
   'How did I sleep?',
+  'How many steps did I take yesterday?',
+  'Remind me in 20 minutes to take a walk',
+  'Review my changes',
   'Ask Daybook to prepare a meeting brief',
 ];
 function showCommands() {
@@ -543,6 +547,7 @@ function eraseReply() {
   localHistory = [];
   renderReply();
   captureUI();
+  armWake();
 }
 function renderReply() {
   const e = $('#answer');
@@ -570,7 +575,15 @@ function renderReply() {
     on('.act', button[1], e).textContent = button[0];
   }
   on('.splitrow button', eraseReply, e);
-  on('.readAnswer', () => (speaking ? silence() : speakReply(reply)), e);
+  on(
+    '.readAnswer',
+    () => {
+      if (!speaking) return speakReply(reply);
+      silence();
+      armWake();
+    },
+    e
+  );
 }
 function showReply(q, reply, aloud = false, button = null, tag = '') {
   thinking = false;
@@ -592,6 +605,7 @@ function navigateTo(text) {
   else if (key === 'memory' || key === 'routines') goArea('jarvis', 'memory');
   else if (key === 'health' || key === 'fitness') goArea('health');
   else if (key === 'agenda' || key === 'calendar') return askJarvis('agenda');
+  else if (key === 'coderabbit') reveal('coderabbit');
   else if (p) switchWorkspace(p.id);
   else if (['claude', 'codex', 'claude code'].includes(key)) reveal(key === 'codex' ? 'codex' : 'claude');
   else
@@ -663,9 +677,11 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
       case 'review':
         answer(weekReview(), ['Open planner', showPlanner]);
         break;
-      case 'fitness':
-        answer(healthBrief(), ['Open Health', () => goArea('health')], true);
+      case 'fitness': {
+        const result = fitnessReply(c.body);
+        answer(result.message, ['Open Health', result.show], true);
         break;
+      }
       case 'open':
         await navigateTo(c.body);
         break;

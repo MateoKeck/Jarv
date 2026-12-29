@@ -25,6 +25,14 @@ async function checkDesktop() {
         return 'PTY failed for ' + k;
       }
     }
+    await askJarvis('open CodeRabbit');
+    if (front(fixture) !== 'coderabbit' || session(fixture, 'coderabbit')) return 'Unexpected review launch';
+    await spawnTerminal(fixture, 'coderabbit', false, '');
+    for (let i = 0; i < 100 && running(fixture, 'coderabbit'); i++) {
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    const reviewer = session(fixture, 'coderabbit');
+    if (reviewer.exit !== 0 || !screenText(reviewer).includes('review --uncommitted')) return 'Review mode';
     switchWorkspace(p.id);
     goArea('jarvis', 'command');
     await askJarvis('daily brief');

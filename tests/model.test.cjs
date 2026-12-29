@@ -80,13 +80,29 @@ test('task drafts accept local clock and date in either order', () => {
   assert.equal(m.extractTask('Check next Thursday', today).due, '');
 });
 
+test('relative reminders cross midnight and nonexistent wall times are rejected', () => {
+  const late = new Date(2026, 11, 28, 23, 50, 0);
+  const c = m.parseCommand('Hey Jarvis, remind me in 20 minutes to walk.');
+  assert.equal(c.kind, 'task');
+  assert.deepEqual(m.extractTask(c.body, today, late), { title: 'walk', due: '2026-12-29', time: '00:10' });
+  assert.equal(m.extractTask('walk in an hour', today, late).time, '00:50');
+  assert.equal(m.extractTask('walk at noon', today, late).due, '2026-12-29');
+  assert.equal(m.extractTask('walk today at noon', today, late).due, today);
+  assert.equal(m.localTimeExists('2024-02-30', '07:30'), false);
+  assert.equal(m.localTimeExists(today, '24:00'), false);
+  assert.equal(m.localTimeExists('2026-03-08', '03:30'), true);
+  if (process.env.TZ === 'America/Los_Angeles') assert.equal(m.localTimeExists('2026-03-08', '02:30'), false);
+  if (process.env.TZ === 'America/Guatemala') assert.equal(m.localTimeExists('2026-03-08', '02:30'), true);
+});
 test('voice command router distinguishes drafts, questions and delegated actions', () => {
+  assert.deepEqual(m.parseCommand('Run CodeRabbit review'), { kind: 'open', body: 'coderabbit' });
   const examples = {
     'Hey Jarvis, give me my morning briefing': 'brief',
     "what's on my calendar?": 'agenda',
     'Remember that afternoons are best': 'remember',
     'What do you remember about focus?': 'recall',
     'How did I sleep?': 'fitness',
+    'How many steps did I take yesterday?': 'fitness',
     'Run routine deep work': 'routine',
     'Pair agents to add tests': 'pair',
     'Agent status': 'agents',
@@ -149,6 +165,37 @@ test('health summaries retain only supported daily values, including real zero',
   assert.equal(history[today].steps.source, 'Apple Health');
   assert.deepEqual(m.checkHealth(history), history);
   assert.throws(() => m.mergeTotals(history, clean, 'Example'));
+});
+
+test('each answer uses personal readings of the requested metric and date', () => {
+  const yesterday = m.shiftDay(today, -1),
+    history = {};
+  m.mergeTotals(
+    history,
+    {
+      [m.shiftDay(today, -7)]: { sleep: 8 },
+      [yesterday]: { sleep: 6, steps: 100 },
+      [today]: { steps: 0 },
+    },
+    'Apple Health'
+  );
+  const sleep = m.personalMetric(history, 'How did I sleep?', today);
+  assert.equal(sleep.day, yesterday);
+  assert.equal(sleep.mean, 7);
+  assert.equal(sleep.count, 2);
+  assert.equal(m.personalMetric(history, 'sleep last night', today).reading, undefined);
+  assert.equal(m.personalMetric(history, 'steps today', today).mean, 50);
+  assert.equal(m.personalMetric(history, 'steps yesterday', today).reading.value, 100);
+  assert.equal(m.personalMetric(history, 'hrv', today).mean, null);
+});
+
+test('an all-overlap import can be retried without changing the proposed values', () => {
+  const days = { [today]: { steps: 1200 } },
+    history = {};
+  m.mergeTotals(history, { [today]: { steps: 1111 } }, 'Manual');
+  assert.deepEqual(m.pendingTotals(history, days, false), {});
+  assert.deepEqual(m.pendingTotals(history, days, true), { [today]: { steps: 1200 } });
+  assert.equal(history[today].steps.value, 1111);
 });
 
 test('invalid units, keys, bounds, repeated and far future days are rejected', () => {

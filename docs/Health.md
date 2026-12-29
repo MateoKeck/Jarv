@@ -54,4 +54,4 @@ Each record has a local calendar date and one or more numeric fields from the ta
 }
 ```
 
-Use **Health → Records** to inspect sources or remove readings. **Data and backup** saves a different file type for restoring the full record history. Both files contain readable personal data.
+Use **Health → Records** to inspect sources. Use **Manage records** to delete the selected day or all readings. **Data and backup** saves a different file type for restoring the full record history. Both files contain readable personal data.

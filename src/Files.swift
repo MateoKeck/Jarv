@@ -42,7 +42,7 @@ struct Paths: Codable {
 @MainActor
 final class Files {
     static let limit = 16 * 1024 * 1024
-    static let agents = ["claude", "codex"]
+    static let agents = ["claude", "codex", "coderabbit"]
     let root: URL
     private let fs = FileManager.default
     private var lock: Int32 = -1

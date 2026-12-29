@@ -12,7 +12,10 @@ const allTasks = () => [
 const taskOrder = (x, y) =>
   x.done - y.done || (x.due || '9999').localeCompare(y.due || '9999') || x.time.localeCompare(y.time);
 const orderedTasks = (list) => [...list].sort(taskOrder);
-const taskClock = (t) => displayTime(new Date(t.due + 'T' + t.time + ':00'));
+const taskClock = (t) =>
+  localTimeExists(t.due, t.time)
+    ? displayTime(new Date(t.due + 'T' + t.time + ':00'))
+    : t.time + ' (choose another local time)';
 const taskWhen = (t) => (t.due ? displayDay(t.due) + (t.time ? ' at ' + taskClock(t) : '') : 'No date');
 function planChanged() {
   save();
@@ -44,6 +47,7 @@ function taskRow(list, t, p, opts = {}) {
       ? [opts.cross && p ? p.name : '', t.due ? taskWhen(t) : ''].filter(Boolean).join('   ·   ')
       : '';
   const btn = $('.checktext', row);
+  $('input', row).dataset.focus = t.id;
   btn.innerHTML =
     '<span>' +
     esc(t.title) +
@@ -153,7 +157,8 @@ function taskDialog(existing = null, project = null, seed = {}, after = () => {}
             (time && !due)
           )
             throw Error('Choose a valid date for a timed task.');
-          if (time && !Number.isFinite(Date.parse(due + 'T' + time))) throw Error('Choose a valid time.');
+          if (time && !localTimeExists(due, time))
+            throw Error('That local time doesn’t exist on this date. Choose another time.');
           const goal = $('#taskGoal', body).value;
           const owner = S.projects.find((p) => p.id === $('#taskProject', body).value) || S.plan;
           const prior = project || S.plan;
@@ -403,6 +408,8 @@ function emptyLine(parent, msg, action, text) {
   }
 }
 function renderPlanner(root) {
+  const active = document.activeElement;
+  const focusKey = root.contains(active) && (active.dataset.focus || active.id);
   const plan = selectedPlan(),
     days = weekDays(plannerDate),
     today = dayKey(),
@@ -430,7 +437,7 @@ function renderPlanner(root) {
     displayDay(days[6], { month: 'short', day: 'numeric', year: 'numeric' }) +
     '</strong>' +
     iconbtn('next', 'Next week') +
-    '<button class="mutelink go-today">Today</button></div>' +
+    '<button class="mutelink go-today" data-focus="today">Today</button></div>' +
     '<div class="weekdash"><div class="dashCard snapshot"></div></div>';
   on('#review', () =>
     sheet(
@@ -445,8 +452,9 @@ function renderPlanner(root) {
     plannerDate = d;
     renderPlanner(root);
   };
-  on('.period .iconbutton', () => select(shiftDay(plannerDate, -7)), root);
-  on('.period .iconbutton:nth-of-type(2)', () => select(shiftDay(plannerDate, 7)), root);
+  on('.period .iconbutton', () => select(shiftDay(plannerDate, -7)), root).dataset.focus = 'prev';
+  on('.period .iconbutton:nth-of-type(2)', () => select(shiftDay(plannerDate, 7)), root).dataset.focus =
+    'next';
   on(
     '.go-today',
     () => {
@@ -506,6 +514,10 @@ function renderPlanner(root) {
   const journal = dashboardCard('Journal', 'pencil', 'journalcard');
   grid.append(journal);
   journalView(journal, plan, select, () => renderPlanner(root));
+  if (focusKey) {
+    const key = CSS.escape(focusKey);
+    $('[data-focus="' + key + '"], #' + key, root)?.focus({ preventScroll: true });
+  }
 }
 
 function habitGrid(area, plan, days) {
@@ -531,6 +543,7 @@ function habitGrid(area, plan, days) {
           title: label,
           'aria-label': label,
           'aria-pressed': String(on),
+          'data-focus': h.id + '-' + day,
         },
         on ? ico('check') : ''
       );
@@ -600,6 +613,7 @@ function activityCalendar(el, plan, pairs, end, select) {
       title: label,
       'aria-label': label,
       tabindex: d === plannerDate ? 0 : -1,
+      'data-focus': 'heat-' + d,
       class: 'heat heat' + Math.min(4, n) + (d === plannerDate ? ' current' : ''),
     });
     b.onclick = () => select(d);
@@ -621,6 +635,7 @@ function energyBars(el, days, plan, select) {
       'button',
       {
         class: (d === plannerDate ? 'chosen' : '') + (value ? '' : ' no-data'),
+        'data-focus': 'bar-' + d,
         title: displayDay(d) + ' · ' + (value ? value + ' of 5' : 'No rating'),
       },
       '<small>' +
@@ -643,6 +658,7 @@ function journalView(card, plan, select, rerender) {
     type: 'date',
     class: 'dateField',
     'aria-label': 'Journal date',
+    'data-focus': 'journalDate',
     value: slot,
   });
   input.onchange = () => {
@@ -656,7 +672,9 @@ function journalView(card, plan, select, rerender) {
     [1, 2, 3, 4, 5]
       .map(
         (n) =>
-          '<button aria-label="Energy ' +
+          '<button data-focus="rate-' +
+          n +
+          '" aria-label="Energy ' +
           n +
           ' of 5" class="' +
           (entry.energy === n ? 'chosen' : '') +
@@ -727,7 +745,7 @@ function remindersTick(now) {
   if (stamp - lastReminderCheck < 8000 && stamp >= lastReminderCheck) return;
   const day = dayKey(now);
   const hit = (id, due, time) => {
-    if (!time || !due) return false;
+    if (!time || !due || !localTimeExists(due, time)) return false;
     const ms = Date.parse(due + 'T' + time),
       tag = id + ' ' + due + ' ' + time;
     if (!(ms > lastReminderCheck && ms <= stamp) || scheduled.has(tag)) return false;
@@ -754,13 +772,14 @@ async function syncAlerts() {
   if (!mac || !alertsOn) return;
   const items = allTasks()
     .map(([t]) => t)
-    .filter((t) => !t.done && t.due && t.time)
+    .filter((t) => !t.done && t.due && t.time && localTimeExists(t.due, t.time))
     .map((t) => ({ id: t.id, when: Date.parse(t.due + 'T' + t.time) }))
     .filter((x) => x.when > Date.now())
     .sort((a, b) => a.when - b.when)
     .slice(0, 50);
   await api('schedule', { items, brief: S.plan.briefTime });
 }
+let alertChange = 0;
 function alertSettings() {
   const b = sheet(
     'Briefing and alerts',
@@ -778,16 +797,20 @@ function alertSettings() {
         async () => {
           const time = $('#briefTime', b);
           if (!time.validity.valid) throw Error('Choose a valid time or clear the field.');
+          const change = ++alertChange;
           if (mac) {
             const enabled = $('#notif', b).checked;
-            alertsOn = await api('alerts', { enabled });
+            const granted = await api('alerts', { enabled });
+            if (change !== alertChange) return;
+            alertsOn = granted;
             if (enabled && !alertsOn)
               throw Error('Notifications are blocked. Allow Jarv notifications in System Settings.');
           }
           S.plan.briefTime = time.value;
           save();
           if (alertsOn) await syncAlerts();
-          hideSheet();
+          if (change !== alertChange) return;
+          if (b.isConnected) hideSheet();
           refreshAssist();
           toast('Alert settings saved');
         },

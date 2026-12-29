@@ -5,17 +5,17 @@ import Darwin
 // minimized windows. Backpressure reaches the PTY instead of growing a log.
 @MainActor
 private final class Session {
-    let pid, fd: Int32
+    let fd: Int32
+    private var child: JarvChild
     let id, project, folderKey, kind: String
     let editor: Bool
     var status: Int32?
-    var forceAt: Date?
-    var stopping = false
+    var stopping: Bool { child.force_at != 0 }
     var outputPending = false
     private var queued = Data()
 
     init(pid: Int32, fd: Int32, id: String, project: String, folderKey: String, kind: String, editor: Bool) {
-        self.pid = pid
+        self.child = JarvChild(pid: pid, force_at: 0)
         self.fd = fd
         self.id = id
         self.project = project
@@ -44,17 +44,11 @@ private final class Session {
     func reap(wait: Bool = false) {
         guard status == nil else { return }
         var code: Int32 = 1
-        if jarv_reap(pid, &code, wait ? 1 : 0) != 0 { status = code }
+        if jarv_reap(&child, &code, wait ? 1 : 0) != 0 { status = code }
     }
 
     func stop() {
-        guard !stopping else { return }
-        stopping = true
-        reap()
-        if status == nil {
-            jarv_signal_child(pid, 0)
-            forceAt = Date().addingTimeInterval(1.5)
-        }
+        jarv_stop(&child)
     }
 }
 
@@ -142,10 +136,6 @@ final class Sessions: NSObject {
     @objc private func pollTerminals(_ tick: Timer) {
         for s in live.values {
             s.reap()
-            if s.status == nil, let deadline = s.forceAt, Date() >= deadline {
-                jarv_signal_child(s.pid, 1)
-                s.forceAt = nil
-            }
             do { try s.flush() }
             catch { output?(["kind": "error", "message": error.localizedDescription], { _ in }) }
             drain(s)
@@ -176,18 +166,10 @@ final class Sessions: NSObject {
         timer?.invalidate()
         timer = nil
         for s in live.values { s.stop() }
-        // Only called at quit / renderer failure. Give every group the same grace period.
-        for _ in 0..<50 {
-            for s in live.values { s.reap() }
-            if live.values.allSatisfy({ $0.status != nil }) { break }
-            usleep(20000)
-        }
+        // Deadlines run together. Only block the run loop during shutdown.
         for s in live.values {
+            s.reap(wait: true)
             close(s.fd)
-            if s.status == nil {
-                jarv_signal_child(s.pid, 1)
-                s.reap(wait: true)
-            }
         }
         live.removeAll()
     }

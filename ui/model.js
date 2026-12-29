@@ -1,7 +1,8 @@
 'use strict';
 // Pure domain logic. No network, storage or DOM access.
 const agents = ['claude', 'codex'];
-const terminals = [...agents, 'shell', 'aux'];
+const namedCLIs = [...agents, 'coderabbit'];
+const terminals = [...namedCLIs, 'shell', 'aux'];
 const kinds = [...terminals, 'notes', 'tasks', 'prompts', 'activity'];
 const targets = [...agents, 'both'];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
@@ -18,6 +19,12 @@ const isDay = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && day
 const validId = (s) => typeof s === 'string' && /^x[0-9a-f]{24}$/.test(s);
 const validText = (s, max) => typeof s === 'string' && s.length <= max;
 
+// Date would silently move times in a daylight-saving gap an hour forward.
+function localTimeExists(day, time) {
+  if (!isDay(day) || !/^\d\d:\d\d$/.test(time)) return false;
+  const parsed = new Date(day + 'T' + time);
+  return dayKey(parsed) === day && two(parsed.getHours()) + ':' + two(parsed.getMinutes()) === time;
+}
 function shiftDay(day, by) {
   const d = fromKey(day);
   d.setDate(d.getDate() + by);
@@ -311,6 +318,14 @@ function mergeTotals(history, days, source) {
     history[date] = prior;
   }
 }
+function pendingTotals(history, days, replace) {
+  const pending = {};
+  for (const [date, row] of Object.entries(days)) {
+    const fields = Object.entries(row).filter(([k]) => replace || !history[date]?.[k]);
+    if (fields.length) pending[date] = Object.fromEntries(fields);
+  }
+  return pending;
+}
 function readState(v) {
   if (v?.version !== 1) throw Error('Unknown workspace format');
   const projects = readProjects(v.projects);
@@ -336,7 +351,37 @@ function readState(v) {
     voice: validText(v.voice, 240) ? v.voice : '',
   };
 }
-function extractTask(text, today = dayKey()) {
+// A missing measurement stays missing even when another field was logged today.
+function personalMetric(history, query, today = dayKey()) {
+  const terms = {
+    sleep: /\b(?:sleep|slept)\b/i,
+    steps: /\b(?:steps|step count)\b/i,
+    minutes: /\bexercise\b/i,
+    distance: /\bdistance\b/i,
+    hrv: /\b(?:hrv|heart rate variability)\b/i,
+    rhr: /\bresting heart rate\b/i,
+    workouts: /\bworkouts\b/i,
+    energy: /\b(?:active energy|move calories)\b/i,
+  };
+  const key = Object.keys(terms).find((k) => terms[k].test(query));
+  if (!key) return null;
+  const explicit = /\byesterday\b/i.test(query)
+    ? shiftDay(today, -1)
+    : /\btoday\b|\blast night\b/i.test(query)
+      ? today
+      : '';
+  const latest = Object.keys(history)
+    .filter((date) => date <= today && history[date][key])
+    .sort()
+    .pop();
+  const day = explicit || latest || today;
+  const readings = daysEnding(day, 7)
+    .map((d) => history[d]?.[key]?.value)
+    .filter(Number.isFinite);
+  const mean = readings.length ? readings.reduce((a, b) => a + b, 0) / readings.length : null;
+  return { key, day, reading: history[day]?.[key], latest, mean, count: readings.length, explicit };
+}
+function extractTask(text, today = dayKey(), now = new Date()) {
   let s = text
       .trim()
       .replace(/[.!?]+$/, '')
@@ -344,8 +389,26 @@ function extractTask(text, today = dayKey()) {
     due = '',
     time = '';
   const dow = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  const delay = s.match(/ in (\d{1,4}|a|an|one|five|ten|fifteen|thirty) (minutes?|mins?|hours?|days?)$/i);
+  if (delay) {
+    const words = { a: 1, an: 1, one: 1, five: 5, ten: 10, fifteen: 15, thirty: 30 };
+    const amount = words[delay[1].toLowerCase()] || Number(delay[1]);
+    if (amount > 0) {
+      const title = s.slice(0, delay.index).trim();
+      if (/^day/i.test(delay[2])) return { title, due: shiftDay(today, amount), time: '' };
+      const ms = 60000 * amount * (/^hour/i.test(delay[2]) ? 60 : 1);
+      const when = new Date(Math.ceil((now.getTime() + ms) / 60000) * 60000);
+      return { title, due: dayKey(when), time: two(when.getHours()) + ':' + two(when.getMinutes()) };
+    }
+  }
   for (let i = 0; i < 2; i++) {
-    const clock = s.match(/ (?:at|by) (\d{1,2})(?::([0-5]\d))?\s*([ap])?\.?m?\.?$/i);
+    const named = s.match(/ (?:at|by) (noon|midnight)$/i);
+    if (!time && named) {
+      time = named[1].toLowerCase() === 'noon' ? '12:00' : '00:00';
+      s = s.slice(0, named.index).trim();
+      continue;
+    }
+    const clock = s.match(/ (?:at|by) (\d{1,2})(?::([0-5]\d))?(?:\s*([ap])\.?m\.?)?$/i);
     if (!time && clock) {
       let h = Number(clock[1]);
       const mer = clock[3]?.toLowerCase();
@@ -374,7 +437,11 @@ function extractTask(text, today = dayKey()) {
     }
     break;
   }
-  return { title: s, due: due || (time ? today : ''), time };
+  if (!due && time) {
+    const passed = today === dayKey(now) && Date.parse(today + 'T' + time) <= now.getTime();
+    due = passed ? shiftDay(today, 1) : today;
+  }
+  return { title: s, due, time };
 }
 function parseCommand(text) {
   const t = text
@@ -383,10 +450,14 @@ function parseCommand(text) {
     .trim();
   let m;
   const action = (kind, body = '') => ({ kind, body });
+  if (/^(?:(?:open|show|run) code ?rabbit(?: review)?|review my changes)[.!?]?$/i.test(t))
+    return action('open', 'coderabbit');
   if ((m = t.match(/^(?:ask )?daybook(?: to)?[: ,]+(.+)/is))) return action('daybook', m[1]);
   if ((m = t.match(/^pair (?:the )?agents(?: to (.+))?[.!?]?$/is))) return action('pair', m[1] || '');
   if ((m = t.match(/^(?:ask|tell) (both(?: agents)?|claude(?: code)?|codex)(?: to|:)? (.+)/is)))
     return { ...action('handoff', m[2]), target: m[1].toLowerCase().split(' ')[0] };
+  if ((m = t.match(/^remind me ((?:in |at |today\b|tomorrow\b).{0,55}?) to (.+)$/is)))
+    return action('task', m[2].replace(/[.!?]+$/, '') + ' ' + m[1]);
   if ((m = t.match(/^(?:(?:add|create) (?:a )?(?:task|to-do)(?: to)?|remind me to|task)[: ,]+(.+)/is)))
     return action('task', m[1]);
   if ((m = t.match(/^(?:remember(?: that)?|save (?:a )?memory)[: ,]+(.+)/is)))
@@ -414,7 +485,7 @@ function parseCommand(text) {
   )
     return action('brief');
   if (
-    /^(?:health|fitness)(?: brief(?:ing)?| summary)?[.!?]?$|^(?:how did i sleep|how (?:many|much) (?:steps|exercise|sleep)\b.*|what(?:'s| is) my fitness brief)[.!?]?$/i.test(
+    /^(?:health|fitness)(?: brief(?:ing)?| summary)?[.!?]?$|^(?:how (?:did i sleep|much did i sleep)|how (?:many|much) (?:steps|exercise|sleep|workouts)(?: (?:did i|have i) (?:take|taken|walk|walked|get|do|done|log|logged))?|what(?:'s| is| was) my (?:hrv|heart rate variability|resting heart rate|step count|distance|active energy|fitness brief))(?: today| yesterday| last night)?[.!?]?$/i.test(
       t
     )
   )
@@ -432,6 +503,7 @@ if (typeof module !== 'undefined' && module.exports)
     dayKey,
     fromKey,
     isDay,
+    localTimeExists,
     shiftDay,
     daysEnding,
     weekDays,
@@ -442,6 +514,7 @@ if (typeof module !== 'undefined' && module.exports)
     fresh,
     readState,
     readProjects,
+    personalMetric,
     safePrompt,
     pairPrompts,
     checkPlan,
@@ -449,6 +522,7 @@ if (typeof module !== 'undefined' && module.exports)
     parseHealth,
     checkHealth,
     mergeTotals,
+    pendingTotals,
     extractTask,
     parseCommand,
   };

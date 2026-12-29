@@ -135,6 +135,7 @@ function renderAgent(p, k, el) {
   }
   const pane = getPane(p, k);
   pane.classList.remove('running');
+  if (k === 'coderabbit') return renderReviewer(p, el);
   if (!mac) {
     if (!agents.includes(k)) {
       consolePane(p, el);
@@ -346,7 +347,8 @@ function copySelection(p, k) {
   return copy(text);
 }
 function handoffDialog(p, k) {
-  const dest = k === 'claude' ? 'codex' : 'claude';
+  const editor = agents.find((key) => running(p, key) && session(p, key).writer);
+  const dest = k === 'claude' ? 'codex' : k === 'codex' ? 'claude' : editor || 'claude';
   let source;
   if (mac) {
     const s = session(p, k);
@@ -384,7 +386,7 @@ async function agentSettings() {
   const body = sheet(
     'Coding tools',
     '<p>Jarv runs the command installed on your Mac. Sign in through each tool. Your provider’s usage limits and charges still apply.</p>' +
-      agents
+      namedCLIs
         .map(
           (k) =>
             '<div class="island"><h3>' +
@@ -403,7 +405,7 @@ async function agentSettings() {
       '<p class="subtext">Select only a trusted command. Use Shell and Second shell for other CLI agents.</p>',
     [['Refresh', agentSettings], done]
   );
-  for (const k of agents) {
+  for (const k of namedCLIs) {
     on(
       '#locate-' + k,
       async () => {
@@ -420,6 +422,7 @@ async function launchDialog(p, keys, draft = '', assignment = null) {
   if (!mac) return macGuide();
   const start = keys.filter((k) => !running(p, k));
   if (!start.length) return;
+  if (start.includes('coderabbit')) return reviewLaunch(p);
   if (assignment && (start.length !== 2 || p !== proj()))
     throw Error('The sessions changed. Save these prompts or try again.');
   const shell = start.some((k) => !agents.includes(k));
@@ -455,7 +458,7 @@ async function launchDialog(p, keys, draft = '', assignment = null) {
         ? '<p>The shell can run commands as your Mac user. Only run commands and open folders you trust.</p>'
         : role) +
       (assignment
-        ? '<p>Both services will receive the prompts below. Launch prompts may appear in the local process list. Both services may bill for use. Go back to save the prompts for manual use.</p>' +
+        ? '<p>Each service receives its own prompt and may bill for use. Launch prompts may appear in the local process list. If Jarv cannot start an agent, it keeps that prompt in this workspace’s saved prompts.</p>' +
           agents
             .map(
               (k) =>
@@ -492,9 +495,15 @@ async function launchDialog(p, keys, draft = '', assignment = null) {
           const results = await Promise.allSettled(
             start.map((k) => spawnTerminal(p, k, editor === k, assignment ? assignment.drafts[k] : prompt))
           );
-          const errors = results.filter((x) => x.status === 'rejected');
+          const errors = [];
+          results.forEach((result, i) => {
+            if (result.status !== 'rejected') return;
+            const k = start[i];
+            if (assignment) savePrompt(p, assignment.drafts[k], k);
+            errors.push(names[k] + ' · ' + (result.reason?.message || String(result.reason)));
+          });
           if (errors.length) {
-            problem(errors.map((e) => e.reason.message || String(e.reason)).join(' '));
+            problem(errors.join(' ') + (assignment ? ' Open Prompts to recover the failed launch.' : ''));
           } else if (draft && !prompt)
             toast('Finish setup, then choose Paste. Your draft is still in the bar.', 4200);
           if (!errors.length && prompt === p.draft.trim() && prompt) {
@@ -522,7 +531,7 @@ function liveFoot(p, k) {
   if (!s || !el) return;
   const foot = $('.winfoot', el);
   const status = s.live
-    ? agents.includes(k)
+    ? namedCLIs.includes(k)
       ? s.writer
         ? 'Editor'
         : 'Review'

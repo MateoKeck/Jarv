@@ -30,6 +30,7 @@ const names = {
   codex: 'Codex',
   shell: mac ? 'Shell' : 'Console',
   aux: 'Second shell',
+  coderabbit: 'CodeRabbit',
   notes: 'Notes',
   tasks: 'Tasks',
   prompts: 'Prompts',
@@ -48,6 +49,8 @@ let S = fresh(),
   noticeTimer,
   lastData = '',
   storageLocked = false,
+  writeQueue = Promise.resolve(),
+  dirty = false,
   saveTimer;
 const proj = () => S.projects.find((p) => p.id === S.current);
 const targetNames = (k) => (k === 'both' ? agents : [k]);
@@ -123,26 +126,51 @@ async function initStorage() {
     });
 }
 function save() {
+  dirty = true;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flushState, 180);
 }
-async function flushState() {
+function flushState() {
   clearTimeout(saveTimer);
+  saveTimer = null;
+  writeQueue = writeQueue.then(persistLatest, persistLatest);
+  return writeQueue;
+}
+async function persistLatest() {
   if (storageLocked) return false;
   try {
-    const data = JSON.stringify(S);
-    if (mac) await api('save', { data });
-    else {
-      if ((localStorage.getItem(storageKey) || '') !== lastData) {
+    if (mac) {
+      // Edits can arrive while WebKit waits on native file I/O.
+      let snapshot;
+      while ((snapshot = JSON.stringify(S)) !== lastData) {
+        await api('save', { data: snapshot });
+        lastData = snapshot;
+      }
+    } else {
+      if (!navigator.locks) {
         statusError(
-          'This desktop changed in another tab. Saving is paused. Back up recent edits and reload.',
+          'Saving needs a browser with Web Locks. Use the secure preview or the Mac app. Back up any edits first.',
           true
         );
         return false;
       }
-      localStorage.setItem(storageKey, data);
+      const ok = await navigator.locks.request(storageKey, () => {
+        if (storageLocked || (localStorage.getItem(storageKey) || '') !== lastData) {
+          statusError(
+            'This desktop changed in another tab. Saving is paused. Back up recent edits and reload.',
+            true
+          );
+          return false;
+        }
+        const data = JSON.stringify(S);
+        if (data !== lastData) localStorage.setItem(storageKey, data);
+        lastData = data;
+        dirty = false;
+        return true;
+      });
+      if (!ok || storageLocked) return false;
     }
-    lastData = data;
+    if (mac) dirty = false;
     $('#failure').hidden = true;
     return true;
   } catch (e) {
@@ -150,11 +178,32 @@ async function flushState() {
     return false;
   }
 }
-window.addEventListener('pagehide', () => {
-  if (!mac && saveTimer) flushState();
-});
+if (!mac) {
+  window.addEventListener('beforeunload', (e) => {
+    if (dirty && JSON.stringify(S) !== lastData) {
+      flushState();
+      e.preventDefault();
+      e.returnValue = true;
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    if (saveTimer) flushState();
+  });
+}
 // The Mac asks for a final write before closing. Nothing is synced to the hosted preview.
-window.jarvFlush = flushState;
+window.jarvFlush = async () => {
+  // Prevent new user input until native termination or a failed save.
+  document.body.inert = $('#sheet').inert = true;
+  let saved = false;
+  try {
+    do {
+      saved = await flushState();
+    } while (saved && JSON.stringify(S) !== lastData);
+    return saved;
+  } finally {
+    if (!saved) document.body.inert = $('#sheet').inert = false;
+  }
+};
 
 function closeMenu(refocus = false) {
   if (menuButton) {
@@ -358,7 +407,7 @@ function person() {
     .map((s) => Array.from(s)[0])
     .join('')
     .toUpperCase();
-  $('#profileScope').textContent = mac ? 'Saved on this Mac' : 'Saved in this browser';
+  $('#profileScope').textContent = mac ? 'On this Mac' : 'Browser storage';
 }
 function settings() {
   const b = sheet(

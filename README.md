@@ -28,18 +28,26 @@ For a single shared prompt, use the bottom bar and choose **Start pair**. Neithe
 - Jarv starts Claude in plan or default mode and Codex in read-only or workspace-write mode with on-request approval. It restricts initial editor assignment per folder. You can change modes inside a CLI. Existing CLI settings, extensions, hooks, credentials and shell permissions still apply. Only open trusted folders and executables.
 - **⌘K** searches workspaces, commands, tasks and prompts. **⌘J** opens Jarvis. **⌥0** splits the pair. **⌥1** and **⌥2** focus agents. **⌥3** opens All sessions.
 
+## Review a working tree
+
+For a review before you push, install and sign in to the current [CodeRabbit CLI](https://docs.coderabbit.ai/cli). Select **CodeRabbit** in a workspace, or say “Open CodeRabbit.” Inspect the folder and command, then choose **Run review**. The CLI sends changes and project context to CodeRabbit. The command uses `review --uncommitted` and excludes files Git isn't tracking. When findings arrive, select the relevant lines and use **Handoff**. No prompt is sent to either coding agent automatically. This optional CLI is separate from the GitHub app that reviews pull requests.
+
 ## Use Jarvis
 
 Try typing or saying any of these.
 
 - “Give me my morning briefing”
 - “Remind me to review the build tomorrow at 10 am”
+- “Remind me in 20 minutes to take a walk”
 - “Pair agents to add a calendar view”
 - “Open AINA”
 - “Add a habit Read”
 - “Journal Finished the prototype”
 - “Remember that my best focus time is the morning”
 - “How did I sleep?”
+- “How many steps did I take yesterday?”
+
+Reminders open a task draft. Check the suggested local date and time, then save it. Questions about individual fitness readings show the date, source and seven-day average over recorded days. “Last night” uses today's wake date. Jarvis never fills gaps with example readings.
 
 **Planner** has dated tasks, linked goals, habit check-ins, energy, journal entries and a weekly report. **Memory** lets you search what you saved and name a command as a routine. You can export Markdown for Obsidian or a routine as `SKILL.md`. No vault access is required. **Example week** and **Example data** are separate from your saved records.
 
@@ -62,14 +70,14 @@ Built-in commands work without a model. Calendar changes, sending messages, purc
 ## Data and updates
 
 - The Mac saves `state.json` and `paths.json` in `~/Library/Application Support/Jarv/`. They are private, plain-text files. Mac notification and calendar preferences live in app defaults. No web server listens for commands.
-- Browser data is local to this site and browser profile. Clearing site data removes it. The browser has a smaller storage quota. **Data and backup** exports workspaces, planner or records separately.
+- Browser data is local to this site and browser profile. Clearing site data removes it. Saving requires browser storage and Web Locks. If a different tab writes first, back up recent edits in this tab and reload. **Data and backup** exports workspaces, planner or records separately.
 - Terminal scrollback is in memory. Any text you save as a prompt, note, handoff draft or memory can persist. CLIs can keep their own histories. Keep passwords, exports, health records and tokens out of Git and shared folders.
 - To update, quit Jarv, back up important data, move the old `Jarv.app` out of the source folder and run the new launcher. An existing app is reused until you move it. Recheck permissions after a rebuild. Uninstalling the app leaves its data in Application Support.
 
 ## Development and reviews
 
 - `bash scripts/check.sh` runs Node, Python and C tests, plus Swift summary checks if Swift is installed.
-- `bash Launch.command --build-only` compiles the desktop. `bash Launch.command --smoke` tests the bundled UI, storage and PTYs with a throwaway desktop and `/bin/echo` as both CLI stand-ins.
+- `bash Launch.command --build-only` compiles the desktop. `bash Launch.command --smoke` tests the bundled UI, storage and PTYs with a throwaway desktop and `/bin/echo` standing in for the three providers.
 - `bash scripts/check-ios.sh` builds an unsigned iPhone simulator target with Xcode. Testing permissions, dictation, real agents and HealthKit requires your own devices and accounts.
 - Push changes to a branch with an open pull request. `.coderabbit.yaml` enables automatic and incremental reviews, including draft PRs, with automatic pauses disabled. Grant the CodeRabbit GitHub app access to this repository and check that the bot reports on the latest commit. A direct push without a PR does not trigger this review.
 - The vendored terminal and fit addon are xterm.js 6.0.0 and addon-fit 0.11.0. Their licenses and the bundled font licenses are beside the assets under `ui/`.

@@ -430,11 +430,12 @@ a.cta:hover {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff38 transparent;
   padding: 0 0.74rem 1.2rem;
 }
 #sidescroll::-webkit-scrollbar {
-  display: none;
+  width: 5px;
 }
 .section-label {
   margin: 0.9rem 0.27rem 0.49rem 0.69rem;
@@ -1792,6 +1793,27 @@ select option {
   .toolfoot {
     padding-left: 0.94rem;
     padding-right: 1.05rem;
+  }
+}
+.reviewmark .ico {
+  width: 2.65rem;
+  height: 2.65rem;
+}
+@media (max-height: 820px) and (min-width: 1121px) {
+  .nested button,
+  .tool-btn,
+  .workspace-row {
+    min-height: 1.95rem;
+  }
+  .workspace-row .pick {
+    padding-block: 0.27rem;
+  }
+  .tool-btn {
+    padding-block: 0.24rem;
+  }
+  #tools,
+  #workspaces {
+    gap: 0.09rem;
   }
 }
 @media (max-height: 735px) {

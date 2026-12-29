@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <util.h>
@@ -44,6 +45,9 @@ int jarv_spawn(const char *kind, const char *file, const char *folder,
         args[n++] = writer ? "workspace-write" : "read-only";
         args[n++] = "--ask-for-approval";
         args[n++] = "on-request";
+    } else if (!strcmp(kind, "coderabbit") && !writer && !*prompt) {
+        args[n++] = "review";
+        args[n++] = "--uncommitted";
     } else if ((!strcmp(kind, "shell") || !strcmp(kind, "aux")) &&
                !strcmp(file, "/bin/zsh") && !*prompt && !writer) {
         args[n++] = "-l";
@@ -96,23 +100,43 @@ int jarv_resize(int fd, int rows, int cols) {
     return ioctl(fd, TIOCSWINSZ, &ws);
 }
 
-int jarv_reap(int pid, int *status, int wait) {
-    if (pid <= 1 || !status) return -1;
+static double monotonic(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec + ts.tv_nsec / 1e9;
+}
+
+static void signal_group(int pid, int sig) {
+    if (kill(-pid, sig) == -1) kill(pid, sig);
+}
+
+void jarv_stop(JarvChild *child) {
+    if (!child || child->pid <= 1 || child->force_at != 0) return;
+    signal_group(child->pid, SIGHUP);
+    child->force_at = monotonic() + 1.5;
+}
+
+int jarv_reap(JarvChild *child, int *status, int wait) {
+    if (!child || child->pid <= 1 || !status) return -1;
+    if (child->force_at > 0) {
+        // An exited, unwaited-for leader reserves its PID. Do not release it
+        // until the last group signal, even when SIGHUP ended the leader.
+        while (monotonic() < child->force_at) {
+            if (!wait) return 0;
+            usleep(10000);
+        }
+        signal_group(child->pid, SIGKILL);
+        child->force_at = -1;
+    }
     int state;
     pid_t got;
     do {
-        got = waitpid(pid, &state, wait ? 0 : WNOHANG);
+        got = waitpid(child->pid, &state, wait ? 0 : WNOHANG);
     } while (got < 0 && errno == EINTR);
-    if (got < 0) return -1;
     if (!got) return 0;
+    child->pid = 0;
+    if (got < 0) return -1;
     *status = WIFEXITED(state) ? WEXITSTATUS(state)
              : WIFSIGNALED(state) ? 128 + WTERMSIG(state) : 1;
     return 1;
-}
-
-void jarv_signal_child(int pid, int force) {
-    // Called only for children that have not been reaped.
-    if (pid <= 1) return;
-    int sig = force ? SIGKILL : SIGHUP;
-    if (kill(-pid, sig) == -1) kill(pid, sig);
 }

@@ -85,6 +85,7 @@ extension Desktop: WKScriptMessageHandlerWithReply {
         switch key {
         case "claude": address = "https://code.claude.com/docs/en/setup"
         case "codex": address = "https://developers.openai.com/codex/cli/"
+        case "coderabbit": address = "https://docs.coderabbit.ai/cli"
         case "daybook" where daybook.connected: address = Daybook.address
         default: throw Problem("That link is unavailable.")
         }

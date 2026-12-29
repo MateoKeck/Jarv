@@ -7,7 +7,7 @@ extension Desktop {
         let dir = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("fixture")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
         let paths = Paths(folders: ["xabcdefabcdefabcdefabcdef": dir.resolvingSymlinksInPath().path],
-                          overrides: ["codex": "/bin/echo", "claude": "/bin/echo"])
+                          overrides: ["codex": "/bin/echo", "claude": "/bin/echo", "coderabbit": "/bin/echo"])
         try JSONEncoder().encode(paths).write(to: dir.appendingPathComponent("paths.json"))
         DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
             self?.sessions.stopAll()
