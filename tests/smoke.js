@@ -85,6 +85,33 @@ async function checkTerminals(project, expected) {
   }
 }
 
+// Exercise the two read-only roles, then restart with each CLI as editor.
+// checkDesktop verifies /bin/echo overrides before any session can launch.
+async function checkPairRestarts(project) {
+  const seen = new Set();
+  for (const [turn, editor] of [null, 'claude', 'codex'].entries()) {
+    const tag = (k) => 'PULSE_' + turn + '_' + k;
+    await Promise.all(agents.map((k) => spawnTerminal(project, k, k === editor, tag(k))));
+    await checkTerminals(project, {
+      claude: ['--permission-mode ' + (editor === 'claude' ? 'default' : 'plan'), tag('claude')],
+      codex: [
+        '--sandbox ' + (editor === 'codex' ? 'workspace-write' : 'read-only'),
+        '--ask-for-approval on-request',
+        tag('codex'),
+      ],
+    });
+    for (const k of agents) {
+      const s = session(project, k);
+      if (!s.id || seen.has(s.id) || s.writer !== (k === editor))
+        throw Error('PTY ' + k + ' wrong identity or role on launch ' + turn);
+      seen.add(s.id);
+      const markers = screenText(s).match(/PULSE_\d+_(?:claude|codex)/g) || [];
+      if (markers.length !== 1 || markers[0] !== tag(k))
+        throw Error('PTY ' + k + ' mixed output on launch ' + turn);
+    }
+  }
+}
+
 async function checkDesktop() {
   try {
     if (!mac || storageLocked || !window.Terminal || !window.FitAddon) return 'Boot / vendor scripts';
@@ -96,11 +123,7 @@ async function checkDesktop() {
     switchWorkspace(testID);
     if (!folders[testID] || [...agents, 'coderabbit'].some((k) => binaries[k] !== '/bin/echo'))
       return 'Missing test overrides';
-    await Promise.all(agents.map((k) => spawnTerminal(fixture, k, false, 'PULSE_' + k)));
-    await checkTerminals(fixture, {
-      claude: ['--permission-mode plan', 'PULSE_claude'],
-      codex: ['--sandbox read-only', '--ask-for-approval on-request', 'PULSE_codex'],
-    });
+    await checkPairRestarts(fixture);
     await askJarvis('open CodeRabbit');
     if (front(fixture) !== 'coderabbit' || session(fixture, 'coderabbit')) return 'Unexpected review launch';
     await spawnTerminal(fixture, 'coderabbit', false, '');
