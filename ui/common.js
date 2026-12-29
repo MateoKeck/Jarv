@@ -44,6 +44,7 @@ const sourceURL = 'https://github.com/MateoKeck/Jarv/tree/coding-station';
 const storageKey = 'jarv.desktop.v1';
 let S = fresh(),
   folders = {},
+  nativeEntry = '',
   binaries = {},
   menuButton = null,
   noticeTimer,
@@ -103,6 +104,7 @@ async function initStorage() {
     if (mac) {
       const state = await api('boot');
       folders = state.folders;
+      nativeEntry = state.openView || '';
       binaries = state.binaries;
       raw = state.data;
     } else raw = localStorage.getItem(storageKey);

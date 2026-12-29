@@ -3,6 +3,7 @@
 const agents = ['claude', 'codex'];
 const namedCLIs = [...agents, 'coderabbit'];
 const terminals = [...namedCLIs, 'shell', 'aux'];
+const appViews = ['station', 'jarvis', 'health'];
 const kinds = [...terminals, 'notes', 'tasks', 'prompts', 'activity'];
 const targets = [...agents, 'both'];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
@@ -342,7 +343,7 @@ function readState(v) {
     goals,
     current: projects.some((p) => p.id === v.current) ? v.current : projects[0].id,
     name: validText(v.name, 60) && v.name.trim() ? v.name : 'Mateo Keck',
-    area: ['station', 'health', 'jarvis'].includes(v.area) ? v.area : 'station',
+    area: appViews.includes(v.area) ? v.area : 'station',
     night: !!v.night,
     fold: !!v.fold,
     opacity: clamp(Number(v.opacity) || 68, 48, 97),

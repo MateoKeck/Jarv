@@ -39,13 +39,41 @@ if [ "$mode" = --smoke ]; then
   options+=(-D JARV_SMOKE tests/Smoke.swift)
   cp tests/smoke.js "$app/Resources/"
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier dev.mateokeck.jarv.smoke" "$app/Info.plist"
+  /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$app/Info.plist"
+else
+  # Sign the nested shortcuts first. They point back to this exact desktop.
+  xcrun swiftc "${options[@]}" -O src/DesktopView.swift launchers/Shortcut.swift -o "$stage/Shortcut"
+  shortcut() {
+    local dest="$app/Helpers/$2.app"
+    mkdir -p "$dest/Contents/MacOS" "$dest/Contents/Resources"
+    cp "$stage/Shortcut" "$dest/Contents/MacOS/"
+    cp "launchers/$1.icns" "$dest/Contents/Resources/View.icns"
+    cat > "$dest/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>$2</string>
+  <key>CFBundleIdentifier</key><string>dev.mateokeck.jarv.shortcut.$1</string>
+  <key>CFBundleExecutable</key><string>Shortcut</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleIconFile</key><string>View.icns</string>
+  <key>JarvView</key><string>$1</string>
+  <key>LSUIElement</key><true/>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+</dict></plist>
+PLIST
+    /usr/bin/codesign --sign - "$dest"
+  }
+  shortcut station 'Coding Station'
+  shortcut jarvis 'Jarvis'
+  shortcut health 'Jarv Health'
 fi
 echo 'Building the local Jarv desktop with Apple’s tools…'
 xcrun clang -std=gnu11 -Wall -Wextra -Werror -O2 -target "$target" -isysroot "$sdk" -c src/Terminal.c -o "$stage/Terminal.o"
 xcrun swiftc "${options[@]}" -O -import-objc-header src/Terminal.h src/*.swift \
   "$stage/Terminal.o" -o "$app/MacOS/Jarv"
 /usr/bin/codesign --sign - "$bundle"
-/usr/bin/codesign --verify --strict "$bundle"
+/usr/bin/codesign --verify --deep --strict "$bundle"
 if [ "$mode" = --smoke ]; then
   "$app/MacOS/Jarv"
   exit $?

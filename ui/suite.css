@@ -1638,3 +1638,46 @@ th {
     background-color: #141c25;
   }
 }
+
+/* A focused launcher retains one desktop behind the selected app. */
+body:not([data-scene]) #surface {
+  visibility: hidden;
+}
+.singleApp #switcher,
+.singleApp:not([data-scene='station']) .topmenus {
+  display: none;
+}
+.singleApp #brand strong {
+  display: inline;
+}
+#brand > img {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+.appShortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 1rem auto;
+}
+.appShortcuts button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.42rem;
+  width: clamp(7rem, 29%, 9rem);
+  font-size: 0.925rem;
+  padding: 0.74rem 0.25rem;
+  border-radius: 1.1rem;
+  white-space: normal;
+}
+.appShortcuts button:hover,
+.appShortcuts button:focus-visible {
+  background: #ffffff14;
+}
+.appShortcuts img {
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+}

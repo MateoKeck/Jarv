@@ -28,6 +28,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     let importer = HealthImporter()
     var ready = false
     var notification: Payload?
+    var pendingView: DesktopView?
     private var quitCheck = false
     private var canQuit = false
     private var allowedInitialLoad = true
@@ -185,6 +186,41 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         window?.makeKeyAndOrderFront(nil)
     }
 
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard urls.count == 1, let view = DesktopView(url: urls[0]) else { return }
+        openView(view)
+    }
+
+    private func openView(_ view: DesktopView) {
+        bringForward()
+        guard !quitCheck, NSApp.modalWindow == nil else { return }
+        if ready { send(["kind": "view", "view": view.rawValue]) }
+        else { pendingView = view }
+    }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        for view in DesktopView.allCases {
+            let item = menu.addItem(withTitle: view.name, action: #selector(chooseView(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = view.rawValue
+        }
+        return menu
+    }
+
+    @objc private func chooseView(_ item: NSMenuItem) {
+        if let value = item.representedObject as? String, let view = DesktopView(rawValue: value) {
+            openView(view)
+        }
+    }
+
+    @objc func revealShortcuts(_ sender: Any?) {
+        let helpers = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers")
+        NSWorkspace.shared.activateFileViewerSelecting(DesktopView.allCases.map {
+            helpers.appendingPathComponent($0.name + ".app")
+        })
+    }
+
     // A deliberate click reveals the app. It does not start the microphone.
     @objc private func summonJarvis(_ sender: Any?) {
         bringForward()
@@ -243,6 +279,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         let shortcutItem = app.addItem(withTitle: "Show Jarvis in Menu Bar", action: #selector(toggleShortcut(_:)), keyEquivalent: "")
         shortcutItem.target = self
         showShortcut(!UserDefaults.standard.bool(forKey: "hideJarvisShortcut"), item: shortcutItem)
+        app.addItem(withTitle: "Show App Shortcuts", action: #selector(revealShortcuts(_:)), keyEquivalent: "").target = self
         app.addItem(.separator())
         #endif
         app.addItem(withTitle: "Hide Jarv", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")

@@ -15,9 +15,18 @@ extension Desktop: WKScriptMessageHandlerWithReply {
         let name = try m.string("cmd")
         switch name {
         case "boot":
-            return try files.boot()
+            var state = try files.boot()
+            if let view = pendingView {
+                state["openView"] = view.rawValue
+                pendingView = nil
+            }
+            return state
         case "ready":
             ready = true
+            if let view = pendingView {
+                pendingView = nil
+                send(["kind": "view", "view": view.rawValue])
+            }
             #if JARV_SMOKE
             checkUI()
             return ["intelligence": false, "calendar": false, "alerts": false]
@@ -39,6 +48,7 @@ extension Desktop: WKScriptMessageHandlerWithReply {
             board.clearContents()
             guard board.setString(text, forType: .string) else { throw Problem("Could not copy the selection.") }
         case "full": window.toggleFullScreen(nil)
+        case "shortcuts": revealShortcuts(nil)
         case "link": try openLink(m.string("target"))
         case "catalog":
             files.detect()

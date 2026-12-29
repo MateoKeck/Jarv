@@ -1,6 +1,30 @@
 'use strict';
+let focusedApp = false;
+const entryViews = appViews;
+const entryView = () => S.area;
+function openView(id) {
+  if (!entryViews.includes(id) && id !== 'desktop') return false;
+  if ($('#sheet').open) {
+    toast('Finish the open dialog before switching apps.');
+    return false;
+  }
+  focusedApp = id !== 'desktop';
+  if (id === 'desktop') goArea(S.area);
+  else goArea(id, id === 'jarvis' ? 'command' : undefined);
+  return true;
+}
+function updateAddress() {
+  if (mac || !/^https?:$/.test(location.protocol)) return;
+  // Navigation must not depend on a frame allowing history mutations.
+  const hash = focusedApp ? '#' + entryView() : location.hash ? '#desktop' : '';
+  if (location.hash !== hash) {
+    try {
+      history.replaceState(history.state, '', hash);
+    } catch {}
+  }
+}
 function goArea(area, page) {
-  if (!['station', 'jarvis', 'health'].includes(area)) return;
+  if (!appViews.includes(area)) return;
   closeMenu();
   hideArt();
   closeDrawer();
@@ -9,7 +33,14 @@ function goArea(area, page) {
   reactor.stop();
   S.area = area;
   if (area === 'jarvis' && ['command', 'planner', 'memory'].includes(page)) assistantPage = page;
-  document.title = 'Jarv · ' + names[area];
+  document.title = focusedApp ? names[area] : 'Jarv · ' + names[area];
+  if (!mac) $('link[rel="icon"]').href = 'assets/' + (focusedApp ? area : 'studio') + '.svg';
+  document.body.classList.toggle('singleApp', focusedApp);
+  $('#brand').title = focusedApp ? names[area] + ' menu' : 'Jarv menu';
+  $('#brand').innerHTML = focusedApp
+    ? '<img src="assets/' + area + '.svg" alt=""><strong>' + names[area] + '</strong>'
+    : ico('studio') + '<strong>Jarv</strong>';
+  updateAddress();
   document.body.dataset.scene = area === 'jarvis' ? assistantPage : area;
   $('#stage').hidden = $('#side').hidden = area !== 'station';
   $('#assistantSpace').hidden = area !== 'jarvis';
@@ -29,7 +60,38 @@ function goArea(area, page) {
     $('#assistantSpace').scrollTop = 0;
   }
   if (area === 'health') renderHealth();
-  save();
+  if (mac || !focusedApp) save();
+}
+function appShortcuts() {
+  const body = sheet(
+    'App shortcuts',
+    '<p>' +
+      (mac
+        ? 'Right-click Jarv in the Dock to choose a view. For individual icons, reveal the shortcuts in Finder and drag them to the Dock. Keep the originals inside Jarv.app.'
+        : 'Open a view here and bookmark it. On the Mac, you can pin each of these icons to the Dock.') +
+      '</p><div class="appShortcuts"></div><p class="subtext">Each icon hides the app switcher. Your planner stays shared and Mac terminals stay running.</p>',
+    mac
+      ? [
+          cancel,
+          [
+            'Show in Finder',
+            async () => {
+              hideSheet();
+              await api('shortcuts');
+            },
+            'primary',
+          ],
+        ]
+      : [done]
+  );
+  for (const id of appViews) {
+    const b = make('button', {}, '<img src="assets/' + id + '.svg" alt=""><b>' + names[id] + '</b>');
+    b.onclick = () => {
+      hideSheet();
+      openView(id);
+    };
+    $('.appShortcuts', body).append(b);
+  }
 }
 async function full() {
   if (mac) return api('full');
@@ -88,11 +150,20 @@ function macGuide() {
     $('.buttonrow', body).innerHTML = '<p>Use Launch.command from this source folder.</p>';
 }
 function appMenu(btn) {
+  if (focusedApp)
+    return menu(btn, [
+      ['App shortcuts', appShortcuts, 'grid'],
+      ['Show all apps', () => openView('desktop'), 'overlap'],
+      null,
+      ['Data and backup', backups, 'download'],
+      ['Full screen', full, 'maximize'],
+    ]);
   menu(btn, [
     ['Coding Station', () => goArea('station'), 'shell'],
     ['Jarvis', () => goArea('jarvis', 'command'), 'atom', mod + ' J'],
     ['Weekly planner', showPlanner, 'calendar'],
     ['Health', () => goArea('health'), 'pulse'],
+    ['App shortcuts', appShortcuts, 'grid'],
     null,
     ['Search', palette, 'search', mod + ' K'],
     ['Connections', connections, 'connection'],
@@ -131,6 +202,7 @@ function palette() {
     ['Planner', showPlanner, 'calendar', 'Jarvis'],
     ['Memory & routines', () => goArea('jarvis', 'memory'), 'layers', 'Jarvis'],
     ['Health', () => goArea('health'), 'pulse', 'App'],
+    ['App shortcuts', appShortcuts, 'grid', 'App'],
     ['Daily brief', () => askJarvis('daily brief'), 'sun', 'Jarvis'],
     ['New task', () => taskDialog(), 'plus', 'Jarvis'],
     ['Weekly review', () => askJarvis('weekly review'), 'receipt', 'Jarvis'],
@@ -353,6 +425,7 @@ window.jarvEvent = async (e) => {
   if (!mac) return;
   if (e.kind === 'speech') speechEvent(e);
   if (e.kind === 'summon') summonJarvis();
+  if (e.kind === 'view' && appViews.includes(e.view)) openView(e.view);
   if (e.kind === 'blur') endVoice();
   if (e.kind === 'bytes' || e.kind === 'exit') await terminalEvent(e);
   if (e.kind === 'notify') {
@@ -374,7 +447,13 @@ async function start() {
   person();
   initTimer();
   document.body.classList.toggle('folded', S.fold);
-  goArea(S.area);
+  if (!openView(mac ? nativeEntry : location.hash.slice(1))) goArea(S.area);
+  if (!mac) {
+    if (!lastData) save();
+    window.addEventListener('hashchange', () => {
+      if (!openView(location.hash.slice(1))) updateAddress();
+    });
+  }
   setInterval(tick, 1000);
   if (mac)
     await attempt(async () => {
