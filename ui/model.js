@@ -375,7 +375,9 @@ function readState(v) {
     plan,
     health: goods,
     markets: v.markets === undefined ? Market.blank() : Market.validate(v.markets),
-    posts: v.posts === undefined ? [] : Creator.validate(v.posts),
+    // Keep previously recorded local dates readable when traveling. Portable
+    // imports run the stricter posting-to-today check at the restore boundary.
+    posts: v.posts === undefined ? [] : Creator.validate(v.posts, false),
     goals,
     current: projects.some((p) => p.id === v.current) ? v.current : projects[0].id,
     name: validText(v.name, 60) && v.name.trim() ? v.name : 'Mateo Keck',

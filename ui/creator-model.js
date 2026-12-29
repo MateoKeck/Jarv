@@ -74,7 +74,7 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists, Reels }
   const validWhen = (n) =>
     n === 0 || (Number.isSafeInteger(n) && n >= Date.UTC(1999, 11, 30) && n <= Date.UTC(2100, 0, 2));
   const limit = 150;
-  function validate(posts) {
+  function validate(posts, importing = true) {
     if (!Array.isArray(posts) || posts.length > limit)
       throw Error('Keep up to ' + limit + ' Creator projects.');
     const seen = new Set();
@@ -96,6 +96,16 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists, Reels }
           throw Error('Invalid posting plan.');
         const stats = snapshots(c.stats ?? []);
         if (!c.posted && stats.length) throw Error('Only posted projects can have readings.');
+        if (importing && c.posted) {
+          const first = dayKey(new Date(c.posted)),
+            today = dayKey();
+          if (c.posted > Date.now() || stats.some((s) => s.day < first || s.day > today))
+            throw Error(
+              'Check the posting time and analytics dates for ' +
+                brand[k] +
+                '. Readings must fall between the posting day and today on this device.'
+            );
+        }
         row[k] = { caption: c.caption, when: c.when, posted: c.posted, stats };
       }
       return row;
