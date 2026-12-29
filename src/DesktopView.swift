@@ -2,7 +2,7 @@ import Foundation
 
 // Navigation only. Reject even a valid destination carrying a command or extra path.
 enum DesktopView: String, CaseIterable {
-    case station, jarvis, health, markets
+    case station, jarvis, health, markets, creator
 
     var name: String {
         switch self {
@@ -10,6 +10,7 @@ enum DesktopView: String, CaseIterable {
         case .jarvis: return "Jarvis"
         case .health: return "Jarv Health"
         case .markets: return "Market Desk"
+        case .creator: return "Creator Studio"
         }
     }
 

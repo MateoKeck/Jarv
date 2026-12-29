@@ -26,6 +26,7 @@ const names = {
   station: 'Coding Station',
   health: 'Health',
   markets: 'Market Desk',
+  creator: 'Creator Studio',
   jarvis: 'Jarvis',
   claude: 'Claude Code',
   codex: 'Codex',

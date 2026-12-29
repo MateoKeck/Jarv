@@ -1,0 +1,437 @@
+'use strict';
+const studioDay = (day) => displayDay(day, { month: 'short', day: 'numeric', year: 'numeric' });
+const studio = { day: null, post: null, channel: 'ig' };
+const postDate = (n) =>
+  displayDay(dayKey(new Date(n)), { month: 'short', day: 'numeric', year: 'numeric' }) +
+  ' · ' +
+  displayTime(new Date(n));
+const planStatus = (c) =>
+  c.posted
+    ? 'Posted ' + postDate(c.posted)
+    : c.when
+      ? (c.when <= Date.now() ? 'Due ' : 'Planned ') + postDate(c.when)
+      : 'Draft';
+function createDraft(kind) {
+  if (S.posts.length >= Creator.limit) throw Error('Back up and remove a project before adding another.');
+  const p = Creator.create(kind);
+  S.posts.unshift(p);
+  save();
+  compose(p);
+  $('#postTitle')?.focus();
+}
+function compose(post = null, k = 'ig') {
+  studio.post = post;
+  studio.channel = k;
+  renderCreator();
+  $('#creatorSpace').scrollTop = 0;
+}
+function renderCreator() {
+  if (S.area !== 'creator') return;
+  const area = $('#creatorSpace');
+  if (!studio.day) studio.day = dayKey();
+  area.innerHTML = '<main class="dashboard creator"></main>';
+  const root = $('main', area);
+  if (studio.post && S.posts.includes(studio.post)) return postEditor(root, studio.post);
+  studio.post = null;
+  root.innerHTML =
+    '<header class="studioCover"><div><p class="microlabel">Instagram &nbsp; / &nbsp; TikTok</p><h1>Creator Studio</h1>' +
+    '<div class="buttonrow"><button class="primary" id="addReel">' +
+    ico('plus') +
+    'New reel</button><button class="secondary" id="addPhoto">' +
+    ico('plus') +
+    'New photo</button></div></div>' +
+    '<div aria-hidden="true" class="filmStrip"><i></i><i></i><i></i></div></header>' +
+    '<div class="deskBar studioTabs"><h2>Posting plan</h2><button class="mutelink" id="studioPrefs">Local storage &amp; backup</button></div>' +
+    '<section class="postCalendar"></section><div class="deskBar studioTabs"><h2>Projects</h2>' +
+    '<label class="searchDraft"><input class="edit" type="search" id="draftSearch" placeholder="Search my drafts" aria-label="Search projects"></label></div>' +
+    '<section id="postDeck"></section>';
+  on('#addReel', () => createDraft('reel'), root);
+  on('#addPhoto', () => createDraft('photo'), root);
+  on('#studioPrefs', studioSettings, root);
+  const search = $('#draftSearch', root);
+  search.oninput = () => drawPostDeck(root, search.value.trim());
+  drawQueue($('.postCalendar', root));
+  drawPostDeck(root, '');
+}
+function drawQueue(root) {
+  const queue = Creator.queue(S.posts, true);
+  const days = weekDays(studio.day);
+  const due = queue.filter(({ p, k, at }) => !p[k].posted && at <= Date.now());
+  const shown = queue.filter((q) => q.day === studio.day);
+  const change = (d) => {
+    studio.day = d;
+    drawQueue(root);
+    $('[aria-current="date"]', root)?.focus({ preventScroll: true });
+  };
+  root.innerHTML =
+    '<section class="studioPanel"><div class="deskBar"><h3>' +
+    displayDay(studio.day, { month: 'long', year: 'numeric' }) +
+    '</h3>' +
+    '<div class="buttonrow">' +
+    iconbtn('prev', 'Previous week') +
+    '<button data-today class="mutelink">Today</button>' +
+    iconbtn('next', 'Next week') +
+    '</div></div>' +
+    '<div class="postWeek"></div><p class="subtext">Local device time · Mark each post once you publish it.</p></section>' +
+    '<section class="studioPanel"><header class="deskBar"><h3>' +
+    displayDay(studio.day, { weekday: 'short', month: 'short', day: 'numeric' }) +
+    '</h3>' +
+    '<button class="mutelink" id="queueDay">Plan a post</button></header><div id="dayPosts"></div></section>';
+  const week = $('.postWeek', root);
+  for (const d of days) {
+    const n = queue.filter((p) => p.day === d).length;
+    const day = make(
+      'button',
+      {
+        'aria-current': d === studio.day ? 'date' : 'false',
+        'aria-label': studioDay(d) + ', ' + n + ' posts',
+      },
+      '<span>' +
+        displayDay(d, { weekday: 'short' }) +
+        '</span><b>' +
+        Number(d.slice(-2)) +
+        '</b><span aria-hidden="true">' +
+        (n ? '●' : ' ') +
+        '</span>'
+    );
+    day.onclick = () => change(d);
+    week.append(day);
+  }
+  on('[aria-label="Previous week"]', () => change(shiftDay(studio.day, -7)), root);
+  on('[aria-label="Next week"]', () => change(shiftDay(studio.day, 7)), root);
+  on('[data-today]', () => change(dayKey()), root);
+  on('#queueDay', () => planFromDay(studio.day), root);
+  const list = $('#dayPosts', root);
+  const row = ({ p, k }) => {
+    const r = make(
+      'button',
+      { class: 'dayProject' },
+      '<small>' + Creator.brand[k] + ' · ' + planStatus(p[k]) + '</small><b>' + esc(Creator.label(p)) + '</b>'
+    );
+    r.onclick = () => compose(p, k);
+    list.append(r);
+  };
+  shown.forEach(row);
+  if (!shown.length) {
+    const next = queue.find((q) => !q.p[q.k].posted && q.at > Date.now());
+    list.append(
+      make(
+        'p',
+        { class: 'subtext' },
+        next
+          ? 'Nothing on this date. Next planned post'
+          : 'Nothing on this date. Choose a project and set a time for each platform.'
+      )
+    );
+    if (next) row(next);
+  }
+  const earlier = due.filter((d) => d.day !== studio.day);
+  if (earlier.length) {
+    const late = make(
+      'button',
+      { class: 'mutelink' },
+      earlier.length + ' due on other dates · Show earliest'
+    );
+    late.onclick = () => change(earlier[0].day);
+    list.append(late);
+  }
+}
+function drawPostDeck(root, query) {
+  const deck = $('#postDeck', root);
+  deck.replaceChildren();
+  const shown = S.posts.filter((p) =>
+    [Creator.label(p), p.idea, p.ig.caption, p.tt.caption].some((s) =>
+      s.toLowerCase().includes(query.toLowerCase())
+    )
+  );
+  for (const p of shown) {
+    const card = make(
+      'button',
+      { class: 'draftCard' },
+      '<i class="coverArt ' +
+        p.kind +
+        '" aria-hidden="true">' +
+        ico('creator') +
+        '</i>' +
+        '<span><small>' +
+        p.kind +
+        '</small><strong>' +
+        esc(Creator.label(p)) +
+        '</strong>' +
+        Creator.platforms
+          .map(
+            (k) =>
+              '<em>' +
+              Creator.brand[k] +
+              ' · ' +
+              (p[k].posted ? 'Posted' : p[k].when ? (p[k].when <= Date.now() ? 'Due' : 'Planned') : 'Draft') +
+              '</em>'
+          )
+          .join('') +
+        '</span>'
+    );
+    card.onclick = () => compose(p);
+    deck.append(card);
+  }
+  if (!shown.length)
+    deck.append(
+      make(
+        'p',
+        { class: 'helptext' },
+        S.posts.length ? 'No matching projects.' : 'Your reel and photo drafts will appear here.'
+      )
+    );
+}
+function planFromDay(day) {
+  if (!S.posts.length) {
+    return sheet('Start a project', '<p>Write a draft, then set a time for ' + studioDay(day) + '.</p>', [
+      cancel,
+      [
+        'New photo',
+        () => {
+          hideSheet();
+          createDraft('photo');
+        },
+      ],
+      [
+        'New reel',
+        () => {
+          hideSheet();
+          createDraft('reel');
+        },
+        'primary',
+      ],
+    ]);
+  }
+  const b = sheet(
+    'Plan for ' + studioDay(day),
+    '<label class="field"><span>Project</span><select class="select" id="queueItem"></select></label>' +
+      '<label class="field"><span>Platform</span><select class="select" id="queueService"><option value="ig">Instagram</option><option value="tt">TikTok</option></select></label>',
+    [
+      cancel,
+      [
+        'Set time',
+        () => {
+          const p = S.posts.find((p) => p.id === $('#queueItem', b).value),
+            k = $('#queueService', b).value;
+          if (!p || p[k].posted) throw Error('Choose an unpublished draft.');
+          postTime(p, k, false, day);
+        },
+        'primary',
+      ],
+    ]
+  );
+  for (const p of S.posts) $('#queueItem', b).append(make('option', { value: p.id }, esc(Creator.label(p))));
+}
+function postEditor(root, p) {
+  const k = studio.channel,
+    c = p[k];
+  root.innerHTML =
+    '<header class="deskBar studioTools"><button class="mutelink" id="postBack">' +
+    ico('prev') +
+    'Creator Studio</button>' +
+    '<div class="buttonrow"><button class="secondary" id="copyPostBrief">Copy draft brief</button><button class="secondary" id="removePost">Delete</button></div></header>' +
+    '<input class="postTitle" aria-label="Project title" id="postTitle" maxlength="140" placeholder="Name your ' +
+    p.kind +
+    '">' +
+    '<div class="composeGrid"><section class="studioPanel postBody"><h2>The idea</h2>' +
+    '<label class="field"><span>Story, shots or edit notes</span><textarea class="edit" id="storyText" rows="6" maxlength="3000" placeholder="A moment to open with, the story behind it, how it ends…"></textarea></label>' +
+    '<button class="mutelink" id="filmTime">Find time to ' +
+    (p.kind === 'reel' ? 'film' : 'shoot') +
+    '</button></section>' +
+    '<section class="studioPanel"><div class="platformTabs" role="group" aria-label="Change platform">' +
+    Creator.platforms
+      .map(
+        (service) =>
+          '<button aria-pressed="' +
+          (service === k) +
+          '" data-platform="' +
+          service +
+          '">' +
+          Creator.brand[service] +
+          '</button>'
+      )
+      .join('') +
+    '</div>' +
+    '<label class="field"><span>' +
+    Creator.brand[k] +
+    ' caption</span><textarea class="edit" rows="6" maxlength="3500" id="postCaption" placeholder="In your own words…"></textarea></label>' +
+    '<div class="deskBar"><button class="mutelink" id="copyCaption">Copy caption</button><span id="capLength"></span></div>' +
+    '<div class="planInfo"><strong>' +
+    planStatus(c) +
+    '</strong><div class="buttonrow">' +
+    (c.posted
+      ? '<button class="secondary" id="unpost">Undo posted</button>'
+      : '<button class="primary" id="setPostPlan">' +
+        (c.when ? 'Change plan' : 'Plan time') +
+        '</button><button class="secondary" id="markPost">Mark posted</button>') +
+    '</div></div><p class="subtext">Planning sets a local date. Publish in ' +
+    Creator.brand[k] +
+    ' yourself, then mark it here.</p></section></div>' +
+    '<p class="subtext">Text saves on this device. To collaborate, copy the brief and choose where to paste it.</p>';
+  on('#postBack', () => compose(), root);
+  on(
+    '#removePost',
+    () =>
+      ask(
+        'Delete this project?',
+        Creator.label(p) + ' and both platform entries will be removed from this device only.',
+        'Delete',
+        () => {
+          S.posts = S.posts.filter((item) => item !== p);
+          studio.post = null;
+          savedPost();
+        },
+        true
+      ),
+    root
+  );
+  const count = () => setText('#capLength', Array.from(c.caption).length + ' characters');
+  function bind(id, obj, name) {
+    const input = $(id, root);
+    input.value = obj[name];
+    input.oninput = () => {
+      obj[name] = input.value;
+      count();
+      save();
+    };
+  }
+  bind('#postTitle', p, 'title');
+  bind('#storyText', p, 'idea');
+  bind('#postCaption', c, 'caption');
+  count();
+  on('#filmTime', () => suggestTime((p.kind === 'reel' ? 'Film ' : 'Shoot ') + Creator.label(p), 30), root);
+  on(
+    '#copyPostBrief',
+    () =>
+      copy(
+        [
+          Creator.label(p),
+          p.idea,
+          ...Creator.platforms
+            .filter((k) => p[k].caption.trim())
+            .map((k) => Creator.brand[k] + '\n' + p[k].caption),
+        ]
+          .filter(Boolean)
+          .join('\n\n')
+      ),
+    root
+  );
+  for (const b of $$('[data-platform]', root))
+    b.onclick = () => {
+      studio.channel = b.dataset.platform;
+      renderCreator();
+      $('.platformTabs [aria-pressed=true]')?.focus({ preventScroll: true });
+    };
+  on(
+    '#copyCaption',
+    () => {
+      if (!c.caption.trim()) throw Error('Write a caption first.');
+      return copy(c.caption);
+    },
+    root
+  );
+  on('#setPostPlan', () => postTime(p, k), root);
+  on('#markPost', () => postTime(p, k, true), root);
+  on(
+    '#unpost',
+    () =>
+      ask(
+        'Return to draft?',
+        'Clears this platform’s local status and time. The public post is unaffected.',
+        'Return to draft',
+        () => {
+          c.posted = c.when = 0;
+          savedPost();
+        }
+      ),
+    root
+  );
+}
+function savedPost() {
+  save();
+  renderCreator();
+}
+function postTime(p, k, posted = false, day = null) {
+  const c = p[k],
+    now = new Date();
+  const base = posted ? now : c.when ? new Date(c.when) : null;
+  const chosen = day || (base ? dayKey(base) : studio.day || dayKey());
+  const verb = posted ? 'Record posting' : 'Plan time';
+  const b = sheet(
+    verb + ' · ' + Creator.brand[k],
+    '<p>' +
+      esc(Creator.label(p)) +
+      '</p>' +
+      field('Day', 'postDay', chosen, 'type="date"') +
+      field('Local time', 'postClock', base ? localBlock(base).time : '', 'type="time"') +
+      '<p class="subtext">' +
+      esc(Intl.DateTimeFormat().resolvedOptions().timeZone) +
+      ' · ' +
+      (posted
+        ? 'Only record a post that you’ve already published.'
+        : 'This plan stays on your device. You publish in ' + Creator.brand[k] + '.') +
+      '</p>',
+    [
+      cancel,
+      ...(!posted && c.when
+        ? [
+            [
+              'Remove time',
+              () => {
+                c.when = 0;
+                hideSheet();
+                savedPost();
+              },
+            ],
+          ]
+        : []),
+      [
+        posted ? 'Mark posted' : 'Save plan',
+        () => {
+          const at = Creator.time($('#postDay', b).value, $('#postClock', b).value);
+          if (posted ? at > Date.now() : at <= Date.now())
+            throw Error(posted ? 'Use a time that has already passed.' : 'Choose a future time.');
+          c[posted ? 'posted' : 'when'] = at;
+          studio.day = dayKey(new Date(at));
+          hideSheet();
+          savedPost();
+        },
+        'primary',
+      ],
+    ]
+  );
+}
+function studioSettings() {
+  sheet(
+    'Creator Studio storage',
+    '<p>Drafts and planned times stay in ' +
+      (mac ? 'Jarv on this Mac.' : 'this browser profile. Clearing site data removes them.') +
+      ' Export a private backup to move projects between devices. Backups contain text and plans, never media files.</p>',
+    [
+      [
+        'Restore',
+        () =>
+          pickJSON('creator', (obj) => {
+            if (obj?.schema !== 'jarv.posts.v1') throw Error('Choose a Creator Studio backup.');
+            const next = Creator.validate(obj.posts);
+            ask(
+              'Replace Creator Studio?',
+              'This replaces your local projects with ' +
+                next.length +
+                ' from the backup. Export first if you want to keep your current work.',
+              'Replace',
+              () => {
+                S.posts = next;
+                studio.post = null;
+                savedPost();
+              },
+              true
+            );
+          }),
+      ],
+      ['Export', () => download({ schema: 'jarv.posts.v1', posts: S.posts }, 'creator')],
+      done,
+    ]
+  );
+}

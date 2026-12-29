@@ -68,6 +68,7 @@ PLIST
   shortcut jarvis 'Jarvis'
   shortcut health 'Jarv Health'
   shortcut markets 'Market Desk'
+  shortcut creator 'Creator Studio'
 fi
 echo 'Building the local Jarv desktop with Apple’s tools…'
 xcrun clang -std=gnu11 -Wall -Wextra -Werror -O2 -target "$target" -isysroot "$sdk" -c src/Terminal.c -o "$stage/Terminal.o"

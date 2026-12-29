@@ -495,6 +495,7 @@ const commandExamples = [
   'What should I work on next?',
   'Check my pull requests',
   'Open Market Desk',
+  'Open Creator Studio',
   'Find time for a 30 minute workout',
   'What’s on my calendar?',
   'Remind me to review Daybook tomorrow at 9 am',
@@ -620,6 +621,7 @@ function navigateTo(text) {
   else if (key === 'memory' || key === 'routines') goArea('jarvis', 'memory');
   else if (key === 'health' || key === 'fitness') goArea('health');
   else if (['markets', 'market desk', 'stocks', 'market tracker'].includes(key)) goArea('markets');
+  else if (['creator', 'creator studio', 'social', 'social media manager'].includes(key)) goArea('creator');
   else if (key === 'agenda' || key === 'calendar') return askJarvis('agenda');
   else if (key === 'coderabbit') reveal('coderabbit');
   else if (['github', 'pull requests', 'prs'].includes(key)) reveal('pulls');

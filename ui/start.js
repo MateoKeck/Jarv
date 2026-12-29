@@ -47,6 +47,7 @@ function goArea(area, page) {
   $('#assistantSpace').hidden = area !== 'jarvis';
   $('#healthSpace').hidden = area !== 'health';
   $('#marketSpace').hidden = area !== 'markets';
+  $('#creatorSpace').hidden = area !== 'creator';
   $('#switchTheme').hidden = $('#showDesktop').hidden = area !== 'station';
   $$('[data-space]').forEach((btn) => {
     const active = btn.dataset.space === area;
@@ -63,6 +64,7 @@ function goArea(area, page) {
   }
   if (area === 'health') renderHealth();
   if (area === 'markets') renderMarkets();
+  if (area === 'creator') renderCreator();
   if (mac || !focusedApp) save();
 }
 function appShortcuts() {
@@ -167,6 +169,7 @@ function appMenu(btn) {
     ['Weekly planner', showPlanner, 'calendar'],
     ['Health', () => goArea('health'), 'pulse'],
     ['Market Desk', () => goArea('markets'), 'market'],
+    ['Creator Studio', () => goArea('creator'), 'creator'],
     ['App shortcuts', appShortcuts, 'grid'],
     null,
     ['Search', palette, 'search', mod + ' K'],
@@ -207,6 +210,7 @@ function palette() {
     ['Memory & routines', () => goArea('jarvis', 'memory'), 'layers', 'Jarvis'],
     ['Health', () => goArea('health'), 'pulse', 'App'],
     ['Market Desk', () => goArea('markets'), 'market', 'App'],
+    ['Creator Studio', () => goArea('creator'), 'creator', 'App'],
     ['App shortcuts', appShortcuts, 'grid', 'App'],
     ['Daily brief', showPriorities, 'sun', 'Jarvis'],
     ['New task', () => taskDialog(), 'plus', 'Jarvis'],
