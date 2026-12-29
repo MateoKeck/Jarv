@@ -131,11 +131,12 @@ function checkTask(t) {
     (t.time !== '' && (!t.due || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t.time))) ||
     (t.completed !== '' && !isDay(t.completed)) ||
     !(t.goal === '' || validId(t.goal)) ||
-    typeof t.done !== 'boolean'
+    typeof t.done !== 'boolean' ||
+    (t.minutes !== undefined && (!t.time || !Number.isInteger(t.minutes) || t.minutes < 1 || t.minutes > 480))
   )
     throw Error('Invalid task');
   const { id, title, due, time, done, completed, goal } = t;
-  return { id, title, due, time, done, completed, goal };
+  return { id, title, due, time, done, completed, goal, ...(t.minutes ? { minutes: t.minutes } : {}) };
 }
 function checkProject(p) {
   if (
@@ -468,6 +469,12 @@ function parseCommand(text) {
   const action = (kind, body = '') => ({ kind, body });
   if (/^(?:check (?:my )?(?:prs|pull requests)|github status|are my builds passing)[.!?]?$/i.test(t))
     return action('open', 'pull requests');
+  if (
+    (m = t.match(
+      /^(?:plan (?:a |my )?|find time (?:to |for (?:a |my )?))(?:(\d{1,3})[- ]min(?:ute)?s? )?(focus(?: block)?|workout|work out|walk|exercise|run|film|study)[.!?]?$/i
+    ))
+  )
+    return { ...action('block', m[2].toLowerCase()), minutes: Number(m[1]) || 0 };
   if (/^(?:(?:open|show|run) code ?rabbit(?: review)?|review my changes)[.!?]?$/i.test(t))
     return action('open', 'coderabbit');
   if ((m = t.match(/^(?:ask )?daybook(?: to)?[: ,]+(.+)/is))) return action('daybook', m[1]);

@@ -16,7 +16,12 @@ const taskClock = (t) =>
   localTimeExists(t.due, t.time)
     ? displayTime(new Date(t.due + 'T' + t.time + ':00'))
     : t.time + ' (choose another local time)';
-const taskWhen = (t) => (t.due ? displayDay(t.due) + (t.time ? ' at ' + taskClock(t) : '') : 'No date');
+const taskWhen = (t) =>
+  t.due
+    ? displayDay(t.due) +
+      (t.time ? ' at ' + taskClock(t) : '') +
+      (t.minutes ? ' · ' + t.minutes + ' min' : '')
+    : 'No date';
 function planChanged() {
   save();
   nav();
@@ -71,6 +76,7 @@ function taskRow(list, t, p, opts = {}) {
     (b) =>
       menu(b, [
         ['Edit details', () => taskDialog(t, p), 'pencil'],
+        ...(!t.done ? [['Find time', () => suggestTime(t.title, t.minutes || 25, t, p), 'timer']] : []),
         ['Draft prompt', () => stageText(t.title, 'both', p || proj()), 'both'],
         [
           'Remove task…',
@@ -97,11 +103,13 @@ function taskRow(list, t, p, opts = {}) {
   return row;
 }
 function taskDialog(existing = null, project = null, seed = {}, after = () => {}) {
-  const t = existing || {
-    title: seed.title || '',
-    due: seed.due ?? dayKey(),
-    time: seed.time || '',
-    goal: seed.goal || '',
+  const t = {
+    title: '',
+    due: dayKey(),
+    time: '',
+    goal: '',
+    ...existing,
+    ...seed,
   };
   const body = sheet(
     existing ? 'Task details' : 'New task',
@@ -110,6 +118,12 @@ function taskDialog(existing = null, project = null, seed = {}, after = () => {}
       field('Due date', 'due', t.due, 'type="date"') +
       field('Local time', 'dueTime', t.time, 'type="time"') +
       '</div>' +
+      field(
+        'Length in minutes (optional)',
+        'taskLength',
+        t.minutes || '',
+        'type="number" min="1" max="480" step="1" placeholder="Reminder only"'
+      ) +
       '<label class="field"><span>List</span><select id="taskProject" class="select"><option value="">Personal</option>' +
       S.projects
         .map(
@@ -159,6 +173,9 @@ function taskDialog(existing = null, project = null, seed = {}, after = () => {}
             throw Error('Choose a valid date for a timed task.');
           if (time && !localTimeExists(due, time))
             throw Error('That local time doesn’t exist on this date. Choose another time.');
+          const len = $('#taskLength', body);
+          if (!len.validity.valid || (len.value && !time))
+            throw Error('Add a start time and use 1 to 480 minutes, or clear the length.');
           const goal = $('#taskGoal', body).value;
           const owner = S.projects.find((p) => p.id === $('#taskProject', body).value) || S.plan;
           const prior = project || S.plan;
@@ -166,6 +183,8 @@ function taskDialog(existing = null, project = null, seed = {}, after = () => {}
           if (existing && owner !== prior) prior.tasks = prior.tasks.filter((x) => x !== item);
           if (!existing || owner !== prior) owner.tasks.unshift(item);
           Object.assign(item, { title, due, time, goal });
+          if (len.value) item.minutes = Number(len.value);
+          else delete item.minutes;
           hideSheet();
           examplePlan = null;
           if (due) plannerDate = due;
@@ -202,6 +221,7 @@ function planMenu(anchor, mode) {
   const add = () => taskDialog(null, null, { due: examplePlan ? dayKey() : plannerDate });
   menu(anchor, [
     ['New task', add, 'tasks'],
+    ['Find time for a task', () => suggestTime(), 'timer'],
     ['New daily habit', () => goalDialog('habit'), 'reset'],
     ['New goal', () => goalDialog('goal'), 'target'],
     [

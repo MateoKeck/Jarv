@@ -1681,3 +1681,18 @@ body:not([data-scene]) #surface {
   width: 4.5rem;
   height: 4.5rem;
 }
+
+.slotTimes {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+.slotTime {
+  justify-content: flex-start;
+  min-height: 2.65rem;
+  padding-inline: 1rem;
+  text-align: left;
+}
+.slotTimes .helptext {
+  font-size: 0.92rem;
+}

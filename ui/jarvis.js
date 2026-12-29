@@ -489,6 +489,7 @@ function updateDeck() {
 const commandExamples = [
   'Give me my morning briefing',
   'Check my pull requests',
+  'Find time for a 30 minute workout',
   'What’s on my calendar?',
   'Remind me to review Daybook tomorrow at 9 am',
   'Add a habit Read',
@@ -663,6 +664,9 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
   const answer = (v, b, priv = false) => showReply(q, v, fromVoice && !priv, b);
   try {
     switch (c.kind) {
+      case 'block':
+        suggestTime(slotNames[c.body], c.minutes || 25);
+        break;
       case 'brief':
       case 'agenda':
         if (calendarOn)

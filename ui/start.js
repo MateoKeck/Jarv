@@ -205,6 +205,7 @@ function palette() {
     ['App shortcuts', appShortcuts, 'grid', 'App'],
     ['Daily brief', () => askJarvis('daily brief'), 'sun', 'Jarvis'],
     ['New task', () => taskDialog(), 'plus', 'Jarvis'],
+    ['Find time', () => suggestTime(), 'timer', 'Jarvis'],
     ['Weekly review', () => askJarvis('weekly review'), 'receipt', 'Jarvis'],
     ['New workspace', () => projectDialog(), 'plus', 'Project'],
     ['Pair agents', () => pairAgents(), 'swap', 'Coding Station'],
