@@ -45,16 +45,24 @@ test('a practice call can lead SPY and lag the sector over the same interval', (
 });
 
 test('each benchmark must independently match both dates and the source', () => {
-  for (const defect of ['start', 'end', 'source', 'missing']) {
-    const data = sample();
-    const other = data.tape.SOXX;
-    if (defect === 'start') other.points[0][0] = '2024-12-31';
-    if (defect === 'end') other.points[1][0] = '2025-01-06';
-    if (defect === 'source') other.via = 'Alpha Vantage';
-    if (defect === 'missing') delete data.tape.SOXX;
-    const { rows } = callFacts(data, 'NVDA', 'SOXX', 1);
-    assert.equal(rows[1].value.toFixed(2), '2.00');
-    assert.equal(rows[2].value, null, defect);
+  for (const [symbol, unaffected, expected] of [
+    ['SPY', 'SOXX', '-2.00'],
+    ['SOXX', 'SPY', '2.00'],
+  ]) {
+    for (const defect of ['start', 'end', 'source', 'missing']) {
+      const data = sample();
+      const series = data.tape[symbol];
+      if (defect === 'start') series.points[0][0] = '2024-12-31';
+      if (defect === 'end') series.points[1][0] = '2025-01-06';
+      if (defect === 'source') series.via = 'Alpha Vantage';
+      if (defect === 'missing') delete data.tape[symbol];
+      const { rows } = callFacts(data, 'NVDA', 'SOXX', 1);
+      const values = new Map(rows.map((r) => [r.label, r.value]));
+      const label = symbol + ' ' + defect;
+      assert.equal(values.get('vs ' + symbol), null, label);
+      assert.equal(values.get('vs ' + unaffected)?.toFixed(2), expected, label);
+      assert.equal(values.get('NVDA')?.toFixed(2), '3.00', label);
+    }
   }
 });
 
