@@ -2,7 +2,8 @@
 // A project owns its file permissions only for this session. Backups carry
 // edit instructions, never object URLs, native handles, thumbnails or paths.
 const mediaSessions = new WeakMap(),
-  cutUndo = new WeakMap();
+  cutUndo = new WeakMap(),
+  cutDrafts = new WeakMap();
 function mediaLinks(p) {
   if (!mediaSessions.has(p)) mediaSessions.set(p, new Map());
   return mediaSessions.get(p);
@@ -182,6 +183,7 @@ function reelTimeline(host, p) {
         '</button></div>' +
         '</div><label class="field"><span>Describe a cut</span><input id="cutText" class="edit" maxlength="300" placeholder="Make a 30 second trip reel, use the middle, mute"></label>' +
         '<div class="buttonrow"><button id="previewPlan" class="secondary">Review edit</button>' +
+        '<button id="collaborateReel" class="secondary">Work on cuts</button>' +
         '<button id="reelIdeas" class="mutelink">Supported edits</button></div>'
       : '') +
     '</section>';
@@ -228,6 +230,7 @@ function reelTimeline(host, p) {
   on('#saveReel', () => (mac ? outputReel(p, 'save') : macGuide()), host).disabled = mac && !!missing.length;
   const text = $('#cutText', host);
   on('#previewPlan', () => cutProposal(p, text.value), host);
+  on('#collaborateReel', () => cutEditor(p, text.value), host);
   text.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
@@ -262,7 +265,9 @@ function reelTimeline(host, p) {
 }
 function cutProposal(p, text) {
   const before = p.reel;
-  const { recipe, notes } = Reels.propose(before, text);
+  reviewCuts(p, before, Reels.propose(before, text));
+}
+function reviewCuts(p, before, { recipe, notes }, back = cancel) {
   const summary = recipe.clips
     .map((c, i) => i + 1 + '. ' + c.name + ' · ' + c.start / 1000 + ' → ' + c.end / 1000 + ' s')
     .join('\n');
@@ -274,17 +279,83 @@ function cutProposal(p, text) {
       esc(summary) +
       '</p>',
     [
-      cancel,
+      back,
       [
         'Use these cuts',
         () => {
-          if (p.reel !== before) throw Error('Your cuts changed. Review again.');
+          if (!S.posts.includes(p) || p.reel !== before) throw Error('Your cuts changed. Review again.');
           applyCuts(p, recipe);
           hideSheet();
         },
         'primary',
       ],
     ]
+  );
+}
+
+// The reply code is random, stays valid for one timeline in memory, and
+// carries no clip ID, filename or file permission into a copied request.
+function cutEditor(p, prompt) {
+  const before = p.reel;
+  if (!cutDrafts.has(before)) {
+    const code = uid().slice(1);
+    cutDrafts.set(before, { code, request: Reels.cutRequest(before, code, prompt), reply: '' });
+  }
+  const draft = cutDrafts.get(before);
+  const body = sheet(
+    'Work on cuts',
+    '<p>Add the moments you want by clip number. Copy the request to chat and paste the suggested list below. You choose whether to share any recordings there.</p>' +
+      '<details><summary>Match clip numbers to your local files</summary><ol class="cutNames"></ol></details>' +
+      '<label class="field"><span>Request · Check before sharing</span><textarea id="cutRequest" class="edit" maxlength="8000" rows="5"></textarea></label>' +
+      '<button class="secondary" id="copyCuts">Copy request</button>' +
+      '<p class="subtext" id="cutShareStatus" role="status">The generated list has only a temporary code, clip numbers and times. Anything you type is included. Keep this timeline open until you apply the cuts.</p>' +
+      '<label class="field"><span>Suggested cuts</span><textarea id="cutReply" class="edit" rows="4" maxlength="3000" placeholder="Paste the reply, including the first line"></textarea></label>',
+    [
+      cancel,
+      [
+        'Review cuts',
+        () => {
+          if (!S.posts.includes(p) || p.reel !== before)
+            throw Error('The timeline changed. Copy a fresh request.');
+          const recipe = Reels.parseCuts(before, draft.code, reply.value);
+          reviewCuts(
+            p,
+            before,
+            { recipe, notes: ['Update timing and playback order. Keep framing and sound settings.'] },
+            ['Back', () => cutEditor(p, prompt)]
+          );
+        },
+        'primary',
+      ],
+    ]
+  );
+  const files = $('.cutNames', body);
+  for (const clip of before.clips) files.append(make('li', { class: 'wrapFile' }, esc(clip.name)));
+  const input = $('#cutRequest', body),
+    reply = $('#cutReply', body);
+  input.value = draft.request;
+  reply.value = draft.reply;
+  input.oninput = () => {
+    draft.request = input.value;
+  };
+  reply.oninput = () => {
+    draft.reply = reply.value;
+  };
+  on(
+    '#copyCuts',
+    () => {
+      if (!S.posts.includes(p) || p.reel !== before)
+        throw Error('The timeline changed. Open Work on cuts again.');
+      if (!input.value.split(/\r?\n/).some((line) => line.trim() === 'Cuts ' + draft.code))
+        throw Error('Keep the line “Cuts ' + draft.code + '” in your request so the reply can be matched.');
+      return copy(input.value, () => {
+        if (!body.isConnected || !$('#sheet').open) return;
+        input.focus();
+        input.select();
+        $('#cutShareStatus', body).textContent = 'Clipboard access failed. Use Copy on the selected request.';
+      });
+    },
+    body
   );
 }
 

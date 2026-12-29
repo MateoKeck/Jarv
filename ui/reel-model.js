@@ -121,6 +121,57 @@ function makeReels({ validId }) {
       throw Error('Try “30 second trip reel, mute”, “fit”, “reverse order” or “trim clip 2 from 1 to 4”.');
     return { recipe: validate(next), notes };
   }
-  return { empty, validate, propose, total, limit };
+  // Treat a reply as numeric data. It cannot introduce files, handles or commands.
+  function cutRequest(r, code, prompt) {
+    const { clips } = validate(r);
+    if (!clips.length) throw Error('Add videos first.');
+    return [
+      prompt.trim() || 'Help shape this reel. Ask me which moments matter before suggesting cuts.',
+      'Use the descriptions or recordings I choose to share. Ask about missing scene details. ' +
+        'Keep one cut per clip, at least 0.1 seconds each, up to 180 seconds total. Stay within each original.',
+      'Original lengths in seconds\n' + clips.map((c, i) => i + 1 + ' · ' + c.ms / 1000).join('\n'),
+      'Reply with only the current list below, reordered and retimed. Keep the first line exactly. ' +
+        'Use one row per clip in playback order, with clip number, start seconds and end seconds separated by spaces. Use up to 3 decimal places.',
+      'Cuts ' + code + '\n' + clips.map((c, i) => [i + 1, c.start / 1000, c.end / 1000].join(' ')).join('\n'),
+    ].join('\n\n');
+  }
+  function parseCuts(r, code, response) {
+    const before = validate(r);
+    if (!before.clips.length || typeof response !== 'string' || response.length > 3000)
+      throw Error('Paste a short cut list for your current clips.');
+    const rows = response
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    // Accept a single plain-text code block copied from chat.
+    const fence = '```';
+    if ([fence, fence + 'text', fence + 'plaintext'].includes(rows[0]) && rows.at(-1) === fence) {
+      rows.shift();
+      rows.pop();
+    }
+    if (!code || rows.shift() !== 'Cuts ' + code)
+      throw Error(
+        'This reply needs the first line from the current request. Ask for fresh cuts after changing the timeline or reopening Jarv.'
+      );
+    if (rows.length !== before.clips.length) throw Error('Include each numbered clip exactly once.');
+    const seen = new Set();
+    const clips = rows.map((row, i) => {
+      const match = row.match(/^([1-9]\d?)\s+(\d{1,5}(?:\.\d{1,3})?)\s+(\d{1,5}(?:\.\d{1,3})?)$/);
+      if (!match)
+        throw Error(
+          'Check cut ' + (i + 1) + '. Use clip number, start and end in seconds, separated by spaces.'
+        );
+      const clip = before.clips[Number(match[1]) - 1];
+      if (!clip || seen.has(clip)) throw Error('Include each numbered clip exactly once.');
+      seen.add(clip);
+      return {
+        ...clip,
+        start: Math.round(Number(match[2]) * 1000),
+        end: Math.round(Number(match[3]) * 1000),
+      };
+    });
+    return validate({ ...before, clips });
+  }
+  return { empty, validate, propose, total, limit, cutRequest, parseCuts };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeReels;
