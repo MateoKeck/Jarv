@@ -41,4 +41,27 @@ enum Intelligence {
         #endif
         throw Problem("The on-device model is unavailable. Try a command or connect Daybook.")
     }
+
+    // A separate session gets only the text the creator reviewed. It has
+    // neither tools nor access to assistant history, media or publishing.
+    static func caption(_ m: Payload) async throws -> String {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *), ready {
+            let request = try m.string("text", limit: 4000)
+            let session = LanguageModelSession(instructions: """
+                Write a short personal social media caption based on the user's text. \
+                Describe only details the user provides. Do not invent names, locations, \
+                dates, experiences or claims about posted content. Respect the user's \
+                tone. Return just the suggested caption. You have no tools.
+                """)
+            let response = try await session.respond(to: request)
+            let result = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !result.isEmpty, result.utf16.count <= 3500 else {
+                throw Problem("The model didn’t return a usable caption. Ask for a shorter draft.")
+            }
+            return result
+        }
+        #endif
+        throw Problem("Apple Intelligence is unavailable. You can still copy the request and paste a suggestion.")
+    }
 }

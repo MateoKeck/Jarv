@@ -267,7 +267,7 @@ function postEditor(root, p) {
     '<label class="field"><span>' +
     Creator.brand[k] +
     ' caption</span><textarea class="edit" rows="6" maxlength="3500" id="postCaption" placeholder="In your own words…"></textarea></label>' +
-    '<div class="deskBar"><button class="mutelink" id="copyCaption">Copy caption</button><span id="capLength"></span></div>' +
+    '<div class="deskBar"><div class="buttonrow"><button class="secondary" id="draftCaption">Work on caption</button><button class="mutelink" id="copyCaption">Copy caption</button></div><span id="capLength"></span></div>' +
     '<div class="planInfo"><strong>' +
     planStatus(c) +
     '</strong><div class="buttonrow">' +
@@ -317,6 +317,7 @@ function postEditor(root, p) {
   bind('#storyText', p, 'idea');
   bind('#postCaption', c, 'caption');
   count();
+  on('#draftCaption', () => captionEditor(p, k, $('#postCaption', root)), root);
   on('#filmTime', () => suggestTime((p.kind === 'reel' ? 'Film ' : 'Shoot ') + Creator.label(p), 30), root);
   on(
     '#copyPostBrief',
@@ -367,6 +368,84 @@ function postEditor(root, p) {
         true
       ),
     root
+  );
+}
+function captionEditor(project, platform, source) {
+  const channel = project[platform],
+    original = channel.caption;
+  const name = Creator.brand[platform];
+  const body = sheet(
+    name + ' caption',
+    '<label class="field"><span>Request · Edit before sharing</span><textarea class="edit" rows="5" id="captionBrief" maxlength="9000"></textarea></label>' +
+      '<div class="buttonrow"><button class="secondary" id="copyRequest">Copy request</button>' +
+      (appleAI && mac ? '<button class="primary" id="makeCaption">Draft on device</button>' : '') +
+      '</div><p class="helptext" id="captionState" role="status">Paste the request into your chat of choice, then paste the reply below. ' +
+      (appleAI && mac
+        ? 'Apple Intelligence can also draft from the text above on this Mac.'
+        : 'With Apple Intelligence enabled on a supported Mac, Jarv can draft here.') +
+      '</p><label class="field"><span>Proposed caption · Review before using</span><textarea class="edit" rows="4" id="captionProposal" maxlength="3500" placeholder="Paste or write a suggestion"></textarea></label>' +
+      '<p class="subtext">Only the selected platform’s local draft will change. Nothing is published.</p>',
+    [
+      cancel,
+      [
+        original.trim() ? 'Replace draft' : 'Use caption',
+        () => {
+          const proposed = output.value.trim();
+          if (!proposed || !validText(proposed, 3500))
+            throw Error('Enter a caption of up to 3,500 characters.');
+          if (!source.isConnected || !S.posts.includes(project) || channel.caption !== original)
+            throw Error('The project changed. Copy your suggestion and reopen it.');
+          source.value = proposed;
+          source.dispatchEvent(new Event('input', { bubbles: true }));
+          hideSheet();
+          source.focus();
+        },
+        'primary',
+      ],
+    ]
+  );
+  const input = $('#captionBrief', body),
+    output = $('#captionProposal', body);
+  const status = $('#captionState', body);
+  input.value = [
+    'Write one short, casual ' +
+      name +
+      ' caption in my voice. Use only the details I provide. Skip hashtags.',
+    project.title.trim(),
+    project.idea.trim(),
+    original.trim() ? 'Current caption\n' + original.trim() : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  on('#copyRequest', () => copy(input.value), body);
+  on(
+    '#makeCaption',
+    async (btn) => {
+      if (!mac || !appleAI || btn.disabled) return;
+      const text = input.value,
+        before = output.value;
+      if (!text.trim() || text.length > 4000)
+        throw Error('For on-device drafting, use up to 4,000 characters.');
+      btn.disabled = true;
+      status.textContent = 'Drafting on this Mac…';
+      const current = () => body.isConnected && $('#sheet').open;
+      try {
+        const suggested = await api('caption', { text });
+        if (!current()) return;
+        if (text !== input.value || before !== output.value) {
+          status.textContent = 'Your text changed. Draft again to use the latest version.';
+          return;
+        }
+        if (!validText(suggested, 3500) || !suggested.trim()) throw Error('No usable caption came back.');
+        output.value = suggested;
+        status.textContent = 'Check each detail. The suggested caption is editable.';
+      } catch (e) {
+        if (current()) status.textContent = e.message || 'Could not generate text. Try copying the request.';
+      } finally {
+        btn.disabled = false;
+      }
+    },
+    body
   );
 }
 function savedPost() {

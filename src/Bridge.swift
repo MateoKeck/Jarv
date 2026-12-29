@@ -94,6 +94,7 @@ extension Desktop: WKScriptMessageHandlerWithReply {
         case "alerts": return try await planner.alerts(m["enabled"] as? Bool == true)
         case "schedule": try await planner.schedule(m)
         case "intelligence": return Intelligence.ready
+        case "caption": return try await Intelligence.caption(m)
         case "answer": return try await Intelligence.answer(m)
         case "daybook": return try await daybook.call(m)
         case "voices": return voice.voices()
