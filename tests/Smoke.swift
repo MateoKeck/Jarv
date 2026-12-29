@@ -38,9 +38,11 @@ extension Desktop {
                         do {
                             try await self.checkReel()
                             print("Synthetic reel exported and verified.")
+                            try self.checkPhoto()
+                            print("Synthetic photo and request verified offline.")
                             exit(0)
                         } catch {
-                            print("error: Reel probe \(error.localizedDescription)")
+                            print("error: Media probe \(error.localizedDescription)")
                             exit(1)
                         }
                     }
@@ -48,6 +50,43 @@ extension Desktop {
                     print("error: \(error.localizedDescription)")
                     exit(1)
                 }
+            }
+        }
+    }
+
+    // A 2 x 1 RGBA PNG with one opaque pixel, one transparent pixel and
+    // a tEXt comment. All data is fabricated. Nothing is submitted.
+    private func checkPhoto() throws {
+        let input = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAFnRFWHRDb21tZW50AHN5bnRoZXRpYy1vbmx5n3EQYgAAAA9JREFUeJxj+M/A8J8BCAAM/AH/azqekwAAAABJRU5ErkJggg=="
+        let comment = Data("synthetic-only".utf8)
+        guard Data(base64Encoded: input)?.range(of: comment) != nil else {
+            throw Problem("The synthetic PNG is missing its comment.")
+        }
+        let bitmap = try PhotoEditor.png(["png": input])
+        guard bitmap.range(of: comment) == nil,
+              let image = NSBitmapImageRep(data: bitmap), image.pixelsWide == 2, image.pixelsHigh == 1,
+              image.colorAt(x: 0, y: 0)?.alphaComponent == 1,
+              image.colorAt(x: 1, y: 0)?.alphaComponent == 0 else {
+            throw Problem("Photo conversion retained metadata or changed the mask.")
+        }
+        guard (try? PhotoEditor.png(["png": "invalid!"])) == nil else {
+            throw Problem("Photo conversion accepted invalid data.")
+        }
+        let placeholder = "test-marker"
+        for includeMask in [false, true] {
+            let req = PhotoPrompt.request(image: bitmap, mask: includeMask ? bitmap : nil,
+                                          prompt: "Test edit", key: placeholder)
+            guard req.httpMethod == "POST", req.url?.absoluteString == "https://api.openai.com/v1/images/edits",
+                  req.value(forHTTPHeaderField: "Authorization") == "Bearer " + placeholder,
+                  let body = req.httpBody, body.range(of: Data(placeholder.utf8)) == nil,
+                  body.range(of: bitmap) != nil else {
+                throw Problem("Wrong destination, authentication or content for a photo edit.")
+            }
+            let fields = String(decoding: body, as: UTF8.self)
+            guard fields.contains("name=\"image[]\"; filename=\"preview.png\""),
+                  fields.contains("name=\"mask\"; filename=\"preview.png\"") == includeMask,
+                  fields.contains(PhotoPrompt.model), fields.contains("Test edit") else {
+                throw Problem("Missing or unexpected multipart field.")
             }
         }
     }
