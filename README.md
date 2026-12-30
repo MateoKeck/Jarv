@@ -148,9 +148,20 @@ For a larger change such as removing a person, open **AI edit options** on the M
 - Browser data is local to this site and browser profile. Clearing site data removes it. Saving requires browser storage and Web Locks. Separate tabs can edit different sections. Use the refresh arrow to see newer changes. If both tabs edit the same section, saving pauses in the conflicting tab. Back up its edits before reloading.
 - **Data and backup** exports workspaces, planner, fitness, Market Desk and Creator Studio separately. Creator backups include drafts, times, analytics, filenames and cuts. Export edited photos separately and keep original videos to relink after reopening. Backups contain readable personal data.
 - Terminal scrollback is in memory. Any text you save as a prompt, note, handoff draft or memory can persist. CLIs can keep their own histories. Keep passwords, exports, health records and tokens out of Git and shared folders.
-- To update, quit Jarv, back up important data, move the old `Jarv.app` out of the source folder and run the new launcher. An existing app is reused until you move it. Recheck permissions after a rebuild. Uninstalling the app leaves its data in Application Support.
+- To update, back up important data, quit Jarv and run the new launcher. If there is an older app in the source folder, move it out first. The launcher checks the local signature, Mac architecture and desktop files before reusing a build. It leaves an older or unrecognized app alone. Replace your copy in Applications after testing the new one. Recheck permissions and Dock shortcuts after a rebuild. Your data stays in Application Support.
 
 ## Development and reviews
+
+To check a download without a hosted runner, open Terminal in the unzipped source folder.
+
+| Command | Checks on this Mac |
+| --- | --- |
+| `bash Launch.command --verify` | Unit and terminal tests, a signed desktop and five shortcuts, then a temporary desktop with synthetic data, agents, video and photos |
+| `bash Launch.command --verify-all` | All of the above plus the iPhone simulator build |
+
+Use a logged-in Mac with Apple Command Line Tools, a current Node.js and Python 3. The simulator also needs full Xcode with the iPhone simulator SDK selected. Both commands build in a temporary folder, leave existing apps and data in place and stop on a failed check. The final line identifies the desktop sources and architecture. To compare with an installed copy, open its package contents and read `Contents/Resources/Jarv-build.txt`. The label excludes tests, the iPhone companion and the Apple SDK.
+
+### Individual checks
 
 - `bash scripts/check.sh` runs Node, Python and C tests, plus Swift summary checks if Swift is installed.
 - `bash Launch.command --build-only` compiles the desktop. `bash Launch.command --smoke` tests the focused apps, scoped photo edits, storage and PTYs with a throwaway desktop and `/bin/echo` standing in for the three providers. It renders two synthetic clips and checks the exported dimensions, colors, sound track and overwrite protection.
