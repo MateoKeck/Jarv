@@ -74,6 +74,19 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn("Jarv.app was left alone", result.stderr)
             self.assertEqual(binary.read_text(), "old copy")
+        # A matching label alone must never open this unsigned fixture.
+        stamp.write_text(self.label())
+        result = self.bash("Launch.command")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Jarv.app was left alone", result.stderr)
+        self.assertEqual(binary.read_text(), "old copy")
+
+    def test_label_refuses_linked_compiler_inputs(self):
+        (self.root / "src/Shared.swift").symlink_to(self.asset)
+        result = self.bash("scripts/desktop-id.sh")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("symbolic link", result.stderr)
+        self.assertEqual(result.stdout, "")
 
     def test_verify_with_existing_app_propagates_failure(self):
         installed = self.root / "Jarv.app"
