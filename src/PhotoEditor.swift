@@ -21,7 +21,7 @@ enum PhotoEditor {
         return ["name": url.lastPathComponent, "png": data.base64EncodedString()]
     }
 
-    static func bitmap(_ source: CGImageSource, maxSide: Int = PhotoEditor.side, jpeg: Bool = false) throws -> Data {
+    static func bitmap(_ source: CGImageSource, maxSide: Int = 2048, jpeg: Bool = false) throws -> Data {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

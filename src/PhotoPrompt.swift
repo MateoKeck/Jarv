@@ -81,7 +81,7 @@ enum PhotoPrompt {
         panel.title = "Select up to 8 screenshots of posts you like"
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return "" }
         guard panel.urls.count <= 8 else { throw Problem("Choose up to 8 screenshots. Nothing was sent.") }
-        let shots = try panel.urls.map(screenshot)
+        let shots = try panel.urls.map { try screenshot($0) }
         let count = shots.count
         guard let token = try OpenAIKey.confirm(
             title: "Send \(count) screenshot\(count == 1 ? "" : "s") to OpenAI?",
@@ -93,13 +93,13 @@ enum PhotoPrompt {
               let output = json["output"] as? [Payload] else {
             throw Problem("No usable notes came back. Check the provider before retrying.")
         }
-        let text = output
-            .filter { $0["type"] as? String == "message" }
-            .flatMap { ($0["content"] as? [Payload]) ?? [] }
-            .filter { $0["type"] as? String == "output_text" }
-            .compactMap { $0["text"] as? String }
-            .joined(separator: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        var parts: [String] = []
+        for item in output where (item["type"] as? String) == "message" {
+            for piece in (item["content"] as? [Payload]) ?? [] where (piece["type"] as? String) == "output_text" {
+                if let words = piece["text"] as? String { parts.append(words) }
+            }
+        }
+        let text = parts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw Problem("No usable notes came back. Check the provider before retrying.") }
         return String(text.prefix(4000))
     }
