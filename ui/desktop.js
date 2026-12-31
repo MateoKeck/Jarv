@@ -281,6 +281,7 @@ function ensurePane(p, k) {
         [
           'Reset position',
           () => {
+            floorZoom.delete(p.id);
             delete p.rects[k];
             p.zoom = '';
             chrome(true);
@@ -357,7 +358,9 @@ function reveal(k, focus = true) {
   p.min = p.min.filter((v) => v !== k);
   p.visible = p.visible.filter((v) => v !== k);
   p.visible.push(k);
-  if (k === 'floor' && p.zoom && p.zoom !== k) floorZoom.set(p.id, p.zoom);
+  // Showing any other window is a layout choice the floor must not undo later.
+  if (k !== 'floor') floorZoom.delete(p.id);
+  else if (p.zoom && p.zoom !== k) floorZoom.set(p.id, p.zoom);
   if (p.zoom && p.zoom !== k) p.zoom = '';
   chrome();
   if (k === 'pulls') refreshPull(p);
@@ -557,6 +560,7 @@ function dragPane(e, p, k, resizing) {
     handle.onpointermove = null;
     handle.onlostpointercapture = null;
     if (!moved || !width || !height) return;
+    floorZoom.delete(p.id);
     p.rects[k] = next.map((n, i) => n / (i % 2 ? height : width));
     layout();
     save();

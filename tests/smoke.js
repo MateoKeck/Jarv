@@ -136,7 +136,12 @@ async function checkFloor(project) {
   closePane(project, 'floor');
   if (project.visible.join() !== before || project.zoom !== 'codex')
     throw Error('Closing the floor changed the agent windows');
-  zoom('codex');
+  // A window opened in between is a newer layout choice. It stays in front.
+  reveal('floor');
+  reveal('notes');
+  closePane(project, 'floor');
+  if (project.zoom || front(project) !== 'notes') throw Error('Closing the floor restored an outdated zoom');
+  closePane(project, 'notes');
 }
 
 async function checkDesktop() {
