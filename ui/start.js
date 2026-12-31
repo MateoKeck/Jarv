@@ -124,6 +124,7 @@ function help() {
     ['Focus Claude Code', '⌥ 1'],
     ['Focus Codex', '⌥ 2'],
     ['All sessions', '⌥ 3'],
+    ['Agent floor', '⌥ 4'],
     ['New line in shared prompt', 'Shift Return'],
     ['Restore wallpaper view', 'Esc'],
   ];
@@ -423,13 +424,13 @@ function register() {
           return;
         }
       }
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-3]$/.test(e.code)) {
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-4]$/.test(e.code)) {
         e.preventDefault();
         e.stopPropagation();
         const key = Number(e.code.slice(-1));
         if (S.area !== 'station') goArea('station');
         if (key === 0) arrange('split');
-        else reveal(['claude', 'codex', 'activity'][key - 1]);
+        else reveal(['claude', 'codex', 'activity', 'floor'][key - 1]);
       }
     },
     true

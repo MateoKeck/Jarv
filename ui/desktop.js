@@ -1,6 +1,8 @@
 'use strict';
 const windows = new Map(),
-  sessionMap = new Map();
+  sessionMap = new Map(),
+  // The agent zoomed before the floor opened, restored when the floor closes.
+  floorZoom = new Map();
 const paneKey = (p, k) => p.id + ':' + k;
 const getPane = (p, k) => windows.get(paneKey(p, k));
 const session = (p, k) => sessionMap.get(paneKey(p, k));
@@ -207,7 +209,7 @@ function nav() {
     prompts: p.prompts.length,
     activity: [...sessionMap.values()].filter((s) => s.live).length,
   };
-  for (const k of ['activity', 'pulls', 'shell', 'notes', 'tasks', 'prompts']) {
+  for (const k of ['activity', 'floor', 'pulls', 'shell', 'notes', 'tasks', 'prompts']) {
     const b = make(
       'button',
       { class: 'tool-btn ' + (front(p) === k ? 'on' : '') },
@@ -225,7 +227,7 @@ function nav() {
 function titleLabel(p, k) {
   return agents.includes(k)
     ? titleSlug(p) + '  —  ' + k
-    : k === 'activity'
+    : k === 'activity' || k === 'floor'
       ? names[k]
       : p.name + '  —  ' + names[k];
 }
@@ -279,6 +281,7 @@ function ensurePane(p, k) {
         [
           'Reset position',
           () => {
+            floorZoom.delete(p.id);
             delete p.rects[k];
             p.zoom = '';
             chrome(true);
@@ -312,6 +315,7 @@ function fillPane(p, k) {
   if (k === 'tasks') taskView(p, inner);
   if (k === 'prompts') promptView(p, inner);
   if (k === 'activity') sessionView(inner);
+  if (k === 'floor') floorView(p, inner);
   if (k === 'pulls') pullView(p, inner);
 }
 function bringForward(p, k) {
@@ -330,6 +334,11 @@ function hidePane(p, k, min = false) {
   p.min = p.min.filter((v) => v !== k);
   if (min) p.min.push(k);
   else delete p.rects[k];
+  if (k === 'floor') {
+    const z = floorZoom.get(p.id);
+    floorZoom.delete(p.id);
+    if (z && !p.zoom && p.visible.includes(z)) p.zoom = z;
+  }
   if (p.id === S.current) chrome();
   save();
 }
@@ -349,6 +358,9 @@ function reveal(k, focus = true) {
   p.min = p.min.filter((v) => v !== k);
   p.visible = p.visible.filter((v) => v !== k);
   p.visible.push(k);
+  // Showing any other window is a layout choice the floor must not undo later.
+  if (k !== 'floor') floorZoom.delete(p.id);
+  else if (p.zoom && p.zoom !== k) floorZoom.set(p.id, p.zoom);
   if (p.zoom && p.zoom !== k) p.zoom = '';
   chrome();
   if (k === 'pulls') refreshPull(p);
@@ -362,6 +374,7 @@ function reveal(k, focus = true) {
 function zoom(k) {
   const p = proj();
   k = k || front(p) || 'claude';
+  floorZoom.delete(p.id);
   if (!p.visible.includes(k)) reveal(k, false);
   p.zoom = p.zoom === k ? '' : k;
   chrome(true);
@@ -372,6 +385,7 @@ function arrange(mode) {
   closeDrawer();
   if (mode === 'zoom') return zoom(front(proj()));
   const p = proj();
+  floorZoom.delete(p.id);
   const group =
     mode === 'grid'
       ? terminals.filter((k) => agents.includes(k) || p.visible.includes(k) || running(p, k))
@@ -422,6 +436,12 @@ function geo(p, k, w, h, y) {
     const t = livePair ? h - ph : clamp(innerHeight * 0.323 - y, 0, h - ph);
     const pw = (span - gap) / 2;
     return [(w - span) / 2 + (pw + gap) * i, t, pw, ph];
+  }
+  if (k === 'floor') {
+    // A secondary window over the agents. It never changes the split layout.
+    const pw = Math.min(w * 0.94, 1180),
+      ph = Math.min(h * 0.97, 720);
+    return [(w - pw) / 2, (h - ph) * 0.4, pw, ph];
   }
   const pw = Math.min(w * 0.92, ['activity', 'pulls', 'shell', 'aux', 'coderabbit'].includes(k) ? 812 : 552),
     ph = Math.min(h * 0.96, k === 'activity' ? 540 : 490);
@@ -505,6 +525,7 @@ function chrome(animate = false) {
   drawComposer();
   layout(animate);
   if (p.visible.includes('activity')) fillPane(p, 'activity');
+  if (p.visible.includes('floor')) syncFloor(getPane(p, 'floor'));
 }
 function dragPane(e, p, k, resizing) {
   if (small() || e.button !== 0 || p.zoom || e.target.closest('button')) return;
@@ -539,6 +560,7 @@ function dragPane(e, p, k, resizing) {
     handle.onpointermove = null;
     handle.onlostpointercapture = null;
     if (!moved || !width || !height) return;
+    floorZoom.delete(p.id);
     p.rects[k] = next.map((n, i) => n / (i % 2 ? height : width));
     layout();
     save();

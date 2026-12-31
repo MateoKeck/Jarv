@@ -4,7 +4,7 @@ const agents = ['claude', 'codex'];
 const namedCLIs = [...agents, 'coderabbit'];
 const terminals = [...namedCLIs, 'shell', 'aux'];
 const appViews = ['station', 'jarvis', 'health', 'markets', 'creator'];
-const kinds = [...terminals, 'notes', 'tasks', 'prompts', 'activity', 'pulls'];
+const kinds = [...terminals, 'notes', 'tasks', 'prompts', 'activity', 'pulls', 'floor'];
 const targets = [...agents, 'both'];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
 const two = (n) => String(n).padStart(2, '0');
@@ -72,6 +72,7 @@ const defaultGoals = { steps: 8000, minutes: 30, energy: 500 };
 const inNode = typeof module !== 'undefined' && !!module.exports;
 const Market = (inNode ? require('./market-model.js') : makeMarket)({ dayKey, isDay, shiftDay });
 const Reels = (inNode ? require('./reel-model.js') : makeReels)({ validId });
+const Floor = (inNode ? require('./floor-model.js') : makeFloor)();
 const Creator = (inNode ? require('./creator-model.js') : makeCreator)({
   Reels,
   uid,
@@ -175,12 +176,12 @@ function checkProject(p) {
       throw Error('Invalid saved prompt');
     return { text: m.text, target: m.target };
   });
-  const visible = Array.isArray(p.visible)
-    ? [...new Set(p.visible)].filter((k) => kinds.includes(k))
-    : ['codex', 'claude'];
-  const min = Array.isArray(p.min)
-    ? [...new Set(p.min)].filter((k) => kinds.includes(k) && !visible.includes(k))
-    : [];
+  const listed = Array.isArray(p.visible) ? [...new Set(p.visible)].filter((k) => kinds.includes(k)) : null;
+  // The agent floor only opens on request. A restored desktop keeps it minimized.
+  const visible = listed ? listed.filter((k) => k !== 'floor') : ['codex', 'claude'];
+  const min = [
+    ...new Set([...(Array.isArray(p.min) ? p.min : []), ...(listed?.includes('floor') ? ['floor'] : [])]),
+  ].filter((k) => kinds.includes(k) && !visible.includes(k));
   const rects = {};
   for (const k of kinds) {
     const r = p.rects?.[k];
@@ -521,6 +522,19 @@ function extractTask(text, today = dayKey(), now = new Date()) {
   }
   return { title: s, due, time };
 }
+// "in Road to Rome to run the tests" names a workspace before the instruction.
+// The longest matching workspace name wins, so names may contain "to", ":" or ",".
+function addressed(body, names) {
+  const m = String(body).match(/^in\s+([\s\S]+)$/i);
+  if (!m) return null;
+  let best = null;
+  for (const name of names) {
+    if (m[1].slice(0, name.length).toLowerCase() !== name.toLowerCase()) continue;
+    const rest = m[1].slice(name.length).match(/^(?:,? to|:|,)\s+(\S[\s\S]*)$/i);
+    if (rest && (!best || name.length > best.name.length)) best = { name, ask: rest[1] };
+  }
+  return best;
+}
 function parseCommand(text, today = dayKey()) {
   const t = text
     .trim()
@@ -639,7 +653,9 @@ if (typeof module !== 'undefined' && module.exports)
     Market,
     Creator,
     Reels,
+    Floor,
     targetProgress,
     extractTask,
     parseCommand,
+    addressed,
   };

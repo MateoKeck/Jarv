@@ -37,6 +37,7 @@ const names = {
   tasks: 'Tasks',
   prompts: 'Prompts',
   activity: 'All sessions',
+  floor: 'Agent floor',
   pulls: 'Pull requests',
   both: 'Both agents',
 };

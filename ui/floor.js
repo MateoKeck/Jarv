@@ -1,0 +1,619 @@
+'use strict';
+// Agent floor: a secondary Coding Station window that shows every terminal as a desk.
+// It reads sessionMap and never sends anything by itself. Paste puts text in the
+// terminal input, and only the Press Return button sends a Return key.
+const floorDrafts = new Map();
+const floorTilt = 48;
+let floorPick = '',
+  floorFilter = 'all',
+  floorCam = { x: 0, y: 0 },
+  floorLaunch = null,
+  floorLayout = null;
+
+const floorKey = (p, k) => p.id + ':' + k;
+const floorDesk = (key) => {
+  const [pid, k] = key.split(':');
+  return { p: S.projects.find((x) => x.id === pid), k };
+};
+function floorLookup(pid, k) {
+  if (!mac) {
+    if (!agents.includes(k)) return undefined;
+    return Floor.simulated(pid, k);
+  }
+  const s = sessionMap.get(pid + ':' + k);
+  return (
+    s && {
+      live: s.live,
+      last: s.last,
+      started: s.started,
+      stopped: s.stopped,
+      exit: s.exit,
+      writer: s.writer,
+    }
+  );
+}
+function floorPlan() {
+  return Floor.plan(
+    S.projects.map(({ id, name, hue }) => ({ id, name, hue })),
+    floorLookup,
+    { filter: floorFilter, current: S.current, now: Date.now() }
+  );
+}
+function floorShape(layout) {
+  return (
+    layout.width +
+    'x' +
+    layout.depth +
+    '|' +
+    layout.rows.map((r) => r.id + '/' + r.hue + '/' + r.name + '=' + r.desks.map((d) => d.k).join()).join('|')
+  );
+}
+// Sample lines for the labeled browser simulation.
+function sampleLines(p, k) {
+  const s = samples[p.seed] || samples.other;
+  return k === 'claude' ? [s.lead, ...s.list] : [s.review, ...s.code.split('\n')];
+}
+function floorTail(p, k, max = 12) {
+  if (!mac) return sampleLines(p, k).join('\n');
+  const s = session(p, k);
+  return s ? screenText(s, max) : '';
+}
+function floorBubble(p, d) {
+  if (!mac) {
+    const lines = sampleLines(p, d.k);
+    return lines[Math.floor(Date.now() / 4000) % lines.length];
+  }
+  if (d.state === 'idle' || d.state === 'starting') return '';
+  const s = session(p, d.k);
+  return s ? Floor.lastLine(screenText(s, 6), 64) : '';
+}
+
+function floorView(p, el) {
+  if (!$('.floorApp', el)) buildFloor(el);
+  syncFloor(el, true);
+}
+function buildFloor(el) {
+  el.innerHTML =
+    '<div class="floorApp' +
+    (mac ? '' : ' simulated') +
+    '" style="--tilt:' +
+    floorTilt +
+    'deg">' +
+    '<div class="floorHead"><div class="floorCounts"></div>' +
+    (mac ? '' : '<span class="floorSim">' + ico('sample') + 'Simulation</span>') +
+    '<span class="stretch"></span>' +
+    '<div class="floorFilter" role="group" aria-label="Workspaces on the floor">' +
+    '<button type="button" data-filter="all">All</button><button type="button" data-filter="active">Active</button></div>' +
+    '<button type="button" class="secondary floorReset" hidden>' +
+    ico('overlap') +
+    'Whole floor</button>' +
+    '<button type="button" class="secondary floorStartAll"></button></div>' +
+    '<div class="floorBody"><div class="floorView" tabindex="-1">' +
+    '<div class="room"><div class="plane"></div></div>' +
+    '<div class="boss" aria-hidden="true"><span class="bossDesk"><i class="mug"></i><i class="bossPlant"></i><i class="bossLamp"></i></span><span class="bossChair"></span></div>' +
+    '<p class="floorHint"></p></div>' +
+    '<aside class="inspector" aria-label="Agent details"></aside></div></div>';
+  const app = $('.floorApp', el),
+    view = $('.floorView', app);
+  $$('[data-filter]', app).forEach(
+    (b) =>
+      (b.onclick = () => {
+        floorFilter = b.dataset.filter;
+        floorCam = floorPick ? floorCam : { x: 0, y: 0 };
+        syncFloor(el, true);
+      })
+  );
+  on('.floorReset', () => floorSelect(''), app);
+  on(
+    '.floorStartAll',
+    () => {
+      const p = proj();
+      if (!mac) return macGuide();
+      if (agents.every((k) => running(p, k))) return arrange('split');
+      return launchDialog(p, agents);
+    },
+    app
+  );
+  view.addEventListener(
+    'wheel',
+    (e) => {
+      if (!floorLayout || e.ctrlKey) return;
+      e.preventDefault();
+      const far = floorLayout.rows.length ? floorLayout.rows[0].y - floorLayout.rows.at(-1).y : 0;
+      const wide = floorLayout.width / 2;
+      floorCam = {
+        x: clamp(floorCam.x - e.deltaX * 0.8, -wide, wide),
+        // Scrolling down walks toward the back of the room.
+        y: clamp(floorCam.y + e.deltaY * 0.8, 0, far),
+      };
+      placeCamera(app);
+    },
+    { passive: false }
+  );
+  view.addEventListener('click', (e) => {
+    if (!e.target.closest('.desk') && floorPick) floorSelect('');
+  });
+  app.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && floorPick && !e.target.closest('textarea')) {
+      e.preventDefault();
+      e.stopPropagation();
+      floorSelect('');
+    }
+  });
+  new ResizeObserver(() => fitRoom(app)).observe(view);
+}
+function buildPlane(plane, layout) {
+  plane.style.width = layout.width + 'px';
+  plane.style.height = layout.depth + 'px';
+  plane.style.left = -layout.width / 2 + 'px';
+  let html =
+    '<div class="wall"><span class="pane"></span><span class="pane"></span><span class="pane"></span>' +
+    '<span class="neon">agent floor</span></div>';
+  const lines = [...new Set(layout.rows.map((r) => r.y))];
+  lines.forEach((y, i) => {
+    html +=
+      '<div class="plant" style="left:' +
+      (layout.width - 44) +
+      'px;top:' +
+      (y - 30 - (i % 2) * 120) +
+      'px"><span class="stand"></span></div>';
+  });
+  for (const r of layout.rows) {
+    const xs = r.desks.map((d) => d.x);
+    const left = Math.min(...xs) - 112,
+      right = Math.max(...xs) + 112;
+    html +=
+      '<div class="rug hue' +
+      r.hue +
+      '" style="left:' +
+      left +
+      'px;top:' +
+      (r.y - 196) +
+      'px;width:' +
+      (right - left) +
+      'px"></div>' +
+      '<div class="sign" style="left:' +
+      (left - 14) +
+      'px;top:' +
+      (r.y - 60) +
+      'px"><span class="stand">' +
+      chip(r.hue) +
+      '<b class="trunc">' +
+      esc(r.name) +
+      '</b></span></div>' +
+      r.desks
+        .map(
+          (d) =>
+            '<button type="button" class="desk k-' +
+            d.k +
+            '" data-key="' +
+            d.key +
+            '" style="left:' +
+            d.x +
+            'px;top:' +
+            d.y +
+            'px"><span class="stand"><span class="bubble"><span></span></span>' +
+            '<span class="monitor"><span class="screen"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>' +
+            '<span class="tabletop"><i class="lamp"></i></span>' +
+            '<span class="worker"><span class="head"></span><span class="torso"></span><span class="arm l"></span><span class="arm r"></span></span>' +
+            '<span class="chair"></span>' +
+            '<span class="plate">' +
+            ico(d.k) +
+            '<span><b>' +
+            names[d.k] +
+            '</b><small></small></span></span></span></button>'
+        )
+        .join('');
+  }
+  if (!layout.rows.length) html += '<div class="emptyFloor">No workspaces match this filter.</div>';
+  plane.innerHTML = html;
+  for (const b of $$('.desk', plane)) {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      floorSelect(b.dataset.key);
+    };
+    b.ondblclick = () => attempt(() => floorOpen(b.dataset.key));
+  }
+}
+function syncFloor(el = getPane(proj(), 'floor'), force = false) {
+  const app = el && $('.floorApp', el);
+  if (!app || el.hidden || S.area !== 'station') return;
+  const layout = floorPlan();
+  floorLayout = layout;
+  const desks = layout.rows.flatMap((r) => r.desks);
+  if (floorPick && !desks.some((d) => d.key === floorPick)) {
+    floorPick = '';
+    floorCam = { x: 0, y: 0 };
+  }
+  const plane = $('.plane', app),
+    shape = floorShape(layout);
+  if (force || plane.dataset.shape !== shape) {
+    buildPlane(plane, layout);
+    plane.dataset.shape = shape;
+  }
+  for (const d of desks) {
+    const b = $('.desk[data-key="' + d.key + '"]', plane),
+      p = floorDesk(d.key).p;
+    if (!b || !p) continue;
+    const cls =
+      'desk k-' +
+      d.k +
+      ' ' +
+      d.state +
+      (d.check ? ' check' : '') +
+      (d.key === floorPick ? ' picked' : '') +
+      (floorPick && d.key !== floorPick ? ' dim' : '');
+    if (b.className !== cls) b.className = cls;
+    const label = (mac ? '' : 'Sample · ') + d.label;
+    b.setAttribute(
+      'aria-label',
+      names[d.k] + ' in ' + p.name + ' · ' + label + (d.mode ? ' · ' + d.mode : '')
+    );
+    b.title = names[d.k] + ' · ' + p.name + ' · ' + label;
+    b.setAttribute('aria-pressed', String(d.key === floorPick));
+    setIn($('.plate small', b), d.short);
+    const line = floorBubble(p, d);
+    setIn($('.bubble span', b), line);
+    $('.bubble', b).classList.toggle('has', !!line);
+  }
+  const c = Floor.tally(layout);
+  const parts = [
+    ['working', c.working, 'working'],
+    ['starting', c.starting, 'starting'],
+    ['quiet', c.quiet, 'quiet'],
+    ['ended', c.ended + c.failed, 'ended'],
+    ['idle', c.idle, 'not running'],
+  ].filter(([key, n]) => n || key === 'working' || key === 'idle');
+  const counts = parts
+    .map(([key, n, text]) => '<span class="fc ' + key + '"><i></i>' + n + ' ' + text + '</span>')
+    .join('');
+  const box = $('.floorCounts', app);
+  if (box.innerHTML !== counts) box.innerHTML = counts;
+  $$('[data-filter]', app).forEach((b) =>
+    b.setAttribute('aria-pressed', String(b.dataset.filter === floorFilter))
+  );
+  const startAll = $('.floorStartAll', app),
+    both = mac && agents.every((k) => running(proj(), k));
+  const want = mac ? (both ? 'Open terminals' : 'Start agents') : 'Get the Mac app';
+  if (startAll.textContent !== want) buttonLabel(startAll, mac ? (both ? 'split' : 'play') : 'laptop', want);
+  setIn(
+    $('.floorHint', app),
+    floorPick
+      ? ''
+      : mac
+        ? 'Select a desk to see its output and give it instructions. Scroll to walk the floor.'
+        : 'Sample agents show how the floor works. Nothing runs in the browser.'
+  );
+  $('.floorReset', app).hidden = !floorPick && !floorCam.x && !floorCam.y;
+  fitRoom(app);
+  placeCamera(app);
+  drawInspector(app);
+}
+function setIn(el, text) {
+  if (el && el.textContent !== text) el.textContent = text;
+}
+// Measure the projected floor once per size and shape, then scale it to fit
+// above the boss's desk. Walking with the scroll wheel reaches any clipped rows.
+function fitRoom(app) {
+  const view = $('.floorView', app),
+    room = $('.room', app),
+    plane = $('.plane', app);
+  if (!floorLayout || !view.clientWidth) return;
+  const w = view.clientWidth,
+    h = view.clientHeight,
+    key = plane.dataset.shape + '@' + w + 'x' + h;
+  if (app.dataset.fit === key) return;
+  app.dataset.fit = key;
+  const bottom = Math.round(h * 0.15);
+  room.style.bottom = bottom + 'px';
+  const before = plane.style.transform;
+  plane.style.transition = room.style.transition = 'none';
+  plane.style.transform = 'rotateX(' + floorTilt + 'deg)';
+  room.style.transform = 'none';
+  // Perspective makes the projected size nonlinear in the scale, so refine twice.
+  const v = view.getBoundingClientRect(),
+    wall = $('.wall', plane);
+  let scale = 1;
+  for (let i = 0; i < 3; i++) {
+    room.style.transform = 'scale(' + scale + ')';
+    const r = plane.getBoundingClientRect(),
+      top = Math.min(r.top, wall.getBoundingClientRect().top);
+    scale = clamp(
+      scale *
+        Math.min(
+          (v.width * 0.96) / Math.max(1, r.width),
+          (v.bottom - bottom - v.height * 0.02 - v.top) / Math.max(1, r.bottom - top)
+        ),
+      0.3,
+      1.1
+    );
+  }
+  app.dataset.scale = scale.toFixed(3);
+  plane.style.transform = before;
+  zoomRoom(app);
+  void plane.offsetWidth;
+  plane.style.transition = room.style.transition = '';
+}
+// A selected desk comes closer. The fitted scale stays the same.
+function zoomRoom(app) {
+  const room = $('.room', app);
+  room.style.transform = 'scale(' + (Number(app.dataset.scale || 1) * (floorPick ? 1.8 : 1)).toFixed(3) + ')';
+}
+function placeCamera(app) {
+  const plane = $('.plane', app);
+  plane.style.transform =
+    'rotateX(' + floorTilt + 'deg) translate3d(' + floorCam.x + 'px,' + floorCam.y + 'px,0)';
+  zoomRoom(app);
+  $('.floorReset', app).hidden = !floorPick && !floorCam.x && !floorCam.y;
+}
+function floorSelect(key) {
+  stopCaptureFor();
+  floorPick = key;
+  floorCam = key && floorLayout ? Floor.focus(floorLayout, key) : { x: 0, y: 0 };
+  syncFloor();
+  if (key) $('.inspector textarea', getPane(proj(), 'floor'))?.focus({ preventScroll: true });
+}
+function stopCaptureFor() {
+  if (commandCapture?.field) stopCapture();
+}
+function floorOpen(key) {
+  const { p, k } = floorDesk(key);
+  if (!p) return;
+  switchWorkspace(p.id);
+  reveal(k);
+}
+
+function drawInspector(app) {
+  const box = $('.inspector', app);
+  const { p, k } = floorPick ? floorDesk(floorPick) : {};
+  app.classList.toggle('inspecting', !!p);
+  if (!p) {
+    if (box.dataset.key) {
+      box.dataset.key = '';
+      box.replaceChildren();
+    }
+    return;
+  }
+  const d = floorLayout.rows.flatMap((r) => r.desks).find((v) => v.key === floorPick);
+  if (box.dataset.key !== floorPick) {
+    box.dataset.key = floorPick;
+    box.dataset.live = '';
+    box.innerHTML = inspectorMarkup(p, k);
+    bindInspector(box, p, k);
+    $('.inspTail', box).dataset.stick = '1';
+  }
+  const s = mac ? session(p, k) : null;
+  // A launch prompt that ran at start no longer needs to wait in the box.
+  if (floorLaunch?.key === floorPick && s?.live) {
+    const area = $('textarea', box);
+    if (s.prompt && s.prompt === floorLaunch.text && area) {
+      area.value = '';
+      floorDrafts.delete(floorPick);
+    }
+    floorLaunch = null;
+  }
+  const state = $('.inspState', box);
+  state.className = 'inspState ' + d.state + (d.check ? ' check' : '');
+  setIn($('.inspLabel', box), (mac ? '' : 'Sample · ') + d.label);
+  setIn($('.inspMode', box), d.mode || (mac ? 'Not started' : 'Simulated'));
+  setIn($('.inspTime', box), d.runtime || '—');
+  setIn($('.inspFolder', box), mac ? (folders[p.id] ? titleSlug(p) : 'Not chosen') : 'Preview');
+  const goal = $('.inspGoal', box);
+  goal.hidden = !s?.prompt;
+  if (s?.prompt) setIn($('pre', goal), s.prompt);
+  const tail = $('.inspTail', box);
+  const text = floorTail(p, k) || (mac ? 'No output yet.' : '');
+  if (tail.textContent !== text) {
+    // Follow new output unless the person scrolled up to read.
+    const end = tail.dataset.stick || tail.scrollTop + tail.clientHeight >= tail.scrollHeight - 4;
+    tail.textContent = text;
+    if (end) tail.scrollTop = tail.scrollHeight;
+  }
+  tail.dataset.stick = '';
+  const live = mac ? (s?.live ? 'live' : s ? 'ended' : 'none') : 'sim';
+  if (box.dataset.live !== live) {
+    box.dataset.live = live;
+    drawActions(box, p, k, live);
+  }
+}
+function inspectorMarkup(p, k) {
+  const rabbit = k === 'coderabbit';
+  return (
+    '<header class="inspHead">' +
+    ico(k) +
+    '<div class="inspName"><b>' +
+    names[k] +
+    '</b><small class="trunc">' +
+    esc(p.name) +
+    '</small></div>' +
+    iconbtn('close', 'Close agent details', 'inspClose') +
+    '</header><div class="inspScroll">' +
+    '<div class="inspState"><i></i><span class="inspLabel"></span></div>' +
+    '<dl class="inspFacts"><div><dt>Mode</dt><dd class="inspMode"></dd></div>' +
+    '<div><dt>Running for</dt><dd class="inspTime"></dd></div>' +
+    '<div><dt>Folder</dt><dd class="inspFolder trunc"></dd></div></dl>' +
+    '<div class="inspGoal" hidden><h3>Launch prompt</h3><pre class="lines"></pre></div>' +
+    '<h3 class="inspTitle">' +
+    (mac ? 'Recent output' : 'Sample output') +
+    iconbtn('copy', 'Copy recent output', 'copyTail') +
+    '</h3><pre class="inspTail lines"></pre>' +
+    (rabbit
+      ? '<p class="subtext">CodeRabbit reviews uncommitted changes once and exits. Start it again after new edits.</p></div>'
+      : '</div><div class="instruct"><label class="field"><span>Instruction for ' +
+        names[k] +
+        '</span><textarea class="edit" rows="3" maxlength="24000" spellcheck="false" placeholder="Tell ' +
+        names[k] +
+        ' what to do next…"></textarea></label>' +
+        '<div class="instructBar">' +
+        iconbtn('dictation', 'Dictate an instruction', 'floorMic') +
+        (agents.includes(k) ? iconbtn('bookmark', 'Use or save a prompt', 'floorSaved') : '') +
+        '<span class="stretch"></span><button type="button" class="secondary pressReturn">⏎ Press Return</button>' +
+        '<button type="button" class="primary floorGo"></button></div>' +
+        '<p class="subtext instructHelp"></p></div>') +
+    '<footer class="inspFoot"><button type="button" class="mutelink openTerm">' +
+    ico('shell') +
+    'Open terminal</button><span class="stretch"></span><button type="button" class="mutelink startStop"></button></footer>'
+  );
+}
+function bindInspector(box, p, k) {
+  const key = floorKey(p, k),
+    area = $('textarea', box);
+  on('.inspClose', () => floorSelect(''), box);
+  on('.copyTail', () => copy(floorTail(p, k, 60) || ' '), box);
+  on('.openTerm', () => floorOpen(key), box);
+  if (!area) return;
+  area.value = floorDrafts.get(key) || '';
+  area.oninput = () => {
+    if (area.value) floorDrafts.set(key, area.value);
+    else floorDrafts.delete(key);
+  };
+  area.onkeydown = (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing) {
+      e.preventDefault();
+      $('.floorGo', box).click();
+    }
+  };
+  on('.floorMic', () => captureToggle('station', area), box);
+  on('.floorSaved', (btn) => savedMenu(btn, p, k, area), box);
+  on('.pressReturn', () => floorReturn(p, k), box);
+  on(
+    '.floorGo',
+    () => {
+      const live = box.dataset.live;
+      if (live === 'sim') return floorSave(p, k, area);
+      if (live === 'live') return floorPaste(p, k, area);
+      return floorStart(p, k, area.value.trim());
+    },
+    box
+  );
+}
+function drawActions(box, p, k, live) {
+  const go = $('.floorGo', box),
+    ret = $('.pressReturn', box),
+    help = $('.instructHelp', box),
+    end = $('.startStop', box),
+    shell = !agents.includes(k) && k !== 'coderabbit';
+  if (go) {
+    if (live === 'sim') buttonLabel(go, 'bookmark', 'Save to Prompts');
+    else if (live === 'live') buttonLabel(go, 'both', 'Paste');
+    else buttonLabel(go, 'play', 'Start ' + names[k]);
+    go.hidden = live === 'sim' && shell;
+    ret.hidden = live !== 'live';
+    help.textContent =
+      live === 'sim'
+        ? 'This is a simulation. Agents run in the Mac app. Save your instruction to use it there.'
+        : live === 'live'
+          ? 'Paste puts your text in the terminal input. Read the output, then choose Press Return.'
+          : shell
+            ? 'Start a login shell in this workspace folder, then paste commands.'
+            : 'Review the folder and role before starting. You can run this instruction at launch.';
+  }
+  end.hidden = live === 'sim' || (live === 'none' && !!go);
+  if (live === 'live') {
+    buttonLabel(end, 'stop', 'Stop session');
+    end.onclick = () => attempt(() => stopDialog(p, k));
+  } else {
+    buttonLabel(end, live === 'ended' ? 'reset' : 'play', live === 'ended' ? 'Start again' : 'Start');
+    end.onclick = () => attempt(() => floorStart(p, k, $('textarea', box)?.value.trim() || ''));
+  }
+}
+function savedMenu(btn, p, k, area) {
+  const list = p.prompts.filter((m) => m.target === k || m.target === 'both').slice(0, 12);
+  const text = area.value.trim();
+  menu(btn, [
+    p.name + ' prompts',
+    ...list.map((m) => [
+      m.text.split('\n')[0].slice(0, 72),
+      () => {
+        area.value = m.text;
+        area.oninput();
+        area.focus();
+      },
+      'bookmark',
+      m.target === 'both' ? 'Both' : '',
+    ]),
+    ...(list.length ? [] : [['No saved prompts for ' + names[k], null, 'bookmark']]),
+    null,
+    ['Save this instruction', text ? () => savePrompt(p, text, k) : null, 'noteadd'],
+  ]);
+}
+function floorSave(p, k, area) {
+  if (!agents.includes(k)) return macGuide();
+  savePrompt(p, area.value, k);
+  area.value = '';
+  area.oninput();
+}
+function floorPaste(p, k, area) {
+  const s = session(p, k),
+    text = area.value.trim();
+  if (!s?.live) throw Error(names[k] + ' is not running in ' + p.name + '.');
+  if (!text) throw Error('Write an instruction first.');
+  if (!safePrompt(text)) throw Error('Remove terminal control characters and tabs before pasting.');
+  if (!s.term.modes.bracketedPasteMode)
+    return sheet(
+      'Check the terminal',
+      '<p>Finish sign-in and any trust dialogs in ' +
+        esc(names[k]) +
+        ' first. Pasting requires the CLI to enable bracketed paste. You can also copy the text and paste it yourself.</p>',
+      [
+        cancel,
+        [
+          'Copy text',
+          () => {
+            hideSheet();
+            return copy(text);
+          },
+          'primary',
+        ],
+      ]
+    );
+  // No Return key is sent here, even when the text spans lines.
+  s.term.paste(text);
+  area.value = '';
+  area.oninput();
+  toast('Pasted into ' + names[k] + ' in ' + p.name + '. Nothing runs until you press Return.', 5200);
+}
+async function floorReturn(p, k) {
+  const s = session(p, k);
+  if (!s?.live) throw Error('This terminal has ended.');
+  await api('input', { id: s.id, text: '\r' });
+  toast('Pressed Return in ' + names[k] + ' · ' + p.name);
+}
+function floorStart(p, k, text) {
+  if (!mac) return macGuide();
+  floorLaunch = text ? { key: floorKey(p, k), text } : null;
+  // Launches always happen in the current workspace, so the floor follows.
+  if (p !== proj()) {
+    switchWorkspace(p.id);
+    reveal('floor', false);
+  }
+  return launchDialog(p, [k], agents.includes(k) ? text : '');
+}
+// Jarvis: open the floor on one agent with a draft. Nothing is pasted.
+// An unsent instruction moves to Prompts first, as with the shared bar.
+function floorAsk(p, k, text) {
+  const key = floorKey(p, k),
+    draft = text.trim().slice(0, 24000),
+    earlier = (floorDrafts.get(key) || '').trim();
+  const apply = () => {
+    hideSheet();
+    reveal('floor', false);
+    floorFilter = 'all';
+    if (draft) floorDrafts.set(key, draft);
+    const box = $('.inspector', getPane(proj(), 'floor'));
+    if (box) box.dataset.key = '';
+    floorSelect(key);
+    toast('Draft ready for ' + names[k] + ' in ' + p.name + '. Nothing sent.');
+  };
+  if (earlier && draft && earlier !== draft)
+    return ask(
+      'Keep your current instruction?',
+      'Your unsent instruction for ' + names[k] + ' in ' + p.name + ' will move to Prompts first.',
+      'Save and continue',
+      () => {
+        savePrompt(p, earlier, k);
+        apply();
+      }
+    );
+  apply();
+}
