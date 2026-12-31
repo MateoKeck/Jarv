@@ -8,7 +8,7 @@ Five apps share one Mac installation and a planner. Open any of them without the
 | [Jarvis](https://jarv-mk.coderabbit-0540.chatgpt.site/#jarvis) | Open the [Daily brief](https://jarv-mk.coderabbit-0540.chatgpt.site/#brief), find time, plan a week or save a memory | Use Apple Calendar, Mac notifications, local voice and optional Daybook |
 | [Health](https://jarv-mk.coderabbit-0540.chatgpt.site/#health) | Log activity, import a summary and compare daily targets | Import the Apple Health ZIP directly |
 | [Market Desk](https://jarv-mk.coderabbit-0540.chatgpt.site/#markets) | Paste daily readings, compare with SPY and prepare a call sheet | Request Treasury yields, crypto closes and US stock or ETF prices |
-| [Creator Studio](https://jarv-mk.coderabbit-0540.chatgpt.site/#creator) | Draft captions, plan posts, preview timed cuts, retouch photos and log analytics | Export a vertical MP4 or approve a paid photo edit |
+| [Creator Studio](https://jarv-mk.coderabbit-0540.chatgpt.site/#creator) | Draft captions, plan posts, preview timed cuts, retouch photos, save vibe notes and log analytics | Export a vertical MP4, generate a photo or approve a paid photo edit |
 
 Bookmark an app link for a separate tab. Use the top-left app menu → **Show all apps** to return to the desktop. Health and Market Desk open on your records, even with an empty history. Use **View example** or **View simulation** to explore. Example days, market simulations and sample agent replies are labeled. They do not describe your activity or current prices.
 
@@ -140,13 +140,32 @@ The code belongs to the current timeline. After changing it or restarting Jarv, 
 
 Choose **New photo** and select an image. Try “warmer, brighter, crop 4:5” or enable **Heal a spot**, zoom in and tap a small mark. **Save PNG** writes a copy with a maximum edge of 2,048 pixels. In the browser, verify that the named PNG downloaded before choosing **I saved the file**. Choose **Keep editing** if the download failed. Save before quitting or reloading. Photo edits remain in memory until exported.
 
-For a larger change such as removing a person, open **AI edit options** on the Mac. Describe the change and optionally paint the area to edit. The selection protects the surrounding pixels in the result. Approving **Send once** uploads the **whole working photo**, prompt and optional mask to OpenAI. It bills your API project. The key is entered in a native dialog and used for one request. Inspect the result before keeping it. Local edits need no key.
+For a larger change such as removing a person, open **AI edit options** on the Mac. Describe the change and optionally paint the area to edit. The selection protects the surrounding pixels in the result. Approving **Send once** uploads the **whole working photo**, prompt and optional mask to OpenAI. It bills your API project. Inspect the result before keeping it. Local edits need no key.
+
+Every paid OpenAI request in Creator Studio opens its own native dialog. Enter your API key there. Check **Keep in memory until Jarv quits** to skip re-entering it for later requests. Jarv never writes the key to disk. Choose **Forget key** in a later dialog, or quit Jarv, to clear it.
+
+### Set your vibe
+
+**My vibe** holds short notes on what you want your feed to give off, such as mood, color and light, framing, subjects, caption voice and what to avoid. Generated photos and caption requests use them as a guide, not a template. Write them yourself or learn them from posts you like.
+
+- On the Mac, choose **Choose screenshots** and select up to 8 screenshots of posts you like. Jarv resizes them to 1,024 pixels and drops their metadata, then asks you to approve one paid OpenAI request. The suggested notes appear in the editor. Review them, then **Save notes**. Learning again updates your current notes instead of starting over.
+- In the browser, **Copy request**, paste it into your chat of choice with the screenshots attached, then paste the reply into the notes.
+
+Instagram links can't be read directly, so use screenshots. Vibe notes are included in Creator Studio backups.
+
+### Generate a photo
+
+Choose **Generate photo** on the Creator Studio home page, or **Generate** in a photo project. Describe the shot, pick **Portrait 4:5**, **Square 1:1** or **Story 9:16**, and leave **Use my vibe** on to apply your notes. On the Mac, you can add up to three of your own photos as references so the new one fits the place, light and people. **Review paid request** shows the prompt and the number of references before anything is sent. It bills your OpenAI API project for one image.
+
+The result opens in the photo editor as an unsaved working copy named `AI-generated-` plus the date. Retouch it like any other photo, then **Save PNG**. In the browser, **Copy prompt** for your chat of choice and bring the result back with **Choose photo**.
+
+Instagram asks creators to label realistic AI-generated photos. Turn on its AI label when you post one. Unlabeled realistic AI posts can lose recommendations.
 
 ## Data and updates
 
 - The Mac saves `state.json` and `paths.json` in `~/Library/Application Support/Jarv/`. They are private, plain-text files. Mac notification and calendar preferences live in app defaults. No web server listens for commands.
 - Browser data is local to this site and browser profile. Clearing site data removes it. Saving requires browser storage and Web Locks. Separate tabs can edit different sections. Use the refresh arrow to see newer changes. If both tabs edit the same section, saving pauses in the conflicting tab. Back up its edits before reloading.
-- **Data and backup** exports workspaces, planner, fitness, Market Desk and Creator Studio separately. Health exports include movement targets. Restoring an older records file without targets leaves the current targets alone. Creator backups include drafts, times, analytics, filenames and cuts. Export edited photos separately and keep original videos to relink after reopening. Backups contain readable personal data.
+- **Data and backup** exports workspaces, planner, fitness, Market Desk and Creator Studio separately. Health exports include movement targets. Restoring an older records file without targets leaves the current targets alone. Creator backups include drafts, times, analytics, filenames, cuts and vibe notes. Export edited photos separately and keep original videos to relink after reopening. Backups contain readable personal data.
 - Terminal scrollback is in memory. Any text you save as a prompt, note, handoff draft or memory can persist. CLIs can keep their own histories. Keep passwords, exports, health records and tokens out of Git and shared folders.
 - To update, back up important data, quit Jarv and run the new launcher. If there is an older app in the source folder, move it out first. The launcher checks the local signature, Mac architecture and desktop files before reusing a build. It leaves an older or unrecognized app alone. Replace your copy in Applications after testing the new one. Recheck permissions and Dock shortcuts after a rebuild. Your data stays in Application Support.
 

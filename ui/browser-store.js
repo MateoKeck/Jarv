@@ -6,7 +6,7 @@ const desktopSections = {
   Jarvis: ['plan', 'briefHealth'],
   Health: ['health', 'goals'],
   'Market Desk': ['markets'],
-  'Creator Studio': ['posts'],
+  'Creator Studio': ['posts', 'vibe'],
   Settings: ['name', 'night', 'fold', 'opacity', 'font', 'duration', 'voice'],
 };
 function reconcileTabs(baseline, local, disk, focused) {
@@ -159,7 +159,11 @@ async function exportBrowser(body) {
 function checkBrowserBackup(file) {
   if (file?.schema !== 'jarv.browser.v1' || file.data?.version !== 1)
     throw Error('Choose a Jarv browser backup made with Export all.');
-  const fields = Object.values(desktopSections).flat().concat('area', 'version');
+  // Backups made before vibe notes existed restore with empty notes.
+  const fields = Object.values(desktopSections)
+    .flat()
+    .concat('area', 'version')
+    .filter((k) => k !== 'vibe');
   if (fields.some((k) => !Object.hasOwn(file.data, k))) throw Error('The browser backup is incomplete.');
   const data = readState(file.data);
   checkTargets(file.data.goals);

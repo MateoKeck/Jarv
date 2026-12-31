@@ -117,6 +117,50 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists, Reels }
       return row;
     });
   }
+  // Vibe notes describe the overall style. They guide generated photos and
+  // caption requests without copying any single reference post.
+  const vibeLimit = 2000;
+  const vibeBlank = () => ({ notes: '', updated: 0 });
+  function validateVibe(v) {
+    if (v === undefined) return vibeBlank();
+    if (!v || typeof v !== 'object' || !validText(v.notes, vibeLimit) || !validWhen(v.updated))
+      throw Error('Keep vibe notes under ' + vibeLimit.toLocaleString('en-US') + ' characters.');
+    return { notes: v.notes, updated: v.notes.trim() ? v.updated : 0 };
+  }
+  function vibeRequest(notes = '') {
+    return [
+      'These are Instagram posts I like. Don’t describe each post. Work out the overall vibe I’m going for, so an assistant can create photos and captions that fit my feed without copying any of these posts.',
+      'Write short, plain notes under these headings: Mood · Color and light · Framing · Subjects and settings · Captions and voice · Avoid.',
+      'Keep it under 200 words. Describe the style only. Leave out names, usernames, faces and other identifying details.',
+      notes.trim() ? 'My current notes. Keep what still fits and update the rest.\n' + notes.trim() : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  }
+  const shapes = {
+    portrait: { size: '1088x1360', label: 'Portrait 4:5 · feed' },
+    square: { size: '1024x1024', label: 'Square 1:1' },
+    story: { size: '1152x2048', label: 'Story 9:16' },
+  };
+  const shotLimit = 600;
+  function shotPrompt({ shot = '', notes = '', refs = 0 } = {}) {
+    if (!shot.trim() || !validText(shot, shotLimit))
+      throw Error('Describe the shot in up to ' + shotLimit + ' characters.');
+    if (!Number.isInteger(refs) || refs < 0 || refs > 3) throw Error('Attach up to three reference photos.');
+    return [
+      'Create one realistic photo for my Instagram.',
+      'Shot: ' + shot.trim(),
+      refs
+        ? 'Use the attached photo' +
+          (refs > 1 ? 's' : '') +
+          ' as references for the place, light, colors and people. Make a new photo. Don’t copy one exactly.'
+        : '',
+      notes.trim() ? 'My overall vibe. Use it as a guide, not a template.\n' + notes.trim() : '',
+      'It should look like a real photo, not an illustration. Leave out text, logos, watermarks and borders unless the shot asks for them.',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  }
   function queue(posts, history = false) {
     return posts
       .flatMap((p) =>
@@ -181,6 +225,13 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists, Reels }
     totals,
     summary,
     snapshots,
+    vibeLimit,
+    vibeBlank,
+    validateVibe,
+    vibeRequest,
+    shapes,
+    shotLimit,
+    shotPrompt,
   };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeCreator;

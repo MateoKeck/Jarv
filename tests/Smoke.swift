@@ -89,6 +89,33 @@ extension Desktop {
                 throw Problem("Missing or unexpected multipart field.")
             }
         }
+        let made = PhotoPrompt.generation(prompt: "Test shot", size: "1088x1360", key: placeholder)
+        guard made.url?.absoluteString == "https://api.openai.com/v1/images/generations",
+              made.value(forHTTPHeaderField: "Authorization") == "Bearer " + placeholder,
+              let madeBody = made.httpBody, madeBody.range(of: Data(placeholder.utf8)) == nil,
+              let shot = (try? JSONSerialization.jsonObject(with: madeBody)) as? Payload,
+              shot["model"] as? String == PhotoPrompt.model, shot["size"] as? String == "1088x1360",
+              shot["prompt"] as? String == "Test shot" else {
+            throw Problem("Wrong destination or content for a generated photo.")
+        }
+        let guided = PhotoPrompt.references([bitmap, bitmap], prompt: "Test shot", size: "1024x1024", key: placeholder)
+        let guidedFields = String(decoding: guided.httpBody ?? Data(), as: UTF8.self)
+        guard guided.url?.absoluteString == "https://api.openai.com/v1/images/edits",
+              guidedFields.components(separatedBy: "name=\"image[]\"; filename=\"preview.png\"").count == 3,
+              guidedFields.contains("1024x1024"), !guidedFields.contains("name=\"mask\""),
+              !guidedFields.contains(placeholder) else {
+            throw Problem("Wrong reference photos for a generated photo.")
+        }
+        let learn = PhotoPrompt.learning([bitmap], prompt: "Test vibe", key: placeholder)
+        guard learn.url?.absoluteString == "https://api.openai.com/v1/responses",
+              let learnBody = learn.httpBody, learnBody.range(of: Data(placeholder.utf8)) == nil,
+              let notes = (try? JSONSerialization.jsonObject(with: learnBody)) as? Payload,
+              notes["model"] as? String == PhotoPrompt.textModel, notes["store"] as? Bool == false,
+              let input = notes["input"] as? [Payload], input.count == 1,
+              let parts = input[0]["content"] as? [Payload], parts.count == 2,
+              parts[1]["type"] as? String == "input_image" else {
+            throw Problem("Wrong destination or content for vibe notes.")
+        }
     }
 
     // Synthetic inputs: three seconds of landscape orange without a sound

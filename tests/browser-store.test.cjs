@@ -119,6 +119,19 @@ test('one browser backup keeps settings, targets and related records from all sa
   assert.equal(h.portableBrowserCopy(false).data.markets.sheet, 'Unsaved edit');
 });
 
+test('vibe notes travel in a browser backup and older backups restore with empty notes', async () => {
+  const { tab } = await editors();
+  const c = await tab('creator');
+  c.S.vibe = { notes: 'Mood: easy and sunlit', updated: Date.now() };
+  assert.equal(c.saveBrowserCopy(), true);
+  const file = c.portableBrowserCopy(true);
+  assert.equal(c.checkBrowserBackup(file).vibe.notes, 'Mood: easy and sunlit');
+  delete file.data.vibe;
+  assert.deepEqual(c.checkBrowserBackup(file).vibe, Creator.vibeBlank());
+  file.data.vibe = { notes: 'x'.repeat(Creator.vibeLimit + 1), updated: Date.now() };
+  assert.throws(() => c.checkBrowserBackup(file), /vibe notes/);
+});
+
 test('reject incomplete, ambiguous and future browser backups before replacing anything', async () => {
   const { tab, disk } = await editors();
   const p = await tab('health'),

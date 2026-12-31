@@ -53,6 +53,12 @@ extension Desktop: WKScriptMessageHandlerWithReply {
         case "photoPrompt":
             guard !quitCheck else { throw Problem("Cancel quitting before starting a paid photo edit.") }
             return try await PhotoPrompt.edit(m)
+        case "photoGenerate":
+            guard !quitCheck else { throw Problem("Cancel quitting before starting a paid photo request.") }
+            return try await PhotoPrompt.generate(m)
+        case "vibeLearn":
+            guard !quitCheck else { throw Problem("Cancel quitting before starting a paid request.") }
+            return try await PhotoPrompt.learn(m)
         case "marketKey": return try feeds.key(m.string("action"))
         case "copy":
             let text = try m.string("text", limit: 2 * 1024 * 1024)
