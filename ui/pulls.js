@@ -5,12 +5,12 @@ const validRepo = (s) =>
 
 // A green rollup can include a skipped review or a workflow named CodeRabbit.
 // Only a known completion from the actual GitHub App counts as finished.
+const botName = (name) => /^coderabbit(?:ai)?$/i.test(name || '');
+const botCheck = (j) => j.checkSuite?.app?.slug === 'coderabbitai' && botName(j.name);
 function reviewCoverage(list) {
   const rows = list?.nodes?.filter(Boolean) || [];
   if (list && list.totalCount !== rows.length) return 'Incomplete check list';
-  const jobs = rows.filter(
-    (j) => j.checkSuite?.app?.slug === 'coderabbitai' && /^coderabbit(?:ai)?$/i.test(j.name)
-  );
+  const jobs = rows.filter(botCheck);
   if (!jobs.length) return 'No verified bot check';
   if (jobs.length > 1) return 'Multiple checks · inspect on GitHub';
   const j = jobs[0];
@@ -20,6 +20,23 @@ function reviewCoverage(list) {
     return 'Finished';
   if (j.conclusion === 'SKIPPED' || /skipped/i.test(j.title)) return 'Skipped';
   return 'Review unconfirmed · inspect on GitHub';
+}
+
+function checkCoverage(rollup) {
+  const rows = rollup?.contexts?.nodes?.filter(Boolean) || [];
+  // Honor failures and pending work even if GitHub omitted some check details.
+  if (['FAILURE', 'ERROR'].includes(rollup?.state)) return 'failed';
+  if (['PENDING', 'EXPECTED'].includes(rollup?.state)) return 'pending';
+  if (rollup?.state !== 'SUCCESS' || !rows.length) return 'unknown';
+  if (rollup.contexts.totalCount !== rows.length) return 'partial';
+  // A plain status or workflow named after the reviewer cannot establish
+  // either a verified review or a passing build.
+  const others = rows.filter((j) => !botName(j.name || j.context));
+  if (!others.length)
+    return rows.every((j) => botCheck(j) || botName(j.context)) ? 'review' : 'unconfirmed';
+  const passed = others.filter((j) => j.conclusion === 'SUCCESS' || j.state === 'SUCCESS');
+  if (!passed.length) return 'unconfirmed';
+  return passed.length === others.length ? 'passed' : 'mixed';
 }
 
 const maxLoadedPulls = 240;
@@ -57,14 +74,6 @@ function readPulls(payload, repo, expanded = false) {
         .replaceAll('_', ' '),
     }));
     const total = rollup?.contexts?.totalCount || 0;
-    const state = total > 0 && checks.length ? rollup.state : '';
-    const ci = ['FAILURE', 'ERROR'].includes(state)
-      ? 'failed'
-      : ['PENDING', 'EXPECTED'].includes(state)
-        ? 'pending'
-        : state === 'SUCCESS'
-          ? 'passed'
-          : 'unknown';
     return {
       number: pr.number,
       title: pr.title.slice(0, 220),
@@ -72,7 +81,7 @@ function readPulls(payload, repo, expanded = false) {
       draft: pr.isDraft === true,
       changes: pr.reviewDecision === 'CHANGES_REQUESTED',
       review: reviewCoverage(rollup?.contexts),
-      ci,
+      ci: checkCoverage(rollup),
       checks,
       total,
     };
@@ -131,7 +140,11 @@ const pullsTTL = 5 * 60 * 1000;
 const pullLabels = {
   failed: 'Checks failed',
   pending: 'Checks pending',
-  passed: 'Checks passed',
+  passed: 'Reported checks passed',
+  review: 'CodeRabbit only',
+  mixed: 'Mixed check results',
+  partial: 'Incomplete checks',
+  unconfirmed: 'No other passing check',
   unknown: 'No checks reported',
 };
 function updatePull(p) {
@@ -292,7 +305,7 @@ function pullView(p, host) {
       displayDay(dayKey(new Date(state.at))) +
       ' at ' +
       displayTime(new Date(state.at)) +
-      '. Checks refer to the displayed commit. A passing CodeRabbit check can still have findings.'
+      '. Review completion does not verify a build or resolve findings. Expand the checks on each commit to see which jobs ran.'
   );
   if (!state.rows.length) return;
   const unconfirmed = state.rows.filter((pr) => pr.review !== 'Finished');

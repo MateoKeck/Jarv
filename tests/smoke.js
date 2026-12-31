@@ -85,6 +85,65 @@ async function checkTerminals(project, expected) {
   }
 }
 
+// Exercise the two read-only roles, then restart with each CLI as editor.
+// checkDesktop verifies /bin/echo overrides before any session can launch.
+async function checkPairRestarts(project) {
+  const seen = new Set();
+  for (const [turn, editor] of [null, 'claude', 'codex'].entries()) {
+    const tag = (k) => 'PULSE_' + turn + '_' + k;
+    await Promise.all(agents.map((k) => spawnTerminal(project, k, k === editor, tag(k))));
+    await checkTerminals(project, {
+      claude: ['--permission-mode ' + (editor === 'claude' ? 'default' : 'plan'), tag('claude')],
+      codex: [
+        '--sandbox ' + (editor === 'codex' ? 'workspace-write' : 'read-only'),
+        '--ask-for-approval on-request',
+        tag('codex'),
+      ],
+    });
+    for (const k of agents) {
+      const s = session(project, k);
+      if (!s.id || seen.has(s.id) || s.writer !== (k === editor))
+        throw Error('PTY ' + k + ' wrong identity or role on launch ' + turn);
+      seen.add(s.id);
+      const markers = screenText(s).match(/PULSE_\d+_(?:claude|codex)/g) || [];
+      if (markers.length !== 1 || markers[0] !== tag(k))
+        throw Error('PTY ' + k + ' mixed output on launch ' + turn);
+    }
+  }
+}
+
+// The floor is a secondary window. It reflects real sessions and closes back
+// to the agents as they were. Jarvis drafts an instruction without sending it.
+async function checkFloor(project) {
+  zoom('codex');
+  const before = project.visible.filter((k) => k !== 'floor').join();
+  reveal('floor');
+  const pane = getPane(project, 'floor');
+  if (!pane || pane.hidden || front(project) !== 'floor') throw Error('Floor did not open');
+  syncFloor(pane, true);
+  for (const k of agents) {
+    const desk = $('.desk[data-key="' + project.id + ':' + k + '"]', pane);
+    if (!desk?.classList.contains('ended') || !desk.getAttribute('aria-label').includes('exit 0'))
+      throw Error('Floor desk for ' + k + ' missing its ended state');
+  }
+  floorSelect(project.id + ':codex');
+  if (!$('.inspector .inspTail', pane)?.textContent.includes('PULSE_2_codex'))
+    throw Error('Floor inspector missing output');
+  await askJarvis('Tell Codex in ' + project.name + ' to run the tests');
+  if (front(project) !== 'floor' || $('.inspector textarea', pane)?.value !== 'run the tests')
+    throw Error('Floor draft from Jarvis missing');
+  floorSelect('');
+  closePane(project, 'floor');
+  if (project.visible.join() !== before || project.zoom !== 'codex')
+    throw Error('Closing the floor changed the agent windows');
+  // A window opened in between is a newer layout choice. It stays in front.
+  reveal('floor');
+  reveal('notes');
+  closePane(project, 'floor');
+  if (project.zoom || front(project) !== 'notes') throw Error('Closing the floor restored an outdated zoom');
+  closePane(project, 'notes');
+}
+
 async function checkDesktop() {
   try {
     if (!mac || storageLocked || !window.Terminal || !window.FitAddon) return 'Boot / vendor scripts';
@@ -96,11 +155,8 @@ async function checkDesktop() {
     switchWorkspace(testID);
     if (!folders[testID] || [...agents, 'coderabbit'].some((k) => binaries[k] !== '/bin/echo'))
       return 'Missing test overrides';
-    await Promise.all(agents.map((k) => spawnTerminal(fixture, k, false, 'PULSE_' + k)));
-    await checkTerminals(fixture, {
-      claude: ['--permission-mode plan', 'PULSE_claude'],
-      codex: ['--sandbox read-only', '--ask-for-approval on-request', 'PULSE_codex'],
-    });
+    await checkPairRestarts(fixture);
+    await checkFloor(fixture);
     await askJarvis('open CodeRabbit');
     if (front(fixture) !== 'coderabbit' || session(fixture, 'coderabbit')) return 'Unexpected review launch';
     await spawnTerminal(fixture, 'coderabbit', false, '');

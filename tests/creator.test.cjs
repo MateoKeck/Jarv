@@ -170,3 +170,17 @@ test('local color commands are reviewable and healing changes only pixels inside
   assert.deepEqual(pixels, clean);
   assert.throws(() => repairSpot(pixels, size, size, 0, 0, 80));
 });
+
+test('the brief recovers missed post reminders without reading out the draft', () => {
+  const p = C.create();
+  p.title = 'Private title';
+  p.ig.caption = 'Private caption';
+  p.ig.when = C.time('2027-01-01', '08:15');
+  p.tt.when = C.time('2027-01-03', '12:00');
+  assert.deepEqual(C.briefPlans([p], '2026-12-31'), []);
+  const due = C.briefPlans([p], '2027-01-01');
+  assert.deepEqual(due, [{ ref: 'post.ig.' + p.id, platform: 'Instagram', at: p.ig.when }]);
+  assert.deepEqual(C.briefPlans([p], '2027-01-02'), due);
+  p.ig.posted = p.ig.when;
+  assert.deepEqual(C.briefPlans([p], '2027-01-02'), []);
+});

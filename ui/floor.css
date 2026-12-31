@@ -1,0 +1,1101 @@
+/* Jarvis keeps both agent shortcuts together at the end of its tile header. */
+.hudtile header .iconbutton + .iconbutton {
+  margin-left: 0;
+}
+/* Agent floor. Desks stand on a tilted floor seen from behind the boss's chair.
+   The art is drawn with CSS only. Motion stops for reduced-motion settings. */
+.win.floor {
+  --accent: var(--mint);
+}
+.floorApp {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.floorHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  background: rgb(0 0 0 / 0.08);
+}
+.floorCounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  font: 0.8rem var(--mono);
+  color: var(--soft);
+}
+.fc {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  white-space: nowrap;
+}
+.fc i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #8d8b93;
+}
+.fc.working i {
+  background: #7ee2a8;
+  box-shadow: 0 0 8px #7ee2a8;
+}
+.fc.starting i {
+  background: #8fb6ff;
+}
+.fc.quiet i {
+  background: #f2cf86;
+}
+.fc.ended i {
+  background: #e7e2dc;
+}
+.floorSim {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: 1rem;
+  color: #2a2117;
+  background: #f6d7a3;
+}
+.floorSim .ico {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.floorFilter {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.07);
+  border: 1px solid rgb(255 255 255 / 0.1);
+}
+.floorFilter button {
+  padding: 0.25rem 0.62rem;
+  font-size: 0.8rem;
+  color: var(--mute);
+}
+.floorFilter button[aria-pressed='true'] {
+  background: rgb(255 255 255 / 0.16);
+  color: white;
+}
+.floorHead .secondary {
+  min-height: 2rem;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8rem;
+}
+.floorBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.floorView {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  perspective: 1150px;
+  perspective-origin: 50% 8%;
+  outline: none;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgb(255 196 150 / 0.13), transparent 70%),
+    linear-gradient(180deg, #221d24 0%, #1d1a20 45%, #17151a 100%);
+}
+.room {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  transform-origin: 50% 100%;
+  transition: transform 0.62s var(--enter);
+}
+.plane {
+  position: absolute;
+  bottom: 0;
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.62s var(--enter);
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse 34% 22% at 22% 38%, rgb(255 214 170 / 0.13), transparent 70%),
+    radial-gradient(ellipse 34% 22% at 78% 38%, rgb(255 214 170 / 0.13), transparent 70%),
+    radial-gradient(ellipse 40% 26% at 50% 78%, rgb(255 214 170 / 0.15), transparent 70%),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.2) 0 2px, transparent 2px 92px),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 46px),
+    linear-gradient(180deg, #3a2d28, #4b3a31 55%, #5a463b);
+  box-shadow:
+    inset 0 0 0 2px rgb(0 0 0 / 0.25),
+    inset 0 0 80px rgb(0 0 0 / 0.35);
+}
+.wall {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: -200px;
+  height: 200px;
+  transform-origin: 50% 100%;
+  transform: rotateX(calc(-1 * var(--tilt)));
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5%;
+  padding: 0 8% 26px;
+  border-radius: 14px 14px 0 0;
+  background:
+    linear-gradient(0deg, #2a2226 0 18px, transparent 18px), linear-gradient(180deg, #2b2630, #362e33);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.04);
+}
+.wall .pane {
+  flex: 1;
+  max-width: 300px;
+  height: 118px;
+  border-radius: 10px;
+  border: 7px solid #3d3438;
+  background:
+    linear-gradient(
+        90deg,
+        transparent 0 8%,
+        #1b1e29 8% 15%,
+        transparent 15% 22%,
+        #161925 22% 30%,
+        transparent 30% 41%,
+        #1a1d27 41% 47%,
+        transparent 47% 58%,
+        #151824 58% 69%,
+        transparent 69% 78%,
+        #1b1e28 78% 86%,
+        transparent 86%
+      )
+      0 100% / 100% 42% no-repeat,
+    linear-gradient(180deg, #4a3f76 0%, #925f86 48%, #f09b7c 80%, #ffcf9c 100%);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+}
+.wall .neon {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 700 28px/1 var(--ui);
+  letter-spacing: 0.05em;
+  color: #ffd8c6;
+  text-shadow:
+    0 0 6px #ff9e7a,
+    0 0 18px #ff7c63,
+    0 0 36px #ff6a5a;
+  white-space: nowrap;
+}
+.rug {
+  position: absolute;
+  height: 250px;
+  border-radius: 26px;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.03) 0 6px, transparent 6px 12px),
+    linear-gradient(135deg, var(--c1), var(--c2));
+  opacity: 0.2;
+  box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.2);
+}
+.emptyFloor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 46%;
+  text-align: center;
+  font-size: 34px;
+  color: var(--mute);
+}
+/* Billboards stand on the floor and face the camera. */
+.desk,
+.sign,
+.plant {
+  position: absolute;
+  width: 0;
+  height: 0;
+  padding: 0;
+  transform-style: preserve-3d;
+  border-radius: 0;
+  background: none !important;
+}
+.desk {
+  --agent: #c9c6cf;
+  --skin: #e2b48f;
+  --hair: #3b2b25;
+}
+.desk:active:not(:disabled) {
+  transform: none;
+}
+.desk.k-claude {
+  --agent: #e99879;
+  --skin: #f0c4a0;
+  --hair: #5a3a2c;
+}
+.desk.k-codex {
+  --agent: #8b9cff;
+  --skin: #c68a62;
+  --hair: #241a17;
+}
+.desk.k-coderabbit {
+  --agent: #fc7a4e;
+  --skin: #8d5a3b;
+  --hair: #16110f;
+}
+.desk.k-shell {
+  --agent: #7fd8b0;
+  --skin: #f3cfae;
+  --hair: #c9944f;
+}
+.desk.k-aux {
+  --agent: #c3a6ff;
+  --skin: #b07a55;
+  --hair: #4b2f63;
+}
+.stand {
+  position: absolute;
+  left: -92px;
+  bottom: 0;
+  width: 184px;
+  height: 210px;
+  transform-origin: 50% 100%;
+  transform: rotateX(calc(-1 * var(--tilt)));
+  transition:
+    opacity 0.4s,
+    filter 0.4s;
+}
+.desk::before {
+  content: '';
+  position: absolute;
+  left: -110px;
+  top: -70px;
+  width: 220px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.38), transparent);
+}
+.desk.picked::before {
+  background: radial-gradient(
+    closest-side,
+    rgb(255 240 210 / 0.42),
+    rgb(255 210 160 / 0.12) 70%,
+    transparent
+  );
+}
+.desk.dim .stand {
+  opacity: 0.55;
+  filter: saturate(0.6);
+}
+.desk:focus-visible {
+  outline: none;
+}
+.desk:focus-visible .plate,
+.desk.picked .plate {
+  outline: 2px solid #ffd9a9;
+  outline-offset: 2px;
+}
+.monitor {
+  position: absolute;
+  left: 46px;
+  bottom: 96px;
+  width: 92px;
+  height: 62px;
+  border-radius: 7px;
+  padding: 4px;
+  background: #24252b;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 8px 16px rgb(0 0 0 / 0.4);
+}
+.monitor::after {
+  content: '';
+  position: absolute;
+  left: 40px;
+  bottom: -14px;
+  width: 12px;
+  height: 14px;
+  background: linear-gradient(90deg, #2c2d33, #3a3b42);
+}
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  overflow: hidden;
+  padding: 5px 6px;
+  border-radius: 4px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--agent) 26%, #0e1016), #0b0d12);
+}
+.screen i {
+  display: block;
+  flex: none;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--agent) 75%, white);
+  opacity: 0.7;
+}
+.screen i:nth-child(1) {
+  width: 62%;
+}
+.screen i:nth-child(2) {
+  width: 82%;
+  opacity: 0.45;
+}
+.screen i:nth-child(3) {
+  width: 40%;
+  margin-left: 12%;
+}
+.screen i:nth-child(4) {
+  width: 70%;
+  opacity: 0.45;
+}
+.screen i:nth-child(5) {
+  width: 52%;
+  margin-left: 12%;
+}
+.screen i:nth-child(6) {
+  width: 76%;
+  opacity: 0.45;
+}
+.screen i:nth-child(7) {
+  width: 34%;
+}
+.screen i:nth-child(8) {
+  width: 58%;
+  opacity: 0.45;
+}
+.desk.working .monitor,
+.desk.starting .monitor {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 0 26px color-mix(in srgb, var(--agent) 45%, transparent),
+    0 8px 16px rgb(0 0 0 / 0.4);
+}
+.desk.working .screen i {
+  animation: floorScroll 1.6s linear infinite;
+}
+.desk.starting .screen {
+  animation: floorBoot 1.4s ease-in-out infinite;
+}
+.desk.idle .screen,
+.desk.ended .screen,
+.desk.failed .screen {
+  background: linear-gradient(160deg, #15161b, #0b0c10);
+}
+.desk.idle .screen i,
+.desk.ended .screen i,
+.desk.failed .screen i {
+  opacity: 0.08;
+}
+.tabletop {
+  position: absolute;
+  left: 8px;
+  bottom: 62px;
+  width: 168px;
+  height: 36px;
+  border-radius: 8px 8px 4px 4px;
+  background: linear-gradient(180deg, #8a6a55 0 5px, #6c5242 5px, #4f3c31);
+  box-shadow: 0 10px 18px rgb(0 0 0 / 0.35);
+}
+.tabletop::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 34px;
+  height: 30px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(180deg, #3d2f27, #2d231e);
+}
+.lamp {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #6d6a72;
+  box-shadow: 0 0 0 2px #2b2320;
+}
+.desk.working .lamp {
+  background: #7ee2a8;
+  box-shadow:
+    0 0 0 2px #2b2320,
+    0 0 12px #7ee2a8;
+}
+.desk.starting .lamp {
+  background: #8fb6ff;
+}
+.desk.quiet .lamp {
+  background: #f2cf86;
+}
+.desk.quiet.check .lamp {
+  animation: floorBlink 1.8s ease-in-out infinite;
+  box-shadow:
+    0 0 0 2px #2b2320,
+    0 0 12px #f2b45a;
+}
+.desk.ended .lamp {
+  background: #efe9e2;
+}
+.desk.failed .lamp {
+  background: #ff7d70;
+  box-shadow:
+    0 0 0 2px #2b2320,
+    0 0 12px #ff7d70;
+}
+/* The agent sits with its back to the boss, facing its monitor. */
+.worker {
+  position: absolute;
+  left: 58px;
+  bottom: 40px;
+  width: 68px;
+  height: 100px;
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.6s var(--enter),
+    opacity 0.4s;
+}
+.head {
+  position: absolute;
+  left: 17px;
+  top: 4px;
+  width: 34px;
+  height: 36px;
+  border-radius: 48% 48% 44% 44%;
+  background: radial-gradient(ellipse 66% 56% at 50% 38%, var(--hair) 98%, transparent 100%), var(--skin);
+  box-shadow: inset -4px -3px 0 rgb(0 0 0 / 0.12);
+}
+.head::before,
+.head::after {
+  content: '';
+  position: absolute;
+  top: 17px;
+  width: 6px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--skin);
+}
+.head::before {
+  left: -3px;
+}
+.head::after {
+  right: -3px;
+}
+.torso {
+  position: absolute;
+  left: 4px;
+  top: 34px;
+  width: 60px;
+  height: 66px;
+  border-radius: 26px 26px 10px 10px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--agent) 88%, white),
+    var(--agent) 40%,
+    color-mix(in srgb, var(--agent) 70%, black)
+  );
+  box-shadow: inset 0 -10px 16px rgb(0 0 0 / 0.18);
+}
+.torso::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: -4px;
+  width: 28px;
+  height: 14px;
+  border-radius: 0 0 14px 14px;
+  background: color-mix(in srgb, var(--agent) 60%, black);
+  opacity: 0.55;
+}
+.arm {
+  position: absolute;
+  top: 46px;
+  width: 15px;
+  height: 34px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--agent) 82%, black);
+  transform-origin: 50% 0;
+}
+.arm.l {
+  left: -2px;
+  transform: rotate(24deg);
+}
+.arm.r {
+  right: -2px;
+  transform: rotate(-24deg);
+}
+.desk.working .arm.l {
+  animation: floorTypeL 0.36s ease-in-out infinite alternate;
+}
+.desk.working .arm.r {
+  animation: floorTypeR 0.36s ease-in-out infinite alternate-reverse;
+}
+.desk.working .head {
+  animation: floorNod 2.6s ease-in-out infinite;
+}
+.desk.quiet .worker {
+  transform: translateY(6px) rotate(-4deg);
+}
+.desk.quiet .arm.l {
+  transform: rotate(8deg);
+}
+.desk.quiet .arm.r {
+  transform: rotate(-8deg);
+}
+.desk.idle .worker,
+.desk.ended .worker,
+.desk.failed .worker {
+  opacity: 0;
+  transform: translateY(18px);
+}
+.chair {
+  position: absolute;
+  left: 60px;
+  bottom: 12px;
+  width: 64px;
+  height: 58px;
+  border-radius: 20px 20px 10px 10px;
+  background: linear-gradient(180deg, #3a3940, #26252b);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.1),
+    0 8px 12px rgb(0 0 0 / 0.35);
+  transition: transform 0.6s var(--enter);
+}
+.chair::after {
+  content: '';
+  position: absolute;
+  left: 27px;
+  bottom: -12px;
+  width: 10px;
+  height: 12px;
+  background: #1b1a1f;
+}
+.desk.idle .chair,
+.desk.ended .chair,
+.desk.failed .chair {
+  transform: rotate(-9deg) translateX(-6px);
+}
+.plate {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 200px;
+  padding: 6px 12px 6px 9px;
+  border-radius: 13px;
+  background: rgb(22 20 26 / 0.88);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.4);
+  text-align: left;
+  white-space: nowrap;
+}
+.plate .ico {
+  width: 22px;
+  height: 22px;
+}
+.plate > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+.plate b {
+  font-size: 16px;
+  color: var(--text);
+}
+.plate small {
+  font: 13px var(--mono);
+  color: var(--mute);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.desk.working .plate small {
+  color: #9fe9bd;
+}
+.desk.quiet.check .plate small {
+  color: #f6cf8c;
+}
+.desk.failed .plate small {
+  color: #ffa198;
+}
+.bubble {
+  position: absolute;
+  left: 50%;
+  bottom: 174px;
+  transform: translateX(-50%) translateY(6px);
+  width: max-content;
+  max-width: 240px;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgb(250 246 240 / 0.96);
+  color: #1f1b1d;
+  font: 12px/1.25 var(--mono);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.35);
+}
+.bubble span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  transform: translateX(-50%) rotate(45deg);
+  background: inherit;
+  border-radius: 2px;
+}
+.desk.picked .bubble.has,
+.desk:hover .bubble.has,
+.desk:focus-visible .bubble.has {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+.sign .stand {
+  left: -40px;
+  width: auto;
+  height: auto;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 200px;
+  padding: 7px 14px 7px 8px;
+  border-radius: 12px;
+  background: rgb(250 246 240 / 0.92);
+  color: #1f1b1d;
+  font-size: 18px;
+  transform: translateX(-100%) rotateX(calc(-1 * var(--tilt)));
+  transform-origin: 100% 100%;
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.35);
+}
+.sign .chip {
+  width: 26px;
+  height: 26px;
+}
+.plant .stand {
+  left: -34px;
+  width: 68px;
+  height: 120px;
+  background:
+    radial-gradient(ellipse 30% 40% at 30% 40%, #4f9a6a 96%, transparent 100%),
+    radial-gradient(ellipse 30% 42% at 70% 38%, #3f8a5d 96%, transparent 100%),
+    radial-gradient(ellipse 34% 40% at 50% 22%, #5fae78 96%, transparent 100%),
+    radial-gradient(ellipse 26% 30% at 50% 58%, #3a7d55 96%, transparent 100%);
+  background-repeat: no-repeat;
+}
+.plant .stand::after {
+  content: '';
+  position: absolute;
+  left: 17px;
+  bottom: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 4px 4px 10px 10px;
+  background: linear-gradient(180deg, #d9c8b4, #b39f89);
+}
+/* The boss's desk is a flat overlay in front of the floor. */
+.boss {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 25%;
+  pointer-events: none;
+}
+.bossDesk {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: -38%;
+  height: 76%;
+  border-radius: 30px 30px 0 0;
+  background: linear-gradient(180deg, #6d5444 0 6px, #574235 6px, #3b2d25);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.12),
+    0 -14px 40px rgb(0 0 0 / 0.45);
+}
+.bossDesk i {
+  position: absolute;
+  display: block;
+}
+.mug {
+  left: 14%;
+  top: -24px;
+  width: 26px;
+  height: 30px;
+  border-radius: 4px 4px 9px 9px;
+  background: linear-gradient(90deg, #efe7dc, #cfc3b5);
+}
+.mug::after {
+  content: '';
+  position: absolute;
+  right: -9px;
+  top: 6px;
+  width: 9px;
+  height: 13px;
+  border: 3px solid #d9cfc2;
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+}
+.mug::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: -18px;
+  width: 12px;
+  height: 16px;
+  border-radius: 50%;
+  border-left: 2px solid rgb(255 255 255 / 0.35);
+  animation: floorSteam 3s ease-in-out infinite;
+}
+.bossPlant {
+  right: 13%;
+  top: -46px;
+  width: 44px;
+  height: 52px;
+  background:
+    radial-gradient(ellipse 34% 40% at 30% 36%, #5aa774 96%, transparent 100%),
+    radial-gradient(ellipse 34% 40% at 70% 34%, #4b9566 96%, transparent 100%),
+    radial-gradient(ellipse 30% 34% at 50% 16%, #6bbb84 96%, transparent 100%);
+  background-repeat: no-repeat;
+}
+.bossPlant::after {
+  content: '';
+  position: absolute;
+  left: 11px;
+  bottom: -6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 3px 3px 7px 7px;
+  background: #c7b29c;
+}
+.bossLamp {
+  right: 24%;
+  top: -38px;
+  width: 6px;
+  height: 40px;
+  background: #2d2c31;
+}
+.bossLamp::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: -12px;
+  width: 34px;
+  height: 16px;
+  border-radius: 17px 17px 4px 4px;
+  background: #3a393f;
+  box-shadow: 0 10px 22px rgb(255 214 160 / 0.35);
+}
+.bossChair {
+  position: absolute;
+  left: 50%;
+  bottom: -46%;
+  width: min(19%, 190px);
+  aspect-ratio: 1 / 1.02;
+  transform: translateX(-50%);
+  border-radius: 46% 46% 22% 22% / 38% 38% 18% 18%;
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 22%, rgb(255 255 255 / 0.08), transparent 70%),
+    linear-gradient(180deg, #2b2a31, #1a191e);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.12),
+    inset 0 0 0 1px rgb(0 0 0 / 0.4),
+    0 -6px 30px rgb(0 0 0 / 0.55);
+}
+.bossChair::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 9%;
+  width: 54%;
+  height: 74%;
+  transform: translateX(-50%);
+  border-radius: 40% 40% 20% 20%;
+  background: repeating-linear-gradient(180deg, rgb(255 255 255 / 0.045) 0 2px, transparent 2px 16px);
+}
+.floorHint {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 0.8rem;
+  transform: translateX(-50%);
+  max-width: min(92%, 34rem);
+  padding: 0.35rem 0.8rem;
+  border-radius: 1rem;
+  font-size: 0.8rem;
+  color: var(--soft);
+  text-align: center;
+  background: rgb(0 0 0 / 0.32);
+  pointer-events: none;
+}
+.floorHint:empty {
+  display: none;
+}
+/* Details for the selected agent. */
+.inspector {
+  display: none;
+  flex-direction: column;
+  width: min(21.5rem, 42%);
+  flex: none;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: rgb(0 0 0 / 0.14);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.inspecting .inspector {
+  display: flex;
+}
+.inspHead {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 0.6rem 0.6rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.inspHead > .ico {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.inspName {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+.inspScroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.85rem 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.inspScroll > * {
+  flex: none;
+}
+.inspState {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: 0.84rem var(--mono);
+}
+.inspState i {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #8d8b93;
+  flex: none;
+}
+.inspState.working i {
+  background: #7ee2a8;
+  box-shadow: 0 0 9px #7ee2a8;
+}
+.inspState.starting i {
+  background: #8fb6ff;
+}
+.inspState.quiet i {
+  background: #f2cf86;
+}
+.inspState.quiet.check {
+  color: #f6cf8c;
+}
+.inspState.ended i {
+  background: #efe9e2;
+}
+.inspState.failed {
+  color: #ffa198;
+}
+.inspState.failed i {
+  background: #ff7d70;
+}
+.inspFacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+.inspFacts div {
+  min-width: 0;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.06);
+}
+.inspFacts dt {
+  font-size: 0.72rem;
+  color: var(--mute);
+}
+.inspFacts dd {
+  margin: 0;
+  font-size: 0.84rem;
+}
+.inspector h3 {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--soft);
+}
+.inspTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: -0.4rem;
+}
+.inspTitle .iconbutton {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+.inspTail,
+.inspGoal pre {
+  max-height: 16rem;
+  min-height: 4rem;
+  overflow: auto;
+  padding: 0.6rem 0.7rem;
+  border-radius: 0.6rem;
+  background: rgb(0 0 0 / 0.3);
+  font: 0.76rem/1.4 var(--mono);
+  color: var(--soft);
+}
+.inspGoal pre {
+  min-height: 0;
+  max-height: 6rem;
+  margin-top: 0.35rem;
+}
+.instruct {
+  flex: none;
+  padding: 0.7rem 1rem 0.2rem;
+  border-top: 1px solid var(--line);
+}
+.instruct textarea {
+  width: 100%;
+  min-height: 4.4rem;
+  max-height: 9rem;
+  resize: vertical;
+  padding: 0.6rem 0.7rem;
+  background: rgb(255 255 255 / 0.07);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  font-size: 0.88rem;
+}
+.instruct textarea:focus {
+  border-color: rgb(255 255 255 / 0.3);
+}
+.instructBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0.4rem;
+}
+.instructBar .secondary,
+.instructBar .primary {
+  min-height: 2.1rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.82rem;
+}
+.floorMic.listening {
+  color: #ff9e8d;
+  background: rgb(255 120 100 / 0.16);
+}
+.inspFoot {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0.7rem;
+  border-top: 1px solid var(--line);
+  background: rgb(0 0 0 / 0.08);
+}
+.inspFoot .mutelink {
+  font-size: 0.82rem;
+}
+@container (max-width: 760px) {
+  .floorBody {
+    flex-direction: column;
+  }
+  .inspector {
+    width: 100%;
+    max-height: 56%;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+@keyframes floorScroll {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-7px);
+  }
+}
+@keyframes floorBoot {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes floorBlink {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes floorTypeL {
+  to {
+    transform: rotate(14deg) translateY(-3px);
+  }
+}
+@keyframes floorTypeR {
+  to {
+    transform: rotate(-14deg) translateY(-3px);
+  }
+}
+@keyframes floorNod {
+  50% {
+    transform: translateY(1.5px);
+  }
+}
+@keyframes floorSteam {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room,
+  .plane,
+  .worker,
+  .chair,
+  .bubble,
+  .stand {
+    transition: none;
+  }
+  .floorApp *,
+  .floorApp *::before,
+  .floorApp *::after {
+    animation: none !important;
+  }
+}

@@ -24,7 +24,7 @@ function renderReviewer(p, el) {
     '</span></span>' +
     (mac
       ? '<button class="mutelink docs">Official guide</button>'
-      : '<a class="mutelink" href="https://github.com/MateoKeck/Jarv/pull/1" target="_blank" rel="noreferrer noopener">Jarv pull request</a>') +
+      : '<a class="mutelink" href="https://docs.coderabbit.ai/cli" target="_blank" rel="noreferrer noopener">Official guide</a>') +
     '</div>';
   on('.start', () => reviewLaunch(p), el);
   on('.docs', () => api('link', { target: 'coderabbit' }), el);

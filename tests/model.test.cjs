@@ -223,3 +223,82 @@ test('invalid units, keys, bounds, repeated and far future days are rejected', (
   );
   assert.throws(() => m.parseHealth(summary({ date: today, cadence: 80 }), today));
 });
+
+// Run the actual launch dialog and prompt store. Stand in for native file I/O and CLIs.
+async function launchFixture() {
+  const vm = require('node:vm');
+  const { readFileSync } = require('node:fs');
+  const S = m.fresh(), p = S.projects[0];
+  const drafts = { claude: 'My edited plan', codex: 'My edited tests' };
+  const dialog = { open: true }, role = { value: '' };
+  const calls = [];
+  let start, saved;
+  const noop = () => {};
+  const ctx = vm.createContext({
+    mac: true, S, agents: Object.keys(drafts),
+    names: { claude: 'Claude', codex: 'Codex' },
+    binaries: { claude: '/claude', codex: '/codex' },
+    folders: { [p.id]: '/project' }, proj: () => p, running: () => false,
+    sessionMap: new Map(), safePrompt: m.safePrompt,
+    $: (id) => ({ '#sheet': dialog, '#initialWriter': role })[id],
+    sheet(title, html, buttons) {
+      start = buttons[1][1];
+      return { isConnected: true };
+    },
+    hideSheet: () => { dialog.open = false; },
+    ico: () => '', esc: String, cancel: ['Cancel'], fillPane: noop, nav: noop,
+    chrome: noop, arrange: noop, toast: noop, save: noop,
+    flushState: async () => { saved = clone(p.prompts); return true; },
+  });
+  for (const file of ['../ui/agents.js', '../ui/tools.js'])
+    vm.runInContext(readFileSync(require.resolve(file), 'utf8'), ctx);
+  ctx.spawnTerminal = async (_, k, writer, prompt) => {
+    calls.push({ k, prompt, saved });
+    // The bridge can accept a launch before the process exits with 127.
+  };
+  await ctx.launchDialog(p, ctx.agents, '', { editor: '', drafts });
+  return { p, ctx, start, dialog, calls, drafts };
+}
+
+test('each approved assignment is already on disk when its process starts', async () => {
+  const { p, start, calls, drafts } = await launchFixture();
+  assert.equal(p.prompts.length, 0);
+  await start();
+  assert.equal(calls.length, 2);
+  for (const { k, prompt, saved } of calls) {
+    assert.equal(prompt, drafts[k]);
+    assert.deepEqual(Object.fromEntries(saved.map((v) => [v.target, v.text])), drafts);
+  }
+  assert.equal(p.prompts.length, 2);
+});
+
+test('failed save, cancellation or a changed CLI during a save blocks both agents', async () => {
+  const { p, ctx, start, dialog, calls } = await launchFixture();
+  ctx.flushState = async () => false;
+  await assert.rejects(start(), /No agents started/);
+  ctx.flushState = async () => { dialog.open = false; return true; };
+  await start();
+  dialog.open = true;
+  ctx.flushState = async () => { ctx.binaries.codex = '/other'; return true; };
+  await assert.rejects(start(), /Launch details changed/);
+  assert.equal(calls.length, 0);
+  assert.equal(p.prompts.length, 2);
+});
+
+test('console commands ignore case while preserving the content of a task', () => {
+  const vm = require('node:vm');
+  const { readFileSync } = require('node:fs');
+  const nodes = { pre: { parentElement: {} }, input: {}, form: {} };
+  const ctx = vm.createContext({ $: (id) => nodes[id], planTask: m.planTask, planChanged() {} });
+  vm.runInContext(readFileSync(require.resolve('../ui/tools.js'), 'utf8'), ctx);
+  const p = m.fresh().projects[0];
+  ctx.consolePane(p, {});
+  const send = (value) => {
+    nodes.input.value = value;
+    nodes.form.onsubmit({ preventDefault() {} });
+  };
+  send('Add Review API');
+  send('CLEAR');
+  assert.equal(p.tasks[0].title, 'Review API');
+  assert.equal(nodes.pre.textContent, '');
+});

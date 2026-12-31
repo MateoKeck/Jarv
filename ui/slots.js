@@ -1,7 +1,7 @@
 'use strict';
 // Search local clock time in 5-minute increments. Intervals are half-open.
 // Timed reminders without a duration reserve 15 minutes in this search.
-function findTimes(today, now, tasks, events, minutes) {
+function findTimes(today, now, tasks, events, minutes, onlyDay = '', posts = []) {
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > 480) return [];
   const msec = 60000,
     result = [];
@@ -11,9 +11,9 @@ function findTimes(today, now, tasks, events, minutes) {
       const start = Date.parse(t.due + 'T' + t.time);
       return [{ start, end: start + (t.minutes || 15) * msec }];
     })
-    .concat(events);
-  const d = new Date(today + 'T12:00:00');
-  for (let i = 0; i < 3 && result.length < 3; i++, d.setDate(d.getDate() + 1)) {
+    .concat(events, posts.map(({ at }) => ({ start: at, end: at + 15 * msec })));
+  const d = new Date((onlyDay || today) + 'T12:00:00');
+  for (let i = 0; i < (onlyDay ? 1 : 3) && result.length < 3; i++, d.setDate(d.getDate() + 1)) {
     const y = d.getFullYear(),
       m = d.getMonth(),
       day = d.getDate();
@@ -47,24 +47,36 @@ const slotNames = {
 function localBlock(d) {
   return { due: dayKey(d), time: two(d.getHours()) + ':' + two(d.getMinutes()) };
 }
-function suggestTime(title = 'Focus block', duration = 25, task = null, project = null) {
+function suggestTime(title = 'Focus block', duration = 25, task = null, project = null, day = '') {
+  const today = dayKey();
+  if (day && (!isDay(day) || day < today || day > shiftDay(today, 6)))
+    throw Error('Choose a day in the coming week.');
   const body = sheet(
     'Find time',
     field('What’s the plan?', 'blockName', title, 'maxlength="500" autofocus') +
+      '<div class="grid2"><label class="field"><span>Search days</span>' +
+      '<select id="blockDay" class="select"><option value="">Next 3 days</option></select></label>' +
       field(
         'Length in minutes',
         'blockLength',
         duration,
         'type="number" min="1" max="480" step="1" required'
       ) +
-      '<div class="slotTimes" aria-live="polite"></div><p class="subtext">Local time, 8 AM to 8 PM over three days. Untimed tasks leave time open. Timed reminders reserve 15 minutes unless you specify a length. Review before saving in Jarv.</p>',
+      '</div><div class="slotTimes" aria-live="polite"></div><p class="subtext">8 AM to 8 PM local time. Planned posts and timed reminders without a length reserve 15 minutes. Review the task before saving.</p>',
     [cancel, ['Pick a time myself', () => choose(null)]]
   );
   const fieldLength = $('#blockLength', body),
+    days = $('#blockDay', body),
     box = $('.slotTimes', body);
+  for (let i = 0; i < 7; ++i) {
+    const key = shiftDay(today, i);
+    days.add(new Option(displayDay(key, { weekday: 'short', month: 'short', day: 'numeric' }), key));
+  }
+  days.value = day || (task?.due >= today && task.due <= shiftDay(today, 6) ? task.due : '');
   let checking = false;
   let usedCalendar = false;
   const incomplete = () => calendarOn && agenda.length >= 300;
+  const outdated = () => tabStale.some((name) => ['Jarvis', 'Coding Station', 'Creator Studio'].includes(name));
   const available = () =>
     findTimes(
       dayKey(),
@@ -73,7 +85,9 @@ function suggestTime(title = 'Focus block', duration = 25, task = null, project 
         .map(([t]) => t)
         .filter((t) => t !== task),
       calendarOn ? agenda : [],
-      Number(fieldLength.value)
+      Number(fieldLength.value),
+      days.value,
+      Creator.queue(S.posts)
     );
   function choose(slot) {
     if (!fieldLength.validity.valid) throw Error('Choose a length from 1 to 480 minutes.');
@@ -81,6 +95,7 @@ function suggestTime(title = 'Focus block', duration = 25, task = null, project 
       slot &&
       (checking ||
         incomplete() ||
+        outdated() ||
         usedCalendar !== calendarOn ||
         !available().some((t) => t.start === slot.start && t.end === slot.end))
     ) {
@@ -90,7 +105,7 @@ function suggestTime(title = 'Focus block', duration = 25, task = null, project 
     taskDialog(task, project, {
       title: $('#blockName', body).value.trim(),
       minutes: Number(fieldLength.value),
-      ...(slot ? localBlock(new Date(slot.start)) : {}),
+      ...(slot ? localBlock(new Date(slot.start)) : days.value ? { due: days.value } : {}),
     });
   }
   function draw() {
@@ -102,12 +117,19 @@ function suggestTime(title = 'Focus block', duration = 25, task = null, project 
       p.textContent = 'Checking your calendar…';
       return;
     }
+    if (!fieldLength.validity.valid) {
+      p.textContent = 'Choose a length from 1 to 480 minutes.';
+      return;
+    }
     p.textContent = calendarOn
-      ? 'Checked timed Jarv tasks and all events from Apple Calendar, including all-day events.'
-      : 'Calendar unavailable. These suggestions check timed Jarv tasks only.';
-    if (!fieldLength.validity.valid) return;
+      ? 'Checked timed tasks, planned posts and Apple Calendar, including all-day events.'
+      : 'Checked timed tasks and planned posts. Apple Calendar is disconnected.';
     if (incomplete()) {
       p.textContent = 'Your calendar may be incomplete. Check it directly and pick a time.';
+      return;
+    }
+    if (outdated()) {
+      p.textContent = 'Tasks or planned posts changed in another tab. Reload those updates to see suggestions.';
       return;
     }
     const slots = available();
@@ -131,6 +153,7 @@ function suggestTime(title = 'Focus block', duration = 25, task = null, project 
     }
   }
   fieldLength.oninput = draw;
+  days.onchange = draw;
   if (calendarOn) {
     checking = true;
     loadCalendar(false)

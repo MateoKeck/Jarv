@@ -124,6 +124,7 @@ function help() {
     ['Focus Claude Code', '⌥ 1'],
     ['Focus Codex', '⌥ 2'],
     ['All sessions', '⌥ 3'],
+    ['Agent floor', '⌥ 4'],
     ['New line in shared prompt', 'Shift Return'],
     ['Restore wallpaper view', 'Esc'],
   ];
@@ -143,16 +144,20 @@ function macGuide() {
       '<li>Open Terminal, type <code>bash </code> with a space, drag <code>Launch.command</code> into Terminal, then press Return. The first build needs Apple’s Command Line Tools.</li>' +
       '<li>Quit Jarv, move <b>Jarv.app</b> to Applications and open it there. For an individual Dock icon, use the top-left menu → <b>App shortcuts → Show in Finder</b>. Drag the icon to your Dock.</li></ol>' +
       '<p class="subtext">The Mac and browser keep separate data. To continue on your Mac, transfer the sections you need with Data and backup. Save edited photos separately and keep the original videos.</p>' +
-      '<div class="buttonrow"><a class="cta" id="pkgLink" href="Jarv.zip" download="Jarv.zip">' +
+      '<div class="buttonrow"><a class="cta" id="pkgLink" target="_blank" rel="noopener noreferrer">' +
       ico('download') +
       'Download for Mac</a>' +
       '<a class="repository" href="' +
-      sourceURL +
-      '" target="_blank" rel="noopener noreferrer">GitHub reviews</a></div>',
+      sourceRepo +
+      '/pulls" target="_blank" rel="noopener noreferrer">GitHub reviews</a></div>' +
+      (location.protocol === 'file:' ? '' : '<p class="subtext">Sign in to GitHub with repository access before downloading the private source.</p>'),
     [['Data and backup', backups], done]
   );
-  if (location.protocol === 'file:' || window.Terminal)
+  if (location.protocol === 'file:') {
     $('.buttonrow', body).innerHTML = '<p>Use Launch.command from this source folder.</p>';
+  } else {
+    $('#pkgLink', body).href = sourceRepo + '/archive/refs/heads/' + sourceBranch + '.zip';
+  }
 }
 function appMenu(btn) {
   if (focusedApp)
@@ -419,13 +424,13 @@ function register() {
           return;
         }
       }
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-3]$/.test(e.code)) {
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-4]$/.test(e.code)) {
         e.preventDefault();
         e.stopPropagation();
         const key = Number(e.code.slice(-1));
         if (S.area !== 'station') goArea('station');
         if (key === 0) arrange('split');
-        else reveal(['claude', 'codex', 'activity'][key - 1]);
+        else reveal(['claude', 'codex', 'activity', 'floor'][key - 1]);
       }
     },
     true

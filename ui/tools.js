@@ -231,11 +231,12 @@ function consolePane(p, el) {
     e.preventDefault();
     const input = field.value.trim();
     if (!input) return;
-    const [cmd, ...params] = input.split(/\s+/);
+    const [word, ...params] = input.split(/\s+/);
+    const cmd = word.toLowerCase();
     const rest = params.join(' ');
     let reply = 'Unknown command. Type help for the list.';
     try {
-      switch (cmd.toLowerCase()) {
+      switch (cmd) {
         case 'help':
           reply = help;
           break;

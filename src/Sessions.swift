@@ -15,7 +15,7 @@ private final class Session {
     private var queued = Data()
 
     init(pid: Int32, fd: Int32, id: String, project: String, folderKey: String, kind: String, editor: Bool) {
-        self.child = JarvChild(pid: pid, force_at: 0)
+        self.child = JarvChild(pid: pid, master: fd, foreground_first: 0, force_at: 0)
         self.fd = fd
         self.id = id
         self.project = project
@@ -49,6 +49,10 @@ private final class Session {
 
     func stop() {
         jarv_stop(&child)
+    }
+
+    func finishStop() -> Bool {
+        jarv_finish_stop(&child) != 0
     }
 }
 
@@ -165,12 +169,20 @@ final class Sessions: NSObject {
     func stopAll() {
         timer?.invalidate()
         timer = nil
-        for s in live.values { s.stop() }
-        // Deadlines run together. Only block the run loop during shutdown.
-        for s in live.values {
-            s.reap(wait: true)
-            close(s.fd)
+        // Keep each PTY attached through the last foreground signal.
+        // Advance deadlines together, then close before any blocking reap.
+        // A Mac child can wait for unread output even while exiting.
+        var pending = Array(live.values)
+        for s in pending { s.stop() }
+        while !pending.isEmpty {
+            pending.removeAll { s in
+                guard s.finishStop() else { return false }
+                close(s.fd)
+                return true
+            }
+            if !pending.isEmpty { usleep(10000) }
         }
+        for s in live.values { s.reap(wait: true) }
         live.removeAll()
     }
 }

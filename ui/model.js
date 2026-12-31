@@ -4,7 +4,7 @@ const agents = ['claude', 'codex'];
 const namedCLIs = [...agents, 'coderabbit'];
 const terminals = [...namedCLIs, 'shell', 'aux'];
 const appViews = ['station', 'jarvis', 'health', 'markets', 'creator'];
-const kinds = [...terminals, 'notes', 'tasks', 'prompts', 'activity', 'pulls'];
+const kinds = [...terminals, 'notes', 'tasks', 'prompts', 'activity', 'pulls', 'floor'];
 const targets = [...agents, 'both'];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
 const two = (n) => String(n).padStart(2, '0');
@@ -72,6 +72,7 @@ const defaultGoals = { steps: 8000, minutes: 30, energy: 500 };
 const inNode = typeof module !== 'undefined' && !!module.exports;
 const Market = (inNode ? require('./market-model.js') : makeMarket)({ dayKey, isDay, shiftDay });
 const Reels = (inNode ? require('./reel-model.js') : makeReels)({ validId });
+const Floor = (inNode ? require('./floor-model.js') : makeFloor)();
 const Creator = (inNode ? require('./creator-model.js') : makeCreator)({
   Reels,
   uid,
@@ -175,12 +176,12 @@ function checkProject(p) {
       throw Error('Invalid saved prompt');
     return { text: m.text, target: m.target };
   });
-  const visible = Array.isArray(p.visible)
-    ? [...new Set(p.visible)].filter((k) => kinds.includes(k))
-    : ['codex', 'claude'];
-  const min = Array.isArray(p.min)
-    ? [...new Set(p.min)].filter((k) => kinds.includes(k) && !visible.includes(k))
-    : [];
+  const listed = Array.isArray(p.visible) ? [...new Set(p.visible)].filter((k) => kinds.includes(k)) : null;
+  // The agent floor only opens on request. A restored desktop keeps it minimized.
+  const visible = listed ? listed.filter((k) => k !== 'floor') : ['codex', 'claude'];
+  const min = [
+    ...new Set([...(Array.isArray(p.min) ? p.min : []), ...(listed?.includes('floor') ? ['floor'] : [])]),
+  ].filter((k) => kinds.includes(k) && !visible.includes(k));
   const rects = {};
   for (const k of kinds) {
     const r = p.rects?.[k];
@@ -212,7 +213,7 @@ function readProjects(raw) {
   if (new Set(taskIDs).size !== taskIDs.length) throw Error('Duplicate workspace task ID');
   return items;
 }
-function checkPlan(v) {
+function checkPlan(v, projects = []) {
   const bad = () => {
     throw Error('Invalid planner data');
   };
@@ -256,6 +257,20 @@ function checkPlan(v) {
   });
   const ids = [...tasks, ...goals, ...habits, ...memory, ...routines].map((x) => x.id);
   if (new Set(ids).size !== ids.length) bad();
+  // A task moved to a workspace can still appear in an older planner export.
+  // Repair only colliding Personal IDs, identically on every tab and reload.
+  const workspaceIDs = new Set(projects.flatMap((p) => p.tasks.map((t) => t.id)));
+  const used = new Set(ids);
+  let next = 0;
+  for (const task of tasks) {
+    if (!workspaceIDs.has(task.id)) continue;
+    let id;
+    do {
+      id = 'x' + (++next).toString(16).padStart(24, '0');
+    } while (used.has(id) || workspaceIDs.has(id));
+    used.add(id);
+    task.id = id;
+  }
   return {
     tasks,
     goals,
@@ -325,6 +340,15 @@ function checkHealth(health) {
   }
   return days;
 }
+function checkTargets(goals) {
+  const result = {};
+  for (const key of Object.keys(defaultGoals)) {
+    const value = goals?.[key];
+    if (!Number.isInteger(value) || value < 1) throw Error('Check the movement targets in this backup.');
+    result[key] = healthValue(key, value);
+  }
+  return result;
+}
 function mergeTotals(history, days, source) {
   if (!healthSources.includes(source)) throw Error('Invalid data source');
   for (const [date, row] of Object.entries(days)) {
@@ -364,7 +388,7 @@ function targetProgress(history, key, until, target) {
 function readState(v) {
   if (v?.version !== 1) throw Error('Unknown workspace format');
   const projects = readProjects(v.projects);
-  const plan = checkPlan(v.plan);
+  const plan = checkPlan(v.plan, projects);
   const goods = checkHealth(v.health);
   const goals = { ...defaultGoals };
   for (const k of Object.keys(goals))
@@ -498,7 +522,20 @@ function extractTask(text, today = dayKey(), now = new Date()) {
   }
   return { title: s, due, time };
 }
-function parseCommand(text) {
+// "in Road to Rome to run the tests" names a workspace before the instruction.
+// The longest matching workspace name wins, so names may contain "to", ":" or ",".
+function addressed(body, names) {
+  const m = String(body).match(/^in\s+([\s\S]+)$/i);
+  if (!m) return null;
+  let best = null;
+  for (const name of names) {
+    if (m[1].slice(0, name.length).toLowerCase() !== name.toLowerCase()) continue;
+    const rest = m[1].slice(name.length).match(/^(?:,? to|:|,)\s+(\S[\s\S]*)$/i);
+    if (rest && (!best || name.length > best.name.length)) best = { name, ask: rest[1] };
+  }
+  return best;
+}
+function parseCommand(text, today = dayKey()) {
   const t = text
     .trim()
     .replace(/^(?:hey |okay |ok )?jarvis\b[,\s!.:]*/i, '')
@@ -531,10 +568,14 @@ function parseCommand(text) {
   }
   if (
     (m = t.match(
-      /^(?:plan (?:a |my )?|find time (?:to |for (?:a |my )?))(?:(\d{1,3})[- ]min(?:ute)?s? )?(focus(?: block)?|workout|work out|walk|exercise|run|film|study)[.!?]?$/i
+      /^(?:plan (?:a |my )?|find time (?:to |for (?:a |my )?))(?:(\d{1,3})[- ]min(?:ute)?s? )?(focus(?: block)?|workout|work out|walk|exercise|run|film|study)(?: (?:on )?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday))?[.!?]?$/i
     ))
   )
-    return { ...action('block', m[2].toLowerCase()), minutes: Number(m[1]) || 0 };
+    return {
+      ...action('block', m[2].toLowerCase()),
+      minutes: m[1] === undefined ? 25 : Number(m[1]),
+      ...(m[3] ? { day: extractTask('Block ' + m[3], today).due } : {}),
+    };
   if (/^(?:(?:open|show|run) code ?rabbit(?: review)?|review my changes)[.!?]?$/i.test(t))
     return action('open', 'coderabbit');
   if ((m = t.match(/^(?:ask )?daybook(?: to)?[: ,]+(.+)/is))) return action('daybook', m[1]);
@@ -598,6 +639,7 @@ if (typeof module !== 'undefined' && module.exports)
     planTask,
     fresh,
     readState,
+    checkTargets,
     readProjects,
     personalMetric,
     safePrompt,
@@ -611,7 +653,9 @@ if (typeof module !== 'undefined' && module.exports)
     Market,
     Creator,
     Reels,
+    Floor,
     targetProgress,
     extractTask,
     parseCommand,
+    addressed,
   };

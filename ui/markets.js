@@ -1,5 +1,5 @@
 'use strict';
-let marketDemo = null,
+let marketDemo = false,
   marketSymbol = 'NVDA',
   marketTab = 'watch',
   marketHorizon = 1,
@@ -33,8 +33,6 @@ function redrawnMarket(key) {
 function renderMarkets() {
   if (S.area !== 'markets') return;
   const root = $('#marketSpace');
-  if (marketDemo === null)
-    marketDemo = !S.markets.events.length && !S.markets.sheet && !Object.keys(S.markets.tape).length;
   const state = marketDemo ? Market.example() : S.markets,
     tape = state.tape;
   const tabs = [

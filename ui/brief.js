@@ -189,6 +189,24 @@ function collectBrief() {
       );
   }
   report('pulse', 'Health', movement, briefHealthOptions);
+  const reminders = Creator.briefPlans(S.posts, today);
+  if (reminders.length) {
+    report('creator', 'Creator Studio', reminders.length + ' due today or earlier', () => {
+      openView('creator');
+      studio.stats = false;
+      compose();
+    });
+    for (const r of reminders)
+      add(
+        r.ref,
+        r.at < now ? 4 : r.at <= now + 1800000 ? 1 : 6,
+        'creator',
+        'Review planned ' + r.platform + ' post',
+        'Local reminder · ' + postDate(r.at),
+        'Open draft',
+        () => openPostReminder(r.ref)
+      );
+  }
   const soon = S.markets.events.filter((e) => e.brief && e.day >= today && e.day <= shiftDay(today, 1));
   if (soon.length) {
     report('market', 'Market Desk', soon.length + ' personal catalysts today or tomorrow', openCatalysts);
@@ -358,7 +376,7 @@ function drawBrief() {
   hook('rank', () =>
     sheet(
       'What gets priority?',
-      '<p>The next three actions come from local rules. Meetings and timed tasks within 30 minutes lead, followed by failed checks, conflicts or requested changes, overdue work and today’s plans. Exercise, habits and undated tasks come last.</p>' +
+      '<p>The next three actions come from local rules. Meetings, timed tasks and posting reminders within 30 minutes lead, followed by failed checks, conflicts or requested changes, overdue work and today’s plans. Exercise, habits and undated tasks come last.</p>' +
         '<p>Use Skip to see an alternative until tomorrow or until you reopen the app. Missing readings are excluded. The Operator prepares changes for your approval.</p>',
       [done]
     )

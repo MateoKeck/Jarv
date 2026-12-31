@@ -73,6 +73,23 @@ int jarv_spawn(const char *kind, const char *file, const char *folder,
         sigset_t mask;
         sigemptyset(&mask);
         sigprocmask(SIG_SETMASK, &mask, NULL);
+#ifdef __APPLE__
+        // On Darwin, closing the last slave descriptor can discard output.
+        // Touch the child's controlling tty so exit waits for a reader.
+        // The kernel keeps this reference after close and across exec.
+        // See https://bugs.ruby-lang.org/issues/20682
+        int tty;
+        do {
+            tty = open("/dev/tty", O_WRONLY | O_CLOEXEC);
+        } while (tty < 0 && errno == EINTR);
+        if (tty < 0) {
+            const char reason[] = "Unable to attach the terminal. Start a new session.\n";
+            ssize_t printed = write(STDERR_FILENO, reason, sizeof(reason) - 1);
+            (void)printed;
+            _exit(126);
+        }
+        close(tty);
+#endif
         if (chdir(folder) == 0) execve(file, (char *const *)args, envp);
         const char msg[] = "Unable to start here. Check the folder, CLI path and permissions.\n";
         ssize_t ignored = write(STDERR_FILENO, msg, sizeof(msg) - 1);
@@ -110,23 +127,64 @@ static void signal_group(int pid, int sig) {
     if (kill(-pid, sig) == -1) kill(pid, sig);
 }
 
+// Job-control shells put commands in a different process group. Never
+// remember a foreground group ID across the grace period.
+static int signal_foreground(JarvChild *child, int sig) {
+    pid_t group;
+    do {
+        group = tcgetpgrp(child->master);
+    } while (group < 0 && errno == EINTR);
+    if (group <= 1 || group == child->pid || group == getpgrp()) return 0;
+#ifdef __APPLE__
+    // Darwin addresses the current foreground group through the open PTY.
+    // TIOCSIG takes the signal number itself, not a pointer.
+    int result;
+    do {
+        result = ioctl(child->master, TIOCSIG, sig);
+    } while (result < 0 && errno == EINTR);
+    return result == 0;
+#else
+    // Linux TIOCSIG cannot send HUP or KILL. Authenticate the session via
+    // the PTY. A pipeline can outlive its first process (getsid -> ESRCH).
+    pid_t sid = -1;
+    if (ioctl(child->master, TIOCGSID, &sid) < 0 || sid != child->pid) return 0;
+    pid_t leader_sid = getsid(group);
+    if (leader_sid != sid && !(leader_sid < 0 && errno == ESRCH)) return 0;
+    if (tcgetpgrp(child->master) != group) return 0;
+    return kill(-group, sig) == 0;
+#endif
+}
+
 void jarv_stop(JarvChild *child) {
     if (!child || child->pid <= 1 || child->force_at != 0) return;
-    signal_group(child->pid, SIGHUP);
+    // Keep the shell attached until the foreground job has had its grace
+    // period. Exiting the shell first would detach the controlling tty.
+    child->foreground_first = signal_foreground(child, SIGHUP);
+    if (!child->foreground_first) signal_group(child->pid, SIGHUP);
     child->force_at = monotonic() + 1.5;
+}
+
+int jarv_finish_stop(JarvChild *child) {
+    if (!child || child->pid <= 1 || child->force_at <= 0) return 1;
+    if (monotonic() < child->force_at) return 0;
+    signal_foreground(child, SIGKILL);
+    if (child->foreground_first) {
+        child->foreground_first = 0;
+        signal_group(child->pid, SIGHUP);
+        child->force_at = monotonic() + 1.5;
+        return 0;
+    }
+    // The unwaited-for leader still reserves its PID until the last signal.
+    signal_group(child->pid, SIGKILL);
+    child->force_at = -1;
+    return 1;
 }
 
 int jarv_reap(JarvChild *child, int *status, int wait) {
     if (!child || child->pid <= 1 || !status) return -1;
-    if (child->force_at > 0) {
-        // An exited, unwaited-for leader reserves its PID. Do not release it
-        // until the last group signal, even when SIGHUP ended the leader.
-        while (monotonic() < child->force_at) {
-            if (!wait) return 0;
-            usleep(10000);
-        }
-        signal_group(child->pid, SIGKILL);
-        child->force_at = -1;
+    while (!jarv_finish_stop(child)) {
+        if (!wait) return 0;
+        usleep(10000);
     }
     int state;
     pid_t got;

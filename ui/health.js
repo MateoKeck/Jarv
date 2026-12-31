@@ -1,6 +1,6 @@
 'use strict';
 // Example data is generated in memory. It is never imported, saved, or used by Jarvis.
-let showSampleHealth = null,
+let showSampleHealth = false,
   healthDate = '',
   period = 7,
   metric = 'steps';
@@ -114,7 +114,6 @@ function sparkline(k, data) {
 }
 function renderHealth() {
   if (S.area !== 'health') return;
-  if (showSampleHealth === null) showSampleHealth = !Object.keys(S.health).length;
   const example = showSampleHealth,
     history = example ? mockHistory() : S.health;
   if (!healthDate) healthDate = latestDate(history);
@@ -353,7 +352,7 @@ function trend(box, history) {
     '</div></div>' +
     '<div class="nowval"><strong></strong> <small></small></div><div class="chartFrame"></div><div class="statsFoot"><span class="origin"></span>' +
     '<span>' +
-    (values.length ? measurement(k, average) + ' ' + unit(k) + ' avg · ' + values.length + ' days' : '—') +
+    (values.length ? measurement(k, average) + ' ' + unit(k) + ' avg · ' + values.length + (values.length === 1 ? ' day' : ' days') : '—') +
     '</span></div>';
   on(
     '.metricSel',
@@ -387,8 +386,14 @@ function trend(box, history) {
   };
   show(period - 1);
   if (!values.length) {
-    plot.innerHTML =
-      '<span class="helptext">No ' + m.label.toLowerCase() + ' recorded in these ' + period + ' days.</span>';
+    if (!Object.keys(history).length) {
+      plot.innerHTML =
+        '<div><p class="helptext">Add your first reading with Log day or import a summary from your phone.</p>' +
+        '<button class="secondary">Import a summary</button></div>';
+      on('button', healthConnect, plot);
+    } else
+      plot.innerHTML =
+        '<span class="helptext">No ' + m.label.toLowerCase() + ' recorded in these ' + period + ' days.</span>';
     return;
   }
   const yTop = Math.max(...values, 1) * 1.12,

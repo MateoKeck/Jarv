@@ -129,6 +129,13 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists, Reels }
       )
       .sort((a, b) => a.at - b.at);
   }
+  // The brief can recover a reminder missed while Jarv was closed. Never
+  // pass captions, filenames or the project title into Jarvis.
+  function briefPlans(posts, day = dayKey()) {
+    return queue(posts)
+      .filter((item) => item.day <= day)
+      .map(({ p, k, at }) => ({ ref: 'post.' + k + '.' + p.id, platform: brand[k], at }));
+  }
   // Use only fixed labels and a stable, opaque UID. Keep titles and captions private.
   function reminder(p, k, now = Date.now()) {
     if (!platforms.includes(k) || !validId(p.id) || p[k].posted || !validWhen(p[k].when) || p[k].when <= now)
@@ -169,6 +176,7 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists, Reels }
     limit,
     validate,
     queue,
+    briefPlans,
     reminder,
     totals,
     summary,
