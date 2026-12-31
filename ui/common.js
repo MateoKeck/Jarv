@@ -460,7 +460,7 @@ function settings() {
 async function download(data, type) {
   const asMD = ['memory', 'journal', 'skill'].includes(type);
   const ics = type === 'post';
-  const content = asMD || ics ? data : JSON.stringify(data, null, 2);
+  const content = asMD || ics ? data : JSON.stringify(data, null, type === 'browser' ? 0 : 2);
   if (mac) {
     if (await api('export', { type, data: content })) toast('File saved');
     return;
@@ -506,6 +506,12 @@ function backups() {
         : 'Changes stay in this browser profile. Clearing site data deletes them.') +
       ' Browser and Mac changes are separate.</p>' +
       '<p class="subtext">Backups are plain text. Store them privately. Exports leave out terminal output, Mac folder links, calendar events, and account sign-ins.</p>' +
+      (mac
+        ? ''
+        : '<section class="island"><h3>Move to another site or browser</h3>' +
+          '<p class="subtext">One file for all five apps and settings, including health records. Save photos separately and keep the original clips.</p>' +
+          '<div class="buttonrow"><button class="primary" id="outBrowser">Export all</button>' +
+          '<button class="secondary" id="inBrowser">Restore all…</button></div></section>') +
       [
         ['projects', 'Coding Station'],
         ['planner', 'Jarvis planner & memory'],
@@ -529,6 +535,10 @@ function backups() {
   );
   on('#tapeBackup', marketSources, b);
   on('#studioBackup', studioSettings, b);
+  if (!mac) {
+    on('#outBrowser', () => exportBrowser(b), b);
+    on('#inBrowser', () => pickJSON('browser', (file) => offerBrowserRestore(b, file)), b);
+  }
   for (const k of ['projects', 'planner', 'records']) {
     const key = k === 'planner' ? 'plan' : k === 'records' ? 'health' : 'projects';
     on(
@@ -541,10 +551,14 @@ function backups() {
               ? 'your journal, saved memories, routines, tasks, goals, and habits'
               : key === 'projects'
                 ? 'your workspace names, tasks, notes and prompts'
-                : 'your health summaries and sources') +
+                : 'your health summaries, sources and movement targets') +
             ' in plain text.',
           'Export',
-          () => download({ schema: 'jarv.' + k + '.v1', data: S[key] }, k)
+          () =>
+            download(
+              { schema: 'jarv.' + k + '.v1', data: S[key], ...(k === 'records' ? { goals: S.goals } : {}) },
+              k
+            )
         ),
       b
     );
@@ -573,12 +587,17 @@ function backups() {
             );
           } else {
             const data = k === 'planner' ? checkPlan(v.data) : checkHealth(v.data);
+            const goals = k === 'records' && Object.hasOwn(v, 'goals') ? checkTargets(v.goals) : null;
             ask(
               'Replace ' + k + '?',
-              'This overwrites current ' + k + ' on this device. Export a backup first.',
+              'This overwrites current ' +
+                k +
+                (goals ? ' and movement targets' : '') +
+                ' on this device. Export a backup first.',
               'Replace',
               () => {
                 S[key] = data;
+                if (goals) S.goals = goals;
                 save();
                 k === 'records' ? afterHealthWrite() : planChanged();
                 toast('Restored ' + k);

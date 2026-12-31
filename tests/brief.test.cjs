@@ -55,6 +55,22 @@ test('search handles overlaps, a DST boundary, an all-day event and timed remind
   assert.deepEqual(findTimes(today, now, [], [{ start: now, end: t('11T00:00') }], 15), []);
   assert.deepEqual(findTimes(today, now, [], [], 0), []);
 });
+test('Jarvis keeps the requested day across New Year and checks planned posts', () => {
+  const today = '2026-12-31';
+  const cmd = parseCommand('Hey Jarvis, find time for a 45-minute workout tomorrow.', today);
+  assert.deepEqual(cmd, { kind: 'block', body: 'workout', minutes: 45, day: '2027-01-01' });
+  assert.equal(parseCommand('Plan a run on Friday', today).day, cmd.day);
+  assert.equal(parseCommand('Find time to study today?', today).day, today);
+  assert.equal(parseCommand('Plan my day', today).kind, 'brief');
+  const clock = (time) => Date.parse(cmd.day + 'T' + time);
+  const now = Date.parse(today + 'T17:00');
+  const slots = findTimes(today, now, [], [], cmd.minutes, cmd.day, [{ at: clock('08:15') }]);
+  assert.equal(slots[0].start, clock('08:30'));
+  assert.ok(slots.every((s) => dayKey(new Date(s.end)) === cmd.day));
+  const busy = { start: clock('08:00'), end: clock('20:00') };
+  assert.deepEqual(findTimes(today, now, [], [busy], cmd.minutes, cmd.day), []);
+  assert.deepEqual(findTimes(today, clock('19:30'), [], [], cmd.minutes, cmd.day), []);
+});
 test('only matched weekdays affect the weekly delta and recorded zero is a reading', () => {
   const history = {
     '2026-12-29': { minutes: { value: 0 } },

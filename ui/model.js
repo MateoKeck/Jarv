@@ -325,6 +325,15 @@ function checkHealth(health) {
   }
   return days;
 }
+function checkTargets(goals) {
+  const result = {};
+  for (const key of Object.keys(defaultGoals)) {
+    const value = goals?.[key];
+    if (!Number.isInteger(value) || value < 1) throw Error('Check the movement targets in this backup.');
+    result[key] = healthValue(key, value);
+  }
+  return result;
+}
 function mergeTotals(history, days, source) {
   if (!healthSources.includes(source)) throw Error('Invalid data source');
   for (const [date, row] of Object.entries(days)) {
@@ -498,7 +507,7 @@ function extractTask(text, today = dayKey(), now = new Date()) {
   }
   return { title: s, due, time };
 }
-function parseCommand(text) {
+function parseCommand(text, today = dayKey()) {
   const t = text
     .trim()
     .replace(/^(?:hey |okay |ok )?jarvis\b[,\s!.:]*/i, '')
@@ -531,10 +540,14 @@ function parseCommand(text) {
   }
   if (
     (m = t.match(
-      /^(?:plan (?:a |my )?|find time (?:to |for (?:a |my )?))(?:(\d{1,3})[- ]min(?:ute)?s? )?(focus(?: block)?|workout|work out|walk|exercise|run|film|study)[.!?]?$/i
+      /^(?:plan (?:a |my )?|find time (?:to |for (?:a |my )?))(?:(\d{1,3})[- ]min(?:ute)?s? )?(focus(?: block)?|workout|work out|walk|exercise|run|film|study)(?: (?:on )?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday))?[.!?]?$/i
     ))
   )
-    return { ...action('block', m[2].toLowerCase()), minutes: Number(m[1]) || 0 };
+    return {
+      ...action('block', m[2].toLowerCase()),
+      minutes: m[1] === undefined ? 25 : Number(m[1]),
+      ...(m[3] ? { day: extractTask('Block ' + m[3], today).due } : {}),
+    };
   if (/^(?:(?:open|show|run) code ?rabbit(?: review)?|review my changes)[.!?]?$/i.test(t))
     return action('open', 'coderabbit');
   if ((m = t.match(/^(?:ask )?daybook(?: to)?[: ,]+(.+)/is))) return action('daybook', m[1]);
@@ -598,6 +611,7 @@ if (typeof module !== 'undefined' && module.exports)
     planTask,
     fresh,
     readState,
+    checkTargets,
     readProjects,
     personalMetric,
     safePrompt,

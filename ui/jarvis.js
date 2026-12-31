@@ -81,6 +81,8 @@ function brief() {
       bits.push('Two calendar events overlap today.');
   } else bits.push('No more events today.');
   bits.push(overdue.length + ' overdue tasks and ' + due.length + ' due today.');
+  const posts = Creator.briefPlans(S.posts, today).length;
+  if (posts) bits.push('Check Creator Studio for ' + posts + ' posting reminder' + (posts === 1 ? '.' : 's.'));
   if (open.length) {
     const [t, p] = open[0];
     bits.push(
@@ -500,7 +502,7 @@ const commandExamples = [
   'What is the ten-year Treasury yield?',
   'Quote Bitcoin',
   'Open Creator Studio',
-  'Find time for a 30 minute workout',
+  'Find time for a 30 minute workout tomorrow',
   'What’s on my calendar?',
   'Remind me to review Daybook tomorrow at 9 am',
   'Add a habit Read',
@@ -710,7 +712,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         showPriorities();
         break;
       case 'block':
-        suggestTime(slotNames[c.body], c.minutes || 25);
+        suggestTime(slotNames[c.body], c.minutes, null, null, c.day);
         break;
       case 'brief':
       case 'agenda':
