@@ -5,8 +5,8 @@ const validRepo = (s) =>
 
 // A green rollup can include a skipped review or a workflow named CodeRabbit.
 // Only a known completion from the actual GitHub App counts as finished.
-const botCheck = (j) =>
-  j.checkSuite?.app?.slug === 'coderabbitai' && /^coderabbit(?:ai)?$/i.test(j.name);
+const botName = (name) => /^coderabbit(?:ai)?$/i.test(name || '');
+const botCheck = (j) => j.checkSuite?.app?.slug === 'coderabbitai' && botName(j.name);
 function reviewCoverage(list) {
   const rows = list?.nodes?.filter(Boolean) || [];
   if (list && list.totalCount !== rows.length) return 'Incomplete check list';
@@ -29,8 +29,11 @@ function checkCoverage(rollup) {
   if (['PENDING', 'EXPECTED'].includes(rollup?.state)) return 'pending';
   if (rollup?.state !== 'SUCCESS' || !rows.length) return 'unknown';
   if (rollup.contexts.totalCount !== rows.length) return 'partial';
-  const others = rows.filter((j) => !botCheck(j));
-  if (!others.length) return 'review';
+  // A plain status or workflow named after the reviewer cannot establish
+  // either a verified review or a passing build.
+  const others = rows.filter((j) => !botName(j.name || j.context));
+  if (!others.length)
+    return rows.every((j) => botCheck(j) || botName(j.context)) ? 'review' : 'unconfirmed';
   const passed = others.filter((j) => j.conclusion === 'SUCCESS' || j.state === 'SUCCESS');
   if (!passed.length) return 'unconfirmed';
   return passed.length === others.length ? 'passed' : 'mixed';

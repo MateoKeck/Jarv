@@ -43,7 +43,8 @@ const names = {
 const small = () => window.innerWidth <= 760;
 const drawer = () => window.innerWidth <= 1120;
 const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sourceURL = 'https://github.com/MateoKeck/Jarv/pulls';
+const sourceRepo = 'https://github.com/MateoKeck/Jarv';
+const sourceBranch = 'fix/jarv-release';
 const storageKey = 'jarv.desktop.v1';
 let S = fresh(),
   folders = {},
@@ -586,7 +587,7 @@ function backups() {
               }
             );
           } else {
-            const data = k === 'planner' ? checkPlan(v.data) : checkHealth(v.data);
+            const data = k === 'planner' ? checkPlan(v.data, S.projects) : checkHealth(v.data);
             const goals = k === 'records' && Object.hasOwn(v, 'goals') ? checkTargets(v.goals) : null;
             ask(
               'Replace ' + k + '?',

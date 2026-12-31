@@ -140,3 +140,73 @@ test('a reply must match the current timeline and contain exactly one bounded cu
   assert.throws(() => Reels.parseCuts(r, code, head + '1 0 180\n2 0 0.1'), /180 seconds/);
   assert.throws(() => Reels.cutRequest(Reels.empty(), code, ''), /Add videos/);
 });
+
+// Resolve play requests out of order to exercise restart, slow loads and autoplay blocking.
+function cutPlayer() {
+  const requests = [], handlers = {}, button = {};
+  const video = {
+    style: {}, readyState: 2, pause() {},
+    play: () => new Promise((resolve, reject) => requests.push({ resolve, reject })),
+  };
+  const dialog = { open: true, addEventListener() {} };
+  const controls = {
+    video, '#sheet': dialog, '#pausePreview': button, '.previewTitle': {},
+  };
+  let frame;
+  const context = vm.createContext({
+    done: ['Done'],
+    sheet: () => ({ isConnected: true }),
+    $: (id) => controls[id],
+    on: (id, fn) => { handlers[id] = fn; },
+    requestAnimationFrame: (fn) => { frame = fn; },
+    toast() {},
+  });
+  vm.runInContext(readFileSync(require.resolve('../ui/reels.js'), 'utf8'), context);
+  const recipe = timeline();
+  const links = new Map(recipe.clips.map((c, i) => [c.id, { url: 'clip' + i }]));
+  context.playBrowserCut(recipe, links);
+  return {
+    requests, video, button,
+    restart: handlers['#restartCuts'],
+    toggle: handlers['#pausePreview'],
+    tick: () => frame(),
+  };
+}
+
+test('restarting a cut invalidates the old metadata handler and pending play', async () => {
+  const v = cutPlayer();
+  const oldLoad = v.video.onloadedmetadata;
+  const oldPlay = oldLoad();
+  v.restart();
+  const newPlay = v.video.onloadedmetadata();
+  v.video.currentTime = 1;
+  oldLoad();
+  assert.equal(v.video.currentTime, 1);
+  v.requests[1].resolve();
+  await newPlay;
+  v.requests[0].reject(Error('Interrupted'));
+  await oldPlay;
+  assert.equal(v.button.textContent, 'Pause');
+  assert.equal(v.button.disabled, false);
+  v.video.currentTime = 2.5;
+  v.tick();
+  assert.equal(v.video.src, 'clip1');
+});
+
+test('after blocked autoplay, two fast Play clicks start one request and keep cut boundaries', async () => {
+  const v = cutPlayer();
+  const blocked = v.video.onloadedmetadata();
+  v.requests[0].reject(Error('Needs a gesture'));
+  await blocked;
+  assert.equal(v.button.textContent, 'Play');
+  const pending = v.toggle();
+  v.toggle();
+  assert.equal(v.requests.length, 2);
+  assert.equal(v.button.disabled, true);
+  v.requests[1].resolve();
+  await pending;
+  assert.equal(v.button.textContent, 'Pause');
+  v.video.currentTime = 2.5;
+  v.tick();
+  assert.equal(v.video.src, 'clip1');
+});

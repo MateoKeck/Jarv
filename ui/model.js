@@ -212,7 +212,7 @@ function readProjects(raw) {
   if (new Set(taskIDs).size !== taskIDs.length) throw Error('Duplicate workspace task ID');
   return items;
 }
-function checkPlan(v) {
+function checkPlan(v, projects = []) {
   const bad = () => {
     throw Error('Invalid planner data');
   };
@@ -256,6 +256,20 @@ function checkPlan(v) {
   });
   const ids = [...tasks, ...goals, ...habits, ...memory, ...routines].map((x) => x.id);
   if (new Set(ids).size !== ids.length) bad();
+  // A task moved to a workspace can still appear in an older planner export.
+  // Repair only colliding Personal IDs, identically on every tab and reload.
+  const workspaceIDs = new Set(projects.flatMap((p) => p.tasks.map((t) => t.id)));
+  const used = new Set(ids);
+  let next = 0;
+  for (const task of tasks) {
+    if (!workspaceIDs.has(task.id)) continue;
+    let id;
+    do {
+      id = 'x' + (++next).toString(16).padStart(24, '0');
+    } while (used.has(id) || workspaceIDs.has(id));
+    used.add(id);
+    task.id = id;
+  }
   return {
     tasks,
     goals,
@@ -373,7 +387,7 @@ function targetProgress(history, key, until, target) {
 function readState(v) {
   if (v?.version !== 1) throw Error('Unknown workspace format');
   const projects = readProjects(v.projects);
-  const plan = checkPlan(v.plan);
+  const plan = checkPlan(v.plan, projects);
   const goods = checkHealth(v.health);
   const goals = { ...defaultGoals };
   for (const k of Object.keys(goals))

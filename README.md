@@ -22,7 +22,7 @@ Bookmark an app link for a separate tab. Use the top-left app menu → **Show al
 
 Use macOS 14 or later and an up-to-date Apple Command Line Tools installation. The desktop compiles on your Mac and is signed locally. It has no npm install step, cloud database, subscription or API key requirement of its own. Connected agents and services may charge for use. Obsidian is optional.
 
-The shortcuts reuse the same Mac window and keep terminal jobs running. Quitting Jarv ends those jobs. A focused shortcut hides the app switcher. It does not isolate files or permissions. Health data is never added to coding prompts automatically.
+The shortcuts reuse the same Mac window and keep terminal jobs running. Quitting Jarv stops the active terminal sessions. A focused shortcut hides the app switcher. It does not isolate files or permissions. Health data is never added to coding prompts automatically.
 
 The browser and Mac keep separate data. Use the top-left menu → **Data and backup** to transfer selected sections. You can also open `ui/index.html` directly to try the interface. Local file URLs may restrict browser storage.
 
@@ -31,13 +31,13 @@ The browser and Mac keep separate data. Use the top-left menu → **Data and bac
 1. Install and sign in to the [Claude Code CLI](https://code.claude.com/docs/en/setup) and [Codex CLI](https://developers.openai.com/codex/cli/) on this Mac. Run each once in Terminal to finish sign-in. Use **Help → Coding tools → Locate CLI** if auto-detection misses one.
 2. Pick a workspace or create one. Choose **Workspace → Choose folder**. The preloaded Daybook, AINA, Sales Copilot and Jarv entries are names only. They do not link to repositories or accounts.
 3. Select **Pair agents**. Enter one goal. Assign planning and tests, or choose one implementer and one reviewer. Include workspace notes only if you want both to see them.
-4. Read and edit the two prompts. Choose **Review launch** to inspect the commands, folder, roles and prompts. **Start and run both** passes each prompt as an argument. A launch prompt can be visible to other processes on the Mac.
+4. Read and edit the two prompts. Choose **Review launch** to inspect the commands, folder, roles and prompts. **Start and run both** passes each prompt as an argument. Jarv saves each approved launch prompt under **Prompts** on this Mac before starting either agent. This also applies to a shared prompt attached at launch. If a CLI or its interpreter fails, check the path and reopen your saved prompt. Remove it there when finished. Launch prompts can be visible to other processes on the Mac.
 5. When the implementer finishes, select its summary and click **Handoff**. Remove secrets, adjust the draft, paste it into the reviewer and press Return. Without a selection, Handoff uses recent visible output.
 
 For a single shared prompt, use the bottom bar and choose **Start pair**. Neither agent starts as an editor by default. Leave **Run this prompt at launch** unchecked to finish CLI sign-in or trust prompts before pasting. Shared paste into running agents requires both to support bracketed paste. Read each terminal and press Return yourself.
 
 - **All sessions** shows recent output across workspaces. Activity reflects terminal output. Check the actual terminal for approvals and progress.
-- Drag, tile, zoom or minimize windows. Switching views and minimizing keep processes running. Quitting Jarv ends them. Run additional CLI agents in **Shell** or **Second shell**.
+- Drag, tile, zoom or minimize windows. Switching views and minimizing keep processes running. **Stop session** and Quit signal the foreground command and the session group, allowing a short grace period before forcing them to stop. Processes that detach or run in other background groups may need to be stopped separately. Run additional CLI agents in **Shell** or **Second shell**.
 - Jarv starts Claude in plan or default mode and Codex in read-only or workspace-write mode with on-request approval. It restricts initial editor assignment per folder. You can change modes inside a CLI. Existing CLI settings, extensions, hooks, credentials and shell permissions still apply. Only open trusted folders and executables.
 - **⌘K** searches workspaces, commands, tasks and prompts. **⌘J** opens Jarvis. **⌥0** splits the pair. **⌥1** and **⌥2** focus agents. **⌥3** opens All sessions.
 
@@ -56,7 +56,7 @@ For a review before you push, install and sign in to the current [CodeRabbit CLI
 
 To monitor submitted work, install the [GitHub CLI](https://cli.github.com/) and run `gh auth login`. Open **Pull requests → Link repository** in the appropriate Mac workspace. Enter the owner and repository, then **Link and read**. The panel shows the 12 most recently updated open PRs and checks on each displayed commit. **Load up to 60** reads a larger list. **Load next 60** adds older PRs, up to 240 total. Each click makes a separate request. Adding a page leaves the time of the first reading unchanged. If the count changes, a PR repeats or the list is over five minutes old, choose **Refresh newest 60** and load more again. Automatic refreshes return to 12.
 
-Use **CodeRabbit unconfirmed** to find PRs without a verified completion on the current commit. This includes rate-limited and skipped reviews and incomplete check lists. **Failed checks** filters on GitHub's aggregate status. These filters cover the loaded PRs. **CodeRabbit only** means the review was the only check returned. Skipped, mixed and incomplete checks have distinct labels. Expand the checks to see what ran. A finished review can still contain open findings. **Draft handoff** prepares an investigation prompt. Review the repository, commit and roles before starting either agent. This connection cannot merge PRs, publish comments or rerun jobs.
+Use **CodeRabbit unconfirmed** to find PRs without a verified completion on the current commit. This includes rate-limited and skipped reviews and incomplete check lists. **Failed checks** filters on GitHub's aggregate status. These filters cover the loaded PRs. **CodeRabbit only** means GitHub returned only CodeRabbit checks or statuses. Legacy statuses alone cannot confirm a review or a build. Skipped, mixed and incomplete checks have distinct labels. Expand the checks to see what ran. A finished review can still contain open findings. **Draft handoff** prepares an investigation prompt. Review the repository, commit and roles before starting either agent. This connection cannot merge PRs, publish comments or rerun jobs.
 
 ## Use Jarvis
 
@@ -152,7 +152,7 @@ For a larger change such as removing a person, open **AI edit options** on the M
 
 ### Move to another GitHub account or site
 
-The complete source lives on the release branch until merged. Take the branch with you or merge it into your default branch before moving the project. The five app views share one repository. If you host the web interface, serve only the contents of `ui/` over HTTPS with the access restrictions you want. Bookmark the new address with `#station`, `#jarvis`, `#health`, `#markets` or `#creator`. Never publish personal exports, Apple Health files or API keys. Reconnect CodeRabbit for the destination repository and relink it under **Coding Station → Pull requests** on the Mac.
+The complete source lives on the release branch until merged. Take `fix/jarv-release` with you or merge it into your default branch before moving the project. Set `sourceRepo` and `sourceBranch` in `ui/common.js` to the GitHub repository and branch that will hold the complete source. The Mac download and review links in the browser use those settings. The five app views share one repository. If you host the web interface, serve only the contents of `ui/` over HTTPS with the access restrictions you want. Bookmark the new address with `#station`, `#jarvis`, `#health`, `#markets` or `#creator`. Never publish personal exports, Apple Health files or API keys. Reconnect CodeRabbit for the destination repository and relink it under **Coding Station → Pull requests** on the Mac.
 
 A new web address or browser profile may have an empty local store. Moving the Git repository alone leaves personal data where it was saved.
 

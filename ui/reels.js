@@ -520,29 +520,57 @@ function playBrowserCut(r, map) {
   v.muted = r.mute;
   v.style.objectFit = r.mode === 'fit' ? 'contain' : 'cover';
   let index = -1,
-    running = true,
+    generation = 0,
+    running = false,
     frame;
-  function pick(i) {
-    index = i;
-    if (i >= r.clips.length) {
-      v.pause();
+  const current = (token) => token === generation && b.isConnected && $('#sheet').open;
+  function control(label, busy = false) {
+    btn.disabled = busy;
+    btn.textContent = label;
+  }
+  async function play(token) {
+    control('Starting…', true);
+    try {
+      await v.play();
+      if (!current(token)) return;
+      running = true;
+      control('Pause');
+    } catch (e) {
+      // Restart and close can interrupt a pending play on the same element.
+      if (!current(token)) return;
       running = false;
-      btn.textContent = 'Replay';
+      control('Play');
+      toast('Select Play to start the preview. If it still fails, try the Mac app.');
+    }
+  }
+  function pick(i) {
+    const token = ++generation;
+    index = i;
+    running = false;
+    v.onloadedmetadata = v.onerror = null;
+    v.pause();
+    if (i >= r.clips.length) {
+      control('Replay');
       return;
     }
+    control('Loading…', true);
     const c = r.clips[i];
     v.style.objectPosition = c.pos + '% 50%';
     $('.previewTitle', b).textContent = i + 1 + ' of ' + r.clips.length + ' · ' + c.name;
     v.onloadedmetadata = () => {
+      if (!current(token)) return;
+      v.onloadedmetadata = null;
       v.currentTime = c.start / 1000;
-      if (running && b.isConnected && $('#sheet').open)
-        v.play().catch(() => {
-          btn.textContent = 'Play';
-          running = false;
-        });
+      return play(token);
+    };
+    v.onerror = () => {
+      if (!current(token)) return;
+      ++generation;
+      running = false;
+      control('Retry');
+      problem('The browser could not play this file. Try the Mac app.');
     };
     v.src = map.get(c.id).url;
-    btn.textContent = running ? 'Pause' : 'Play';
   }
   const tick = () => {
     if (!b.isConnected || !$('#sheet').open) return clean();
@@ -552,10 +580,11 @@ function playBrowserCut(r, map) {
     frame = requestAnimationFrame(tick);
   };
   const clean = () => {
+    ++generation;
     cancelAnimationFrame(frame);
     running = false;
-    v.pause();
     v.onloadedmetadata = v.onerror = null;
+    v.pause();
     v.removeAttribute('src');
     v.load();
     $('#sheet').removeEventListener('close', clean);
@@ -563,30 +592,18 @@ function playBrowserCut(r, map) {
   $('#sheet').addEventListener('close', clean, { once: true });
   on(
     '#pausePreview',
-    async () => {
-      if (index >= r.clips.length) {
-        running = true;
-        return pick(0);
-      }
-      if (running) v.pause();
-      else await v.play();
-      running = !running;
-      btn.textContent = running ? 'Pause' : 'Play';
-    },
-    b
-  );
-  on(
-    '#restartCuts',
     () => {
-      running = true;
-      pick(0);
+      if (btn.disabled) return;
+      if (index >= r.clips.length) return pick(0);
+      if (v.error) return pick(index);
+      if (!running) return play(generation);
+      running = false;
+      v.pause();
+      control('Play');
     },
     b
   );
-  v.onerror = () => {
-    running = false;
-    problem('The browser could not play this file. Try the Mac app.');
-  };
+  on('#restartCuts', () => pick(0), b);
   pick(0);
   frame = requestAnimationFrame(tick);
 }

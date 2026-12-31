@@ -217,6 +217,17 @@ test('a concurrent change, edited photo or quota failure cannot partially replac
   assert.throws(() => a.replaceBrowserCopy(before, data), /changed during review/);
   assert.equal(JSON.parse(disk.value).name, 'Keep this');
 });
+test('a photo edited while a reload is saving keeps the tab open', async () => {
+  const { tab } = await editors();
+  const a = await tab('creator');
+  a.flushState = async () => {
+    a.changedPhotos = () => true;
+    return true;
+  };
+  a.refreshSavedTabs();
+  await assert.rejects(a.confirmation.callback(), /edited photos/);
+  assert.equal(a.reloaded, undefined);
+});
 test('a stale tab cannot overwrite an unseen section even after a successful unrelated save', async () => {
   const { tab, read } = await editors();
   const a = await tab('creator'),
@@ -240,4 +251,31 @@ test('cleared, unreadable and unsupported stores are never overwritten', async (
     assert.equal(disk.value, replacement);
     assert.equal(page.storageLocked, true);
   }
+});
+
+test('serving the UI with the terminal library keeps the Mac source download available', () => {
+  let row, link;
+  const ctx = vm.createContext({
+    mac: false, location: { protocol: 'https:' }, window: { Terminal() {} },
+    appViews: [], sourceRepo: 'https://github.com/example/Jarv', sourceBranch: 'fix/release',
+    done: ['Done'], backups() {}, ico: () => '',
+    sheet(title, html) {
+      row = { innerHTML: html };
+      link = {};
+      return {};
+    },
+    $: (id) => (id === '#pkgLink' ? link : row),
+    labelAll() {},
+    // Suspend startup before rendering a desktop.
+    initStorage: () => new Promise(() => {}),
+  });
+  vm.runInContext(readFileSync(require.resolve('../ui/start.js'), 'utf8'), ctx);
+  ctx.macGuide();
+  assert.equal(link.href, ctx.sourceRepo + '/archive/refs/heads/fix/release.zip');
+  assert.ok(row.innerHTML.includes(ctx.sourceRepo + '/pulls'));
+  assert.match(row.innerHTML, /Download for Mac/);
+  ctx.location.protocol = 'file:';
+  ctx.macGuide();
+  assert.match(row.innerHTML, /this source folder/);
+  assert.doesNotMatch(row.innerHTML, /Download for Mac/);
 });

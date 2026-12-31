@@ -191,12 +191,17 @@ private struct Dashboard: View {
         }.font(.footnote).foregroundStyle(.secondary)
     }
 
+    private func replaceSnapshot(_ value: Snapshot) {
+        if value.period.today != snapshot.period.today { day = 29 }
+        snapshot = value
+    }
+
     private func applyRequest() {
         guard let selection = request else { return }
         request = nil
         if selection.isEmpty {
             saved = ""
-            snapshot = Snapshot(period: Period())
+            replaceSnapshot(Snapshot(period: Period()))
             message = ""
         } else {
             Task { await refresh(authorizing: selection) }
@@ -213,12 +218,11 @@ private struct Dashboard: View {
             if selection != nil {
                 try await service.authorize(read)
                 saved = Metric.allCases.filter { read.contains($0) }.map(\.rawValue).joined(separator: ",")
-                snapshot = Snapshot(period: Period())
+                replaceSnapshot(Snapshot(period: Period()))
             }
             if !read.contains(selected) { selected = available.first ?? .steps }
             let updated = try await service.read(read)
-            if updated.period.today != snapshot.period.today { day = 29 }
-            snapshot = updated
+            replaceSnapshot(updated)
         } catch {
             message = (error as? HealthIssue)?.reason ?? "Check Apple Health permissions and pull to refresh."
         }

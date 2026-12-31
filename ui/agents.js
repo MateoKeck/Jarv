@@ -433,6 +433,7 @@ async function launchDialog(p, keys, draft = '', assignment = null) {
   if (!folders[p.id] && !(await chooseFolder(p))) return;
   if (!safePrompt(draft)) throw Error('Remove control characters and tabs from the prompt.');
   const projectFolder = folders[p.id];
+  const commands = { ...binaries };
   const canAttach = !!draft && !shell && start.length === keys.length;
   const role =
     '<label class="field"><span>Who should start with editing enabled?</span><select id="initialWriter" class="select"><option value="">Neither · review only</option>' +
@@ -450,7 +451,7 @@ async function launchDialog(p, keys, draft = '', assignment = null) {
       start
         .map(
           (k) =>
-            '<p class="subtext"><code>' + esc(agents.includes(k) ? binaries[k] : '/bin/zsh') + '</code></p>'
+            '<p class="subtext"><code>' + esc(agents.includes(k) ? commands[k] : '/bin/zsh') + '</code></p>'
         )
         .join('') +
       '</div>' +
@@ -458,7 +459,7 @@ async function launchDialog(p, keys, draft = '', assignment = null) {
         ? '<p>The shell can run commands as your Mac user. Only run commands and open folders you trust.</p>'
         : role) +
       (assignment
-        ? '<p>Each service receives its own prompt and may bill for use. Launch prompts may appear in the local process list. If Jarv cannot start an agent, it keeps that prompt in this workspace’s saved prompts.</p>' +
+        ? '<p>Each service receives its own prompt and may bill for use.</p>' +
           agents
             .map(
               (k) =>
@@ -468,26 +469,46 @@ async function launchDialog(p, keys, draft = '', assignment = null) {
         : '') +
       (canAttach
         ? '<label class="choiceRow"><input type="checkbox" id="attachPrompt"> Run this prompt at launch</label><pre class="promptDetail"></pre>' +
-          '<p class="subtext">A launch prompt may appear in the local process list. Leave this unchecked to paste later. Both services may bill for use.</p>'
+          '<p class="subtext">Leave this unchecked to paste later. Your services may bill for use.</p>'
         : draft
           ? '<p>Once both terminals are ready, choose Paste to share your draft.</p>'
-          : ''),
+          : '') +
+      (assignment || canAttach
+        ? '<p class="subtext">Before running a prompt at launch, Jarv keeps a local copy in this workspace’s Prompts. You can remove it there. Launch prompts may also appear in the local process list. Remove secrets before continuing.</p>'
+        : ''),
     [
       assignment ? ['Back', () => reviewPair(p, assignment.editor, assignment.drafts)] : cancel,
       [
         assignment ? 'Start and run both' : 'Start',
         async () => {
-          if (projectFolder !== folders[p.id] || p.id !== S.current || start.some((k) => running(p, k)))
-            throw Error('The workspace changed. Open the launch dialog again.');
           const editor = $('#initialWriter', b)?.value;
           const prompt = $('#attachPrompt', b)?.checked ? draft : '';
-          if (
-            editor &&
-            [...sessionMap.values()].some((s) => s.live && s.writer && folders[s.p.id] === projectFolder)
-          )
-            throw Error(
-              'An editor is already open in this folder. Start in review mode or stop that session first.'
-            );
+          const checkLaunch = () => {
+            if (
+              p !== proj() ||
+              projectFolder !== folders[p.id] ||
+              start.some((k) => running(p, k) || commands[k] !== binaries[k]) ||
+              editor !== $('#initialWriter', b)?.value ||
+              prompt !== ($('#attachPrompt', b)?.checked ? draft : '')
+            )
+              throw Error('Launch details changed. Review the commands, folder and roles again.');
+            if (
+              editor &&
+              [...sessionMap.values()].some((s) => s.live && s.writer && folders[s.p.id] === projectFolder)
+            )
+              throw Error('An editor is already open in this folder. Stop it or start in review mode.');
+          };
+          checkLaunch();
+          if (assignment || prompt) {
+            // A PTY can start successfully even if exec fails in the child.
+            if (assignment) {
+              for (const k of start) savePrompt(p, assignment.drafts[k], k);
+            } else savePrompt(p, prompt, start.length === 2 ? 'both' : start[0]);
+            const saved = await flushState();
+            if (!b.isConnected || !$('#sheet').open || $('#sheet').inert) return;
+            if (!saved) throw Error('No agents started. Save a backup and check local storage first.');
+            checkLaunch();
+          }
           hideSheet();
           if (S.area !== 'station') goArea('station');
           if (keys.length > 1) arrange('split');
@@ -499,11 +520,10 @@ async function launchDialog(p, keys, draft = '', assignment = null) {
           results.forEach((result, i) => {
             if (result.status !== 'rejected') return;
             const k = start[i];
-            if (assignment) savePrompt(p, assignment.drafts[k], k);
             errors.push(names[k] + ' · ' + (result.reason?.message || String(result.reason)));
           });
           if (errors.length) {
-            problem(errors.join(' ') + (assignment ? ' Open Prompts to recover the failed launch.' : ''));
+            problem(errors.join(' ') + (assignment || prompt ? ' Open Prompts to recover the failed launch.' : ''));
           } else if (draft && !prompt)
             toast('Finish setup, then choose Paste. Your draft is still in the bar.', 4200);
           if (!errors.length && prompt === p.draft.trim() && prompt) {
@@ -682,7 +702,12 @@ function terminalEvent(e) {
     else liveFoot(s.p, s.k);
     chrome();
     refreshAssist();
-    toast(names[s.k] + ' ended in ' + s.p.name);
+    if (e.code === 126 || e.code === 127)
+      toast(
+        names[s.k] + ' exited with code ' + e.code + '. Check the CLI path. Look in Prompts for any launch draft.',
+        7600
+      );
+    else toast(names[s.k] + ' ended in ' + s.p.name);
   }
 }
 function activityText(s) {

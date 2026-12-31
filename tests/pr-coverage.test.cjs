@@ -58,6 +58,8 @@ test('visible check names and PR titles never become instructions in a handoff',
 test('unverified, incomplete or old checks cannot confirm a review', () => {
   const impostor = { ...completed, checkSuite: { app: { slug: 'github-actions' } } };
   assert.equal(result([impostor]).review, 'No verified bot check');
+  assert.equal(result([impostor]).ci, 'unconfirmed');
+  assert.equal(result([{ context: 'CodeRabbit', state: 'SUCCESS' }]).ci, 'review');
   assert.equal(result([completed], 2).review, 'Incomplete check list');
   assert.match(result([completed, completed]).review, /Multiple checks/);
   const stale = result([completed], 1, 'd'.repeat(40));

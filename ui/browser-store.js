@@ -126,8 +126,11 @@ function refreshSavedTabs() {
       ' changed in another tab. Nonconflicting text edits will save first. Export edited photos and expect to relink any open media after reload.',
     'Reload',
     async () => {
-      if (changedPhotos()) throw Error('Save or discard your edited photos before reloading.');
-      if ((await flushState()) && !dirty) location.reload();
+      const warning = 'Save or discard your edited photos before reloading.';
+      if (changedPhotos()) throw Error(warning);
+      const saved = await flushState();
+      if (changedPhotos()) throw Error(warning);
+      if (saved && !dirty && !storageLocked) location.reload();
     }
   );
 }
@@ -164,7 +167,8 @@ function checkBrowserBackup(file) {
   if (data.current !== file.data.current) throw Error('The selected workspace is missing.');
   if (desktopSections.Settings.concat('area', 'briefHealth').some((k) => data[k] !== file.data[k]))
     throw Error('The backup has invalid desktop preferences.');
-  const tasks = data.plan.tasks.concat(data.projects.flatMap((p) => p.tasks));
+  // A full backup must have distinct IDs even before legacy planner repair.
+  const tasks = file.data.plan.tasks.concat(data.projects.flatMap((p) => p.tasks));
   if (new Set(tasks.map((t) => t.id)).size !== tasks.length) throw Error('Duplicate task ID in backup.');
   if (Object.values(data.markets.tape).some((s) => s.points.at(-1)[0] > dayKey()))
     throw Error('The backup contains future market observations.');

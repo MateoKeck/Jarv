@@ -5,6 +5,7 @@ global.crypto ??= require('node:crypto').webcrypto;
 const {
   dayKey,
   checkTask,
+  checkPlan,
   planTask,
   parseCommand,
   targetProgress,
@@ -34,6 +35,21 @@ test('existing desktops restore with health off and duration optional', () => {
     minutes: 30,
   });
   assert.equal(parseCommand('Check my PRs').body, 'pull requests');
+});
+test('restoring a planner repairs collisions with workspace reminders the same way on every read', () => {
+  const data = fresh();
+  const moved = planTask('Workspace copy', '2027-01-02', '10:00');
+  data.projects[0].tasks.push(moved);
+  const goal = { id: 'x' + '1'.padStart(24, '0'), title: 'Publish', done: false };
+  data.plan.goals.push(goal);
+  data.plan.tasks.push({ ...moved, title: 'Personal copy', time: '11:00', goal: goal.id });
+  const restored = checkPlan(data.plan, data.projects);
+  assert.equal(data.plan.tasks[0].id, moved.id);
+  assert.notEqual(restored.tasks[0].id, moved.id);
+  assert.notEqual(restored.tasks[0].id, goal.id);
+  assert.equal(restored.tasks[0].goal, goal.id);
+  assert.deepEqual(readState(data).plan, restored);
+  assert.deepEqual(readState(readState(data)).plan, restored);
 });
 test('search handles overlaps, a DST boundary, an all-day event and timed reminders', () => {
   const t = (s) => Date.parse('2026-03-' + s);
