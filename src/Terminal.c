@@ -144,9 +144,13 @@ static int signal_foreground(JarvChild *child, int sig) {
     } while (result < 0 && errno == EINTR);
     return result == 0;
 #else
-    // Linux TIOCSIG cannot send HUP or KILL. Check session ownership and
-    // the current foreground immediately before signaling the group.
-    if (getsid(group) != child->pid || tcgetpgrp(child->master) != group) return 0;
+    // Linux TIOCSIG cannot send HUP or KILL. Authenticate the session via
+    // the PTY. A pipeline can outlive its first process (getsid -> ESRCH).
+    pid_t sid = -1;
+    if (ioctl(child->master, TIOCGSID, &sid) < 0 || sid != child->pid) return 0;
+    pid_t leader_sid = getsid(group);
+    if (leader_sid != sid && !(leader_sid < 0 && errno == ESRCH)) return 0;
+    if (tcgetpgrp(child->master) != group) return 0;
     return kill(-group, sig) == 0;
 #endif
 }

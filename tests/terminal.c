@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/select.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static const char text[] = "--argument\n$(not-a-command) '$HOME'";
@@ -28,7 +29,8 @@ static int echo_arguments(int argc, char *argv[]) {
     }
     assert(strcmp(argv[argc-2], "--") == 0);
     const char *prompt = argv[argc-1];
-    int foreground = !strcmp(prompt, "foreground");
+    int pipeline = !strcmp(prompt, "pipeline");
+    int foreground = pipeline || !strcmp(prompt, "foreground");
     if (foreground || !strcmp(prompt, "ignore") || !strcmp(prompt, "normal")) {
         pid_t worker = fork();
         assert(worker >= 0);
@@ -40,6 +42,24 @@ static int echo_arguments(int argc, char *argv[]) {
                 assert(setpgid(0, 0) == 0);
                 assert(tcsetpgrp(STDIN_FILENO, getpgrp()) == 0);
             }
+            if (pipeline) {
+                // Leave a member in this group after its leader exits.
+                pid_t survivor = fork();
+                assert(survivor >= 0);
+                if (survivor > 0) _exit(0);
+                alarm(12);
+                for (;;) pause();
+            }
+        } else if (pipeline) {
+            int state = -1;
+            assert(waitpid(worker, &state, 0) == worker);
+            assert(WIFEXITED(state) && WEXITSTATUS(state) == 0);
+            assert(tcgetpgrp(STDIN_FILENO) == worker);
+            assert(kill(-worker, 0) == 0);
+            signal(SIGTTOU, SIG_IGN);
+        }
+        // For a pipeline, tell the test to stop only once the leader is reaped.
+        if (worker == 0 || pipeline) {
             puts("worker ready");
             fflush(stdout);
         }
@@ -145,7 +165,8 @@ static void stop_group(const char *file, const char *behavior, int quitting) {
     double deadline = child.force_at;
     jarv_stop(&child);
     assert(deadline > 0 && child.force_at == deadline);
-    assert(child.foreground_first == (!strcmp(behavior, "foreground")));
+    int foreground = !strcmp(behavior, "foreground") || !strcmp(behavior, "pipeline");
+    assert(child.foreground_first == foreground);
     assert(jarv_reap(&child, &status, 0) == 0);
     if (quitting) {
         while (!jarv_finish_stop(&child)) usleep(10000);
@@ -196,6 +217,7 @@ int main(int argc, char *argv[]) {
     stop_group(file, "ignore", 0);
     stop_group(file, "foreground", 0);
     stop_group(file, "foreground", 1);
+    stop_group(file, "pipeline", 0);
     puts("Terminal modes, boundaries, resize, input, output and cancellation passed.");
     return 0;
 }
