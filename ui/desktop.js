@@ -207,7 +207,7 @@ function nav() {
     prompts: p.prompts.length,
     activity: [...sessionMap.values()].filter((s) => s.live).length,
   };
-  for (const k of ['activity', 'pulls', 'shell', 'notes', 'tasks', 'prompts']) {
+  for (const k of ['activity', 'floor', 'pulls', 'shell', 'notes', 'tasks', 'prompts']) {
     const b = make(
       'button',
       { class: 'tool-btn ' + (front(p) === k ? 'on' : '') },
@@ -225,7 +225,7 @@ function nav() {
 function titleLabel(p, k) {
   return agents.includes(k)
     ? titleSlug(p) + '  —  ' + k
-    : k === 'activity'
+    : k === 'activity' || k === 'floor'
       ? names[k]
       : p.name + '  —  ' + names[k];
 }
@@ -312,6 +312,7 @@ function fillPane(p, k) {
   if (k === 'tasks') taskView(p, inner);
   if (k === 'prompts') promptView(p, inner);
   if (k === 'activity') sessionView(inner);
+  if (k === 'floor') floorView(p, inner);
   if (k === 'pulls') pullView(p, inner);
 }
 function bringForward(p, k) {
@@ -423,6 +424,12 @@ function geo(p, k, w, h, y) {
     const pw = (span - gap) / 2;
     return [(w - span) / 2 + (pw + gap) * i, t, pw, ph];
   }
+  if (k === 'floor') {
+    // A secondary window over the agents. It never changes the split layout.
+    const pw = Math.min(w * 0.94, 1180),
+      ph = Math.min(h * 0.97, 720);
+    return [(w - pw) / 2, (h - ph) * 0.4, pw, ph];
+  }
   const pw = Math.min(w * 0.92, ['activity', 'pulls', 'shell', 'aux', 'coderabbit'].includes(k) ? 812 : 552),
     ph = Math.min(h * 0.96, k === 'activity' ? 540 : 490);
   const stagger = kinds.indexOf(k) - 4;
@@ -505,6 +512,7 @@ function chrome(animate = false) {
   drawComposer();
   layout(animate);
   if (p.visible.includes('activity')) fillPane(p, 'activity');
+  if (p.visible.includes('floor')) syncFloor(getPane(p, 'floor'));
 }
 function dragPane(e, p, k, resizing) {
   if (small() || e.button !== 0 || p.zoom || e.target.closest('button')) return;

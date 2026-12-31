@@ -4,7 +4,7 @@ const agents = ['claude', 'codex'];
 const namedCLIs = [...agents, 'coderabbit'];
 const terminals = [...namedCLIs, 'shell', 'aux'];
 const appViews = ['station', 'jarvis', 'health', 'markets', 'creator'];
-const kinds = [...terminals, 'notes', 'tasks', 'prompts', 'activity', 'pulls'];
+const kinds = [...terminals, 'notes', 'tasks', 'prompts', 'activity', 'pulls', 'floor'];
 const targets = [...agents, 'both'];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
 const two = (n) => String(n).padStart(2, '0');
@@ -72,6 +72,7 @@ const defaultGoals = { steps: 8000, minutes: 30, energy: 500 };
 const inNode = typeof module !== 'undefined' && !!module.exports;
 const Market = (inNode ? require('./market-model.js') : makeMarket)({ dayKey, isDay, shiftDay });
 const Reels = (inNode ? require('./reel-model.js') : makeReels)({ validId });
+const Floor = (inNode ? require('./floor-model.js') : makeFloor)();
 const Creator = (inNode ? require('./creator-model.js') : makeCreator)({
   Reels,
   uid,
@@ -175,12 +176,12 @@ function checkProject(p) {
       throw Error('Invalid saved prompt');
     return { text: m.text, target: m.target };
   });
-  const visible = Array.isArray(p.visible)
-    ? [...new Set(p.visible)].filter((k) => kinds.includes(k))
-    : ['codex', 'claude'];
-  const min = Array.isArray(p.min)
-    ? [...new Set(p.min)].filter((k) => kinds.includes(k) && !visible.includes(k))
-    : [];
+  const listed = Array.isArray(p.visible) ? [...new Set(p.visible)].filter((k) => kinds.includes(k)) : null;
+  // The agent floor only opens on request. A restored desktop keeps it minimized.
+  const visible = listed ? listed.filter((k) => k !== 'floor') : ['codex', 'claude'];
+  const min = [
+    ...new Set([...(Array.isArray(p.min) ? p.min : []), ...(listed?.includes('floor') ? ['floor'] : [])]),
+  ].filter((k) => kinds.includes(k) && !visible.includes(k));
   const rects = {};
   for (const k of kinds) {
     const r = p.rects?.[k];
@@ -566,8 +567,12 @@ function parseCommand(text, today = dayKey()) {
     return action('open', 'coderabbit');
   if ((m = t.match(/^(?:ask )?daybook(?: to)?[: ,]+(.+)/is))) return action('daybook', m[1]);
   if ((m = t.match(/^pair (?:the )?agents(?: to (.+))?[.!?]?$/is))) return action('pair', m[1] || '');
-  if ((m = t.match(/^(?:ask|tell) (both(?: agents)?|claude(?: code)?|codex)(?: to|:)? (.+)/is)))
-    return { ...action('handoff', m[2]), target: m[1].toLowerCase().split(' ')[0] };
+  if ((m = t.match(/^(?:ask|tell) (both(?: agents)?|claude(?: code)?|codex)(?: to|:)? (.+)/is))) {
+    const c = { ...action('handoff', m[2]), target: m[1].toLowerCase().split(' ')[0] };
+    // "Tell Codex in Jarv to run the tests" can address a workspace by name.
+    const place = m[2].match(/^in (\S.{0,53}?)(?:,? to|:|,) (\S.*)$/is);
+    return place ? { ...c, place: place[1].trim(), ask: place[2] } : c;
+  }
   if ((m = t.match(/^remind me ((?:in |at |today\b|tomorrow\b).{0,55}?) to (.+)$/is)))
     return action('task', m[2].replace(/[.!?]+$/, '') + ' ' + m[1]);
   if ((m = t.match(/^(?:(?:add|create) (?:a )?(?:task|to-do)(?: to)?|remind me to|task)[: ,]+(.+)/is)))
@@ -639,6 +644,7 @@ if (typeof module !== 'undefined' && module.exports)
     Market,
     Creator,
     Reels,
+    Floor,
     targetProgress,
     extractTask,
     parseCommand,

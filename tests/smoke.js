@@ -112,6 +112,31 @@ async function checkPairRestarts(project) {
   }
 }
 
+// The floor is a secondary window. It reflects real sessions and closes back
+// to the agents as they were. Jarvis drafts an instruction without sending it.
+async function checkFloor(project) {
+  const before = project.visible.filter((k) => k !== 'floor').join();
+  reveal('floor');
+  const pane = getPane(project, 'floor');
+  if (!pane || pane.hidden || front(project) !== 'floor') throw Error('Floor did not open');
+  syncFloor(pane, true);
+  for (const k of agents) {
+    const desk = $('.desk[data-key="' + project.id + ':' + k + '"]', pane);
+    if (!desk?.classList.contains('ended') || !desk.getAttribute('aria-label').includes('exit 0'))
+      throw Error('Floor desk for ' + k + ' missing its ended state');
+  }
+  floorSelect(project.id + ':codex');
+  if (!$('.inspector .inspTail', pane)?.textContent.includes('PULSE_2_codex'))
+    throw Error('Floor inspector missing output');
+  await askJarvis('Tell Codex in ' + project.name + ' to run the tests');
+  if (front(project) !== 'floor' || $('.inspector textarea', pane)?.value !== 'run the tests')
+    throw Error('Floor draft from Jarvis missing');
+  floorSelect('');
+  closePane(project, 'floor');
+  if (project.visible.join() !== before)
+    throw Error('Closing the floor changed the agent windows');
+}
+
 async function checkDesktop() {
   try {
     if (!mac || storageLocked || !window.Terminal || !window.FitAddon) return 'Boot / vendor scripts';
@@ -124,6 +149,7 @@ async function checkDesktop() {
     if (!folders[testID] || [...agents, 'coderabbit'].some((k) => binaries[k] !== '/bin/echo'))
       return 'Missing test overrides';
     await checkPairRestarts(fixture);
+    await checkFloor(fixture);
     await askJarvis('open CodeRabbit');
     if (front(fixture) !== 'coderabbit' || session(fixture, 'coderabbit')) return 'Unexpected review launch';
     await spawnTerminal(fixture, 'coderabbit', false, '');

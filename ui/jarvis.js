@@ -442,6 +442,7 @@ function updateDeck() {
     '<article class="hudtile"><header>' +
     ico('activity') +
     'Agents' +
+    iconbtn('floor', 'Agent floor', 'agentsFloor') +
     iconbtn('grid', 'All sessions', 'agentsAll') +
     '</header>' +
     agentList
@@ -477,6 +478,7 @@ function updateDeck() {
     '</small></button>' +
     '</article>';
   on('.agentsAll', () => reveal('activity'), right);
+  on('.agentsFloor', () => reveal('floor'), right);
   $$('[data-a]', right).forEach(
     (btn) =>
       (btn.onclick = () => {
@@ -515,6 +517,8 @@ const commandExamples = [
   'Run deep work',
   'Start a 25 minute focus timer',
   'Agent status',
+  'Show the agent floor',
+  'Tell Codex in Jarv to run the tests',
   'Open CodeRabbit',
   'Open Coding Station',
   'Ask both agents to plan a new feature',
@@ -661,6 +665,8 @@ function navigateTo(text) {
   else if (key === 'coderabbit') reveal('coderabbit');
   else if (['github', 'pull requests', 'prs'].includes(key)) reveal('pulls');
   else if (p) switchWorkspace(p.id);
+  else if (['agent floor', 'agents floor', 'floor', 'office', 'agent office', 'the office'].includes(key))
+    reveal('floor');
   else if (['claude', 'codex', 'claude code'].includes(key)) reveal(key === 'codex' ? 'codex' : 'claude');
   else
     showReply('Open ' + text, 'I couldn’t match an app or workspace by that name.', false, [
@@ -756,9 +762,13 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
       case 'daybook':
         daybookTurn(c.body);
         break;
-      case 'handoff':
-        stageText(c.body, c.target);
+      case 'handoff': {
+        const place = c.place && S.projects.find((p) => p.name.toLowerCase() === c.place.toLowerCase());
+        if (!place) stageText(c.body, c.target);
+        else if (c.target === 'both') stageText(c.ask, 'both', place);
+        else floorAsk(place, c.target, c.ask);
         break;
+      }
       case 'focus': {
         const mins = +c.body || S.duration;
         if (mins < 1 || mins > 180) throw Error('Use a duration from 1 to 180 minutes.');
@@ -1077,7 +1087,12 @@ function memoryPage(root) {
 }
 
 function captureUI() {
-  const record = commandCapture?.place === 'station';
+  const record = commandCapture?.place === 'station' && !commandCapture.field;
+  for (const b of $$('.floorMic')) {
+    const live = !!commandCapture?.field && b.closest('.instruct')?.contains(commandCapture.field);
+    b.classList.toggle('listening', live);
+    b.setAttribute('aria-pressed', String(live));
+  }
   if ($('#dictate')) {
     buttonLabel(
       $('#dictate'),
@@ -1253,12 +1268,13 @@ function endVoice() {
   stopCapture();
   silence();
 }
-function captureToggle(place) {
+// A target field takes dictation in place of the shared prompt, as on the agent floor.
+function captureToggle(place, target = null) {
   if (commandCapture || speaking) {
     endVoice();
     return;
   }
-  const field = place === 'station' ? $('#prompt') : $('#asktext');
+  const field = target || (place === 'station' ? $('#prompt') : $('#asktext'));
   if (!agreedToVoice) {
     ask(
       'Use the microphone?',
@@ -1270,14 +1286,14 @@ function captureToggle(place) {
       () => {
         agreedToVoice = true;
         field.focus();
-        return beginCapture(place);
+        return beginCapture(place, false, target);
       }
     );
     return;
   }
-  return beginCapture(place);
+  return beginCapture(place, false, target);
 }
-async function beginCapture(place, wake = false) {
+async function beginCapture(place, wake = false, target = null) {
   if (
     commandCapture ||
     document.hidden ||
@@ -1287,7 +1303,7 @@ async function beginCapture(place, wake = false) {
     return;
   silence();
   const id = uid();
-  commandCapture = { id, place, project: proj(), wake };
+  commandCapture = { id, place, project: proj(), wake, field: target };
   captureUI();
   try {
     if (mac) {
@@ -1359,7 +1375,17 @@ function speechEvent(e) {
     else armWake();
     return;
   }
-  if (job.place === 'station') {
+  if (job.place === 'station' && job.field) {
+    if (job.project !== proj() || !job.field.isConnected) return;
+    const text = [job.field.value.trim(), q].filter(Boolean).join(' ');
+    if (text.length > 24000) {
+      toast('The instruction is too long.');
+      return;
+    }
+    job.field.value = text;
+    job.field.oninput?.();
+    job.field.focus();
+  } else if (job.place === 'station') {
     if (job.project !== proj()) return;
     const text = [job.project.draft, q].filter(Boolean).join(' ');
     if (text.length > 24000) {

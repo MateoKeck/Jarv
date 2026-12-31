@@ -631,7 +631,7 @@ async function spawnTerminal(p, k, writer, prompt) {
   el.classList.add('running');
   body.innerHTML = '<div class="termHost"><div class="termMount"></div></div><div class="winfoot"></div>';
   const mount = $('.termMount', body),
-    s = { id, term, fit, mount, live: true, p, k, writer, started: Date.now(), last: 0 };
+    s = { id, term, fit, mount, live: true, p, k, writer, prompt, started: Date.now(), last: 0 };
   sessionMap.set(key, s);
   liveFoot(p, k);
   try {
@@ -726,6 +726,7 @@ function updateActivity() {
       if (e?.getBoundingClientRect().width) e.textContent = screenText(s, 2).slice(-350);
     }
   }
+  if (proj()?.visible.includes('floor')) syncFloor();
 }
 function activeBrief() {
   const list = [...sessionMap.values()].filter((x) => x.live);
