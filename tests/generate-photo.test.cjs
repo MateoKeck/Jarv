@@ -5,7 +5,7 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const { Creator } = require('../ui/model.js');
 
-// Drive Generate photo without a renderer, file chooser or network.
+// Drive the photo and vibe dialogs without a renderer, file chooser or network.
 const canvas = () => ({
   width: 4,
   height: 5,
@@ -25,6 +25,7 @@ function studio(mac = true) {
     buttons = new Map(),
     toasts = [];
   const fields = {
+    '#sheet': { open: true },
     '#shotText': { value: 'Lake Atitlán at sunrise' },
     '#shotShape': { value: 'portrait' },
     '#useVibe': { checked: true },
@@ -34,13 +35,14 @@ function studio(mac = true) {
     Creator,
     S: { area: 'creator', posts: [post], vibe: { notes: 'Warm and candid', updated: 1 } },
     studio: { post },
-    $: (s) => fields[s] || {},
+    $: (s) => (fields[s] ??= {}),
     esc: (s) => s,
     cancel: ['Cancel'],
     hideSheet() {},
     save() {},
     toast: (m) => toasts.push(m),
     dayKey: () => '2026-12-31',
+    displayDay: () => 'Dec 31',
     macGuide() {},
     copy: (text) => calls.push(['copy', text]),
     ask: (title, text, label, action) => buttons.set(label, action),
@@ -60,7 +62,10 @@ function studio(mac = true) {
   const state = vm.runInContext('({ photoSessions, photoJobs, changedPhotos })', c);
   c.photoCanvas = canvas;
   c.drawPhoto = () => {};
-  c.on = () => {};
+  c.on = (id, fn) => {
+    const element = c.$(id);
+    element.onclick = () => fn(element);
+  };
   c.readPhoto = async () => canvas();
   return { c, post, calls, buttons, toasts, ...state };
 }
@@ -83,6 +88,7 @@ test('a generated photo opens as an unsaved AI-labeled working copy', async () =
   const [cmd, args] = calls[0];
   assert.equal(cmd, 'photoGenerate');
   assert.equal(args.size, '1088x1360');
+  assert.ok(!args.prompt.includes(Creator.shapes.portrait.label));
   assert.deepEqual(Array.from(args.refs), []);
   assert.match(args.prompt, /Shot: Lake Atitlán at sunrise[^]*Warm and candid/);
   assert.equal(photoJobs.size, 0);
@@ -110,21 +116,71 @@ test('unsaved edits need confirmation and the vibe can be left out', async () =>
   c.generatePhoto(post);
   assert.equal(buttons.has('Review paid request'), false);
   buttons.get('Continue')();
-  c.$ = (s) => ({ '#shotText': { value: 'Tortillas on a comal' }, '#useVibe': { checked: false } })[s] || {};
+  c.$('#shotText').value = 'Tortillas on a comal';
+  c.$('#useVibe').checked = false;
   buttons.get('Copy prompt')();
   assert.equal(calls[0][0], 'copy');
   assert.match(calls[0][1], /Tortillas on a comal/);
   assert.doesNotMatch(calls[0][1], /Warm and candid/);
 });
 
-test('the browser copies the prompt and never calls the paid bridge', () => {
+test('copying uses the currently selected aspect ratio without a paid request', () => {
   const { c, post, calls, buttons } = studio(false);
   c.generatePhoto(post);
   assert.equal(buttons.has('Review paid request'), false);
   assert.equal(buttons.has('Mac setup'), true);
-  buttons.get('Copy prompt')();
-  assert.deepEqual(
-    calls.map(([cmd]) => cmd),
-    ['copy']
-  );
+  for (const [key, shape] of Object.entries(Creator.shapes)) {
+    c.$('#shotShape').value = key;
+    buttons.get('Copy prompt')();
+    assert.ok(calls.at(-1)[1].includes(shape.label));
+  }
+  assert.ok(calls.every(([cmd]) => cmd === 'copy'));
+});
+
+test('a second learning request includes the first suggestion without saving it', async () => {
+  const { c, calls } = studio();
+  c.api = async (cmd, args) => {
+    calls.push([cmd, args.prompt]);
+    return calls.length === 1 ? 'Soft morning light' : 'Soft light and wide views';
+  };
+  c.vibeEditor();
+  const learn = c.$('#learnVibe');
+  await learn.onclick();
+  await learn.onclick();
+  assert.deepEqual(calls, [
+    ['vibeLearn', Creator.vibeRequest('Warm and candid')],
+    ['vibeLearn', Creator.vibeRequest('Soft morning light')],
+  ]);
+  assert.equal(c.$('#vibeAsk').value, Creator.vibeRequest('Soft light and wide views'));
+  assert.equal(c.S.vibe.notes, 'Warm and candid');
+});
+
+test('manual requests survive changes to the notes and incoming suggestions', async () => {
+  const { c } = studio();
+  c.vibeEditor();
+  const request = c.$('#vibeAsk'), notes = c.$('#vibeNotes');
+  request.value = 'Only look at framing';
+  request.oninput();
+  notes.value = 'Mostly outdoors';
+  notes.oninput();
+  c.api = async () => 'Wide shots outdoors';
+  await c.$('#learnVibe').onclick();
+  assert.equal(notes.value, 'Wide shots outdoors');
+  assert.equal(request.value, 'Only look at framing');
+});
+
+test('reopening after a late suggestion uses the displayed draft in the automatic request', async () => {
+  const { c } = studio();
+  const sent = deferred();
+  c.api = () => sent.promise;
+  c.vibeEditor();
+  const pending = c.$('#learnVibe').onclick();
+  c.$('#sheet').open = false;
+  sent.resolve('Cool shadows');
+  await pending;
+  c.$('#sheet').open = true;
+  c.vibeEditor();
+  assert.equal(c.$('#vibeNotes').value, 'Cool shadows');
+  assert.equal(c.$('#vibeAsk').value, Creator.vibeRequest('Cool shadows'));
+  assert.equal(c.S.vibe.notes, 'Warm and candid');
 });

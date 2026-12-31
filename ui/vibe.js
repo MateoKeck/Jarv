@@ -42,7 +42,8 @@ function vibeEditor() {
     request = $('#vibeAsk', b),
     status = $('#vibeState', b);
   let edited = false;
-  function count() {
+  function syncNotes() {
+    if (!edited) request.value = Creator.vibeRequest(notes.value);
     const saved = S.vibe.updated
       ? ' · Last saved ' + displayDay(dayKey(new Date(S.vibe.updated)), { month: 'short', day: 'numeric' })
       : '';
@@ -54,13 +55,9 @@ function vibeEditor() {
     notes.value = vibeDraft.slice(0, Creator.vibeLimit);
     status.textContent = 'Suggested notes from your screenshots. Review and edit, then Save notes.';
   }
-  request.value = Creator.vibeRequest(S.vibe.notes);
-  notes.oninput = () => {
-    count();
-    if (!edited) request.value = Creator.vibeRequest(notes.value);
-  };
+  notes.oninput = syncNotes;
   request.oninput = () => (edited = true);
-  count();
+  syncNotes();
   on(
     '#copyVibeAsk',
     () =>
@@ -94,7 +91,7 @@ function vibeEditor() {
           return toast('Your suggested vibe notes are ready. Open My vibe to review them.', 6500);
         }
         notes.value = reply.slice(0, Creator.vibeLimit);
-        count();
+        syncNotes();
         status.textContent =
           'Suggested notes are above. Review and edit, then Save notes. Cancel keeps your saved notes.';
       } catch (e) {
@@ -148,14 +145,14 @@ function generateSheet(p) {
       ' When you post a realistic generated photo, turn on Instagram’s AI label.</p>',
     [
       cancel,
-      ['Copy prompt', () => copy(prompt())],
+      ['Copy prompt', () => copy(prompt() + '\n\nUse the ' + shape().label + ' format.')],
       mac
         ? [
             'Review paid request',
             () =>
               runGenerate(p, {
                 prompt: prompt(),
-                size: Creator.shapes[$('#shotShape', b).value].size,
+                size: shape().size,
                 refs: refs.map(photoData),
               }),
             'primary',
@@ -163,6 +160,7 @@ function generateSheet(p) {
         : ['Mac setup', macGuide, 'primary'],
     ]
   );
+  const shape = () => Creator.shapes[$('#shotShape', b).value];
   const prompt = () =>
     Creator.shotPrompt({
       shot: $('#shotText', b).value,
