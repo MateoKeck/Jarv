@@ -115,6 +115,7 @@ async function checkPairRestarts(project) {
 // The floor is a secondary window. It reflects real sessions and closes back
 // to the agents as they were. Jarvis drafts an instruction without sending it.
 async function checkFloor(project) {
+  zoom('codex');
   const before = project.visible.filter((k) => k !== 'floor').join();
   reveal('floor');
   const pane = getPane(project, 'floor');
@@ -133,8 +134,9 @@ async function checkFloor(project) {
     throw Error('Floor draft from Jarvis missing');
   floorSelect('');
   closePane(project, 'floor');
-  if (project.visible.join() !== before)
+  if (project.visible.join() !== before || project.zoom !== 'codex')
     throw Error('Closing the floor changed the agent windows');
+  zoom('codex');
 }
 
 async function checkDesktop() {

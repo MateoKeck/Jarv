@@ -1,6 +1,8 @@
 'use strict';
 const windows = new Map(),
-  sessionMap = new Map();
+  sessionMap = new Map(),
+  // The agent zoomed before the floor opened, restored when the floor closes.
+  floorZoom = new Map();
 const paneKey = (p, k) => p.id + ':' + k;
 const getPane = (p, k) => windows.get(paneKey(p, k));
 const session = (p, k) => sessionMap.get(paneKey(p, k));
@@ -331,6 +333,11 @@ function hidePane(p, k, min = false) {
   p.min = p.min.filter((v) => v !== k);
   if (min) p.min.push(k);
   else delete p.rects[k];
+  if (k === 'floor') {
+    const z = floorZoom.get(p.id);
+    floorZoom.delete(p.id);
+    if (z && !p.zoom && p.visible.includes(z)) p.zoom = z;
+  }
   if (p.id === S.current) chrome();
   save();
 }
@@ -350,6 +357,7 @@ function reveal(k, focus = true) {
   p.min = p.min.filter((v) => v !== k);
   p.visible = p.visible.filter((v) => v !== k);
   p.visible.push(k);
+  if (k === 'floor' && p.zoom && p.zoom !== k) floorZoom.set(p.id, p.zoom);
   if (p.zoom && p.zoom !== k) p.zoom = '';
   chrome();
   if (k === 'pulls') refreshPull(p);
@@ -363,6 +371,7 @@ function reveal(k, focus = true) {
 function zoom(k) {
   const p = proj();
   k = k || front(p) || 'claude';
+  floorZoom.delete(p.id);
   if (!p.visible.includes(k)) reveal(k, false);
   p.zoom = p.zoom === k ? '' : k;
   chrome(true);
@@ -373,6 +382,7 @@ function arrange(mode) {
   closeDrawer();
   if (mode === 'zoom') return zoom(front(proj()));
   const p = proj();
+  floorZoom.delete(p.id);
   const group =
     mode === 'grid'
       ? terminals.filter((k) => agents.includes(k) || p.visible.includes(k) || running(p, k))
