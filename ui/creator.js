@@ -40,7 +40,10 @@ function renderCreator() {
     ico('plus') +
     'New reel</button><button class="secondary" id="addPhoto">' +
     ico('plus') +
-    'New photo</button><button class="secondary" id="postStats">Analytics</button></div></div>' +
+    'New photo</button><button class="secondary" id="addGenerated">' +
+    ico('picture') +
+    'Generate photo</button><button class="secondary" id="myVibe">My vibe</button>' +
+    '<button class="secondary" id="postStats">Analytics</button></div></div>' +
     '<div aria-hidden="true" class="filmStrip"><i></i><i></i><i></i></div></header>' +
     '<div class="deskBar studioTabs"><h2>Posting plan</h2><button class="mutelink" id="studioPrefs">Local storage &amp; backup</button></div>' +
     '<section class="postCalendar"></section><div class="deskBar studioTabs"><h2>Projects</h2>' +
@@ -48,6 +51,16 @@ function renderCreator() {
     '<section id="postDeck"></section>';
   on('#addReel', () => createDraft('reel'), root);
   on('#addPhoto', () => createDraft('photo'), root);
+  on(
+    '#addGenerated',
+    () => {
+      if (photoRequestActive()) throw Error('Wait for the current photo request.');
+      createDraft('photo');
+      generatePhoto(studio.post);
+    },
+    root
+  );
+  on('#myVibe', vibeEditor, root);
   on(
     '#postStats',
     () => {
@@ -292,7 +305,7 @@ function postEditor(root, p) {
           ', its cuts, unsaved image edits and platform entries will be removed from this device. Original media and exported files remain.',
         'Delete',
         () => {
-          if (photoSessions.get(p)?.busy)
+          if (photoSessions.get(p)?.busy || photoJobs.has(p))
             throw Error('Finish the photo request before deleting the project.');
           releaseMedia(p);
           S.posts = S.posts.filter((item) => item !== p);
@@ -413,6 +426,7 @@ function captionEditor(project, platform, source) {
       ' caption in my voice. Use only the details I provide. Skip hashtags.',
     project.title.trim(),
     project.idea.trim(),
+    S.vibe.notes.trim() ? 'My vibe, as a guide\n' + S.vibe.notes.trim() : '',
     original.trim() ? 'Current caption\n' + original.trim() : '',
   ]
     .filter(Boolean)
@@ -519,7 +533,7 @@ function studioSettings() {
     'Creator Studio storage',
     '<p>Drafts and planned times stay in ' +
       (mac ? 'Jarv on this Mac.' : 'this browser profile. Clearing site data removes them.') +
-      ' Export a private backup to move projects between devices. Backups include text, filenames, cuts, plans and analytics. They exclude media files and file permissions.</p>',
+      ' Export a private backup to move projects between devices. Backups include text, filenames, cuts, plans, analytics and vibe notes. They exclude media files and file permissions.</p>',
     [
       [
         'Restore',
@@ -527,17 +541,20 @@ function studioSettings() {
           pickJSON('creator', (obj) => {
             if (obj?.schema !== 'jarv.posts.v1') throw Error('Choose a Creator Studio backup.');
             const next = Creator.validate(obj.posts);
+            const vibe = obj.vibe === undefined ? null : Creator.validateVibe(obj.vibe);
             ask(
               'Replace Creator Studio?',
               'This replaces your local projects with ' +
                 next.length +
-                ' from the backup. Unsaved photo edits will be lost. Save edited PNGs and back up your projects before replacing them.',
+                ' from the backup' +
+                (vibe ? ', along with your vibe notes' : '') +
+                '. Unsaved photo edits will be lost. Save edited PNGs and back up your projects before replacing them.',
               'Replace',
               () => {
-                if ([...photoSessions.values()].some((a) => a.busy))
-                  throw Error('Finish the photo request before restoring.');
+                if (photoRequestActive()) throw Error('Finish the photo request before restoring.');
                 S.posts.forEach(releaseMedia);
                 S.posts = next;
+                if (vibe) S.vibe = vibe;
                 studio.post = null;
                 savedPost();
               },
@@ -545,7 +562,7 @@ function studioSettings() {
             );
           }),
       ],
-      ['Export', () => download({ schema: 'jarv.posts.v1', posts: S.posts }, 'creator')],
+      ['Export', () => download({ schema: 'jarv.posts.v1', posts: S.posts, vibe: S.vibe }, 'creator')],
       done,
     ]
   );

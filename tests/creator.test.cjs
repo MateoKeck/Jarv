@@ -184,3 +184,42 @@ test('the brief recovers missed post reminders without reading out the draft', (
   p.ig.posted = p.ig.when;
   assert.deepEqual(C.briefPlans([p], '2027-01-02'), []);
 });
+
+test('vibe notes survive a round trip and older desktops start with none', () => {
+  const s = fresh();
+  delete s.vibe;
+  assert.deepEqual(readState(s).vibe, C.vibeBlank());
+  s.vibe = { notes: 'Mood: warm, candid', updated: t };
+  assert.deepEqual(readState(JSON.parse(JSON.stringify(s))).vibe, s.vibe);
+  // Clearing the notes also clears the saved time.
+  assert.deepEqual(C.validateVibe({ notes: '  ', updated: t }), { notes: '  ', updated: 0 });
+  for (const bad of [null, 'notes', { notes: 'x'.repeat(C.vibeLimit + 1), updated: t }, { notes: '', updated: 'today' }])
+    assert.throws(() => C.validateVibe(bad));
+});
+
+test('a vibe request asks for style notes and carries the current notes forward', () => {
+  const blank = C.vibeRequest();
+  assert.match(blank, /Mood · Color and light · Framing/);
+  assert.match(blank, /Leave out names, usernames, faces/);
+  assert.doesNotMatch(blank, /current notes/);
+  assert.match(C.vibeRequest('Avoid: posed selfies'), /My current notes[^]*Avoid: posed selfies$/);
+});
+
+test('a shot prompt uses the vibe as a guide and mentions only attached references', () => {
+  const plain = C.shotPrompt({ shot: 'Lake Atitlán from a boat' });
+  assert.match(plain, /^Create one realistic photo/);
+  assert.match(plain, /Shot: Lake Atitlán from a boat/);
+  assert.doesNotMatch(plain, /reference|vibe/i);
+  const guided = C.shotPrompt({ shot: ' Market textiles ', notes: 'Warm light', refs: 2 });
+  assert.match(guided, /Shot: Market textiles\n/);
+  assert.match(guided, /attached photos as references/);
+  assert.match(guided, /guide, not a template\.\nWarm light/);
+  assert.match(C.shotPrompt({ shot: 'Coffee', refs: 1 }), /attached photo as references/);
+  assert.throws(() => C.shotPrompt({ shot: '  ' }), /Describe the shot/);
+  assert.throws(() => C.shotPrompt({ shot: 'x'.repeat(C.shotLimit + 1) }));
+  assert.throws(() => C.shotPrompt({ shot: 'Coffee', refs: 4 }));
+  for (const { size } of Object.values(C.shapes)) {
+    const [w, h] = size.split('x').map(Number);
+    assert.ok(w % 16 === 0 && h % 16 === 0 && w <= 2048 && h <= 2048, size);
+  }
+});

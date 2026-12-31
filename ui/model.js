@@ -104,6 +104,7 @@ function fresh() {
     health: {},
     markets: Market.blank(),
     posts: [],
+    vibe: Creator.vibeBlank(),
     goals: { ...defaultGoals },
   };
 }
@@ -401,6 +402,7 @@ function readState(v) {
     // Keep previously recorded local dates readable when traveling. Portable
     // imports run the stricter posting-to-today check at the restore boundary.
     posts: v.posts === undefined ? [] : Creator.validate(v.posts, false),
+    vibe: Creator.validateVibe(v.vibe),
     goals,
     current: projects.some((p) => p.id === v.current) ? v.current : projects[0].id,
     name: validText(v.name, 60) && v.name.trim() ? v.name : 'Mateo Keck',

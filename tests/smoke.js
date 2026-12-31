@@ -49,6 +49,17 @@ function checkFocusedApps() {
   if ($('#deskNotes').value !== S.markets.sheet) throw Error('Switching apps lost the call sheet');
   openView('creator');
   if ($('#postCaption').value !== 'Synthetic caption') throw Error('Switching apps lost the caption');
+
+  // Open both new dialogs without sending anything.
+  compose();
+  $('#myVibe').click();
+  if (!$('#vibeAsk')?.value.includes('Mood · Color and light')) throw Error('Vibe dialog missing its request');
+  hideSheet();
+  createDraft('photo');
+  $('#photoGenerate').click();
+  if ($('#shotShape')?.options.length !== 3 || !$('#addRef')) throw Error('Generate photo dialog incomplete');
+  hideSheet();
+  compose(p);
 }
 
 function checkMaskedEdit() {

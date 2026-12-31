@@ -73,7 +73,12 @@ function photoLook(text) {
 if (typeof module !== 'undefined' && module.exports) module.exports = { repairSpot, photoLook };
 
 const photoSessions = new Map();
-const changedPhotos = () => [...photoSessions.values()].some((img) => img.dirty || img.proposed || img.busy);
+// Projects waiting for a generated photo. Each counts as an open photo.
+const photoJobs = new Set();
+const openPhotos = () => new Set([...photoSessions.keys(), ...photoJobs]).size;
+const photoRequestActive = () => photoJobs.size > 0 || [...photoSessions.values()].some((img) => img.busy);
+const changedPhotos = () =>
+  photoJobs.size > 0 || [...photoSessions.values()].some((img) => img.dirty || img.proposed || img.busy);
 function photoCanvas(image, w = image.width, h = image.height) {
   const cv = make('canvas', { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
   cv.getContext('2d', { willReadFrequently: true }).drawImage(image, 0, 0, cv.width, cv.height);
@@ -107,13 +112,15 @@ function setImage(p, cv, original = false) {
   a.thumb = thumb;
   if (studio.post === p && S.area === 'creator') drawPhoto($('#projectMedia'), p);
 }
+const aiPhoto = (p) => /^AI-generated-/.test(p.photo || '');
 function currentPhoto(p, session, revision) {
   return S.posts.includes(p) && photoSessions.get(p) === session && session?.revision === revision;
 }
 async function choosePhoto(p) {
   const old = photoSessions.get(p),
     revision = old?.revision;
-  if (!old && photoSessions.size >= 3) throw Error('Close an open photo in another project first.');
+  if (photoJobs.has(p)) throw Error('Wait for the generated photo.');
+  if (!old && openPhotos() >= 3) throw Error('Close an open photo in another project first.');
   if (old?.busy || old?.proposed) throw Error('Finish reviewing your photo edit first.');
   async function open(source) {
     let name, url, cv;
@@ -137,7 +144,13 @@ async function choosePhoto(p) {
     } finally {
       if (!mac) URL.revokeObjectURL(url);
     }
-    if (!currentPhoto(p, old, revision) || old?.busy || old?.proposed || (!old && photoSessions.size >= 3))
+    if (
+      !currentPhoto(p, old, revision) ||
+      old?.busy ||
+      old?.proposed ||
+      photoJobs.has(p) ||
+      (!old && openPhotos() >= 3)
+    )
       throw Error('Project changed. Choose again.');
     p.photo = name.replace(/[/\\\x00-\x1f]/g, '_').slice(0, 512);
     photoSessions.set(p, { original: cv, size: 1.5, zoom: 0, heal: false, prompt: '' });
@@ -270,11 +283,14 @@ async function writePhoto(p) {
 function drawPhoto(host, p) {
   const a = photoSessions.get(p);
   const file = p.photo ? ' · ' + esc(p.photo) : '';
+  const generating = photoJobs.has(p);
   const oldScroll = $('.canvasFrame', host);
   const scroll = a?.zoom ? [oldScroll?.scrollLeft || 0, oldScroll?.scrollTop || 0] : [0, 0];
   host.innerHTML =
     '<section class="studioPanel photoEditor"><header class="deskBar"><h2>Photo editor</h2>' +
-    '<div class="buttonrow"><button id="photoChoose" class="' +
+    '<div class="buttonrow"><button id="photoGenerate" class="secondary">' +
+    ico('picture') +
+    'Generate</button><button id="photoChoose" class="' +
     (a ? 'secondary' : 'primary') +
     '">' +
     (a ? 'Replace photo' : 'Choose photo') +
@@ -284,7 +300,13 @@ function drawPhoto(host, p) {
     '<p class="subtext wrapFile">On this device · Export to keep your image edits. Working copies are limited to 2048 pixels on the longest edge.' +
     file +
     '</p>' +
-    (a
+    (aiPhoto(p)
+      ? '<p class="subtext">AI-generated. When you post a realistic generated photo, turn on Instagram’s AI label.</p>'
+      : '') +
+    (generating
+      ? '<p class="subtext" role="status">Generating your photo. Keep Jarv open. You can leave this project while it runs.</p>'
+      : '') +
+    (a && !generating
       ? '<div class="photoGrid"><div class="canvasFrame"></div><div class="photoControls">' +
         '<div class="deskBar"><label>Zoom <select id="photoZoom" class="select"><option value="0">Fit</option><option value="1">100%</option><option value="2">200%</option></select></label>' +
         '<button class="mutelink" id="photoUndo">Undo last edit</button></div>' +
@@ -298,6 +320,12 @@ function drawPhoto(host, p) {
       : '') +
     '</section>';
   on('#photoChoose', () => choosePhoto(p), host);
+  on('#photoGenerate', () => generatePhoto(p), host);
+  if (generating) {
+    $('#photoChoose', host).disabled = $('#photoGenerate', host).disabled = true;
+    if ($('#photoWrite', host)) $('#photoWrite', host).disabled = true;
+    return;
+  }
   if (!a) return;
   const box = $('.canvasFrame', host),
     cv = a.current;

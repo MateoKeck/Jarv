@@ -553,3 +553,23 @@ body[data-scene='creator'] .primary {
     height: 40vh;
   }
 }
+
+.refRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin: 0.2rem 0 0.7rem;
+}
+.refRow:empty {
+  display: none;
+}
+.refChip {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+}
+.refChip canvas {
+  border-radius: 0.5rem;
+  max-width: 6rem;
+  max-height: 6rem;
+}

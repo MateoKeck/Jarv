@@ -88,6 +88,7 @@ function showImageJob(root, p, a) {
   cv.classList.add('fitPhoto');
   $('#photoWrite', root).disabled = true;
   $('#photoChoose', root).disabled = true;
+  if ($('#photoGenerate', root)) $('#photoGenerate', root).disabled = true;
   const controls = $('.photoControls', root);
   if (a.busy) {
     controls.innerHTML =
@@ -159,7 +160,7 @@ async function runPhotoPrompt(p, a, revision, selection) {
   if (!currentPhoto(p, a, revision) || a.proposed)
     throw Error('The photo changed. Reopen AI edit options. Nothing was sent.');
   if (!a.prompt.trim()) throw Error('Enter an instruction first.');
-  if ([...photoSessions.values()].some((img) => img.busy)) throw Error('Wait for the current request.');
+  if (photoRequestActive()) throw Error('Wait for the current request.');
   const source = a.current;
   const args = { png: photoData(source), prompt: a.prompt.trim() };
   if (selection) args.mask = providerMask(selection);

@@ -21,17 +21,19 @@ enum PhotoEditor {
         return ["name": url.lastPathComponent, "png": data.base64EncodedString()]
     }
 
-    static func bitmap(_ source: CGImageSource) throws -> Data {
+    static func bitmap(_ source: CGImageSource, maxSide: Int = 2048, jpeg: Bool = false) throws -> Data {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: side
+            kCGImageSourceThumbnailMaxPixelSize: maxSide
         ]
+        let format: NSBitmapImageRep.FileType = jpeg ? .jpeg : .png
+        let properties: [NSBitmapImageRep.PropertyKey: Any] = jpeg ? [.compressionFactor: 0.82] : [:]
         guard let value = CGImageSourceGetType(source),
               let type = UTType(value as String), [UTType.jpeg, .png, .heic, .heif, .webP].contains(type),
               let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
-              cg.width > 0, cg.height > 0, cg.width <= side, cg.height <= side,
-              let data = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]),
+              cg.width > 0, cg.height > 0, cg.width <= maxSide, cg.height <= maxSide,
+              let data = NSBitmapImageRep(cgImage: cg).representation(using: format, properties: properties),
               data.count <= 22_000_000 else { throw Problem("Couldn’t decode this photo. Try JPEG or PNG.") }
         return data
     }
