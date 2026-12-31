@@ -697,6 +697,7 @@ function terminalEvent(e) {
   if (e.kind === 'exit') {
     s.live = false;
     s.exit = e.code;
+    s.stopped = Date.now();
     s.term.options.disableStdin = true;
     if (s.closeAtExit) closePane(s.p, s.k);
     else liveFoot(s.p, s.k);

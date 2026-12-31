@@ -763,10 +763,14 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         daybookTurn(c.body);
         break;
       case 'handoff': {
-        const place = c.place && S.projects.find((p) => p.name.toLowerCase() === c.place.toLowerCase());
+        const hit = addressed(
+          c.body,
+          S.projects.map((p) => p.name)
+        );
+        const place = hit && S.projects.find((p) => p.name === hit.name);
         if (!place) stageText(c.body, c.target);
-        else if (c.target === 'both') stageText(c.ask, 'both', place);
-        else floorAsk(place, c.target, c.ask);
+        else if (c.target === 'both') stageText(hit.ask, 'both', place);
+        else floorAsk(place, c.target, hit.ask);
         break;
       }
       case 'focus': {

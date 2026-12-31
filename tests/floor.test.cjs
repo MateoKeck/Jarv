@@ -70,6 +70,17 @@ test('the floor has one row per workspace with both agents and any other running
   const desks = Object.fromEntries(layout.rows.flatMap((r) => r.desks).map((d) => [d.key, d]));
   assert.equal(desks[jarv.id + ':codex'].mode, 'Editor');
   assert.equal(desks[jarv.id + ':codex'].runtime, '1m');
+  // An ended session keeps the time it ran instead of counting on.
+  assert.equal(
+    Floor.plan(
+      [aina],
+      lookupFrom({
+        [aina.id + ':codex']: { live: false, exit: 0, started: now - 600000, stopped: now - 540000 },
+      }),
+      { now }
+    ).rows[0].desks[1].runtime,
+    '1m'
+  );
   assert.equal(desks[jarv.id + ':codex'].state, 'working');
   assert.equal(desks[jarv.id + ':aux'].mode, 'Shell');
   assert.equal(desks[jarv.id + ':aux'].check, true);
@@ -160,17 +171,25 @@ test('restored desktops keep the split agents in front and the floor minimized',
 });
 
 test('Jarvis can address one agent in a named workspace', () => {
-  assert.deepEqual(m.parseCommand('Hey Jarvis, tell Codex in Jarv to run the tests.'), {
-    kind: 'handoff',
-    body: 'in Jarv to run the tests.',
-    target: 'codex',
-    place: 'Jarv',
-    ask: 'run the tests.',
+  const c = m.parseCommand('Hey Jarvis, tell Codex in Jarv to run the tests.');
+  assert.deepEqual(c, { kind: 'handoff', body: 'in Jarv to run the tests.', target: 'codex' });
+  assert.deepEqual(m.addressed(c.body, ['AINA', 'jarv']), { name: 'jarv', ask: 'run the tests.' });
+  const sales = m.parseCommand('Ask Claude Code in Sales Copilot: draft the follow-up');
+  assert.equal(sales.target, 'claude');
+  assert.deepEqual(m.addressed(sales.body, ['Sales Copilot']), {
+    name: 'Sales Copilot',
+    ask: 'draft the follow-up',
   });
-  const c = m.parseCommand('Ask Claude Code in Sales Copilot: draft the follow-up');
-  assert.equal(c.target, 'claude');
-  assert.equal(c.place, 'Sales Copilot');
-  assert.equal(c.ask, 'draft the follow-up');
+  // Separators inside a workspace name stay part of the name. The longest name wins.
+  const names = ['Road', 'Road to Rome', 'Ops: Web'];
+  assert.deepEqual(m.addressed('in Road to Rome to run the tests', names), {
+    name: 'Road to Rome',
+    ask: 'run the tests',
+  });
+  assert.deepEqual(m.addressed('in Road to fix the map', names), { name: 'Road', ask: 'fix the map' });
+  assert.deepEqual(m.addressed('in Ops: Web, to deploy', names), { name: 'Ops: Web', ask: 'deploy' });
+  assert.equal(m.addressed('in detail: explain the bug', names), null);
+  assert.equal(m.addressed('add logging in Road to the map', names), null);
   assert.deepEqual(m.parseCommand('Ask Claude to add logging in the server'), {
     kind: 'handoff',
     body: 'add logging in the server',

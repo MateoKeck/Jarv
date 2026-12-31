@@ -21,7 +21,16 @@ function floorLookup(pid, k) {
     return Floor.simulated(pid, k);
   }
   const s = sessionMap.get(pid + ':' + k);
-  return s && { live: s.live, last: s.last, started: s.started, exit: s.exit, writer: s.writer };
+  return (
+    s && {
+      live: s.live,
+      last: s.last,
+      started: s.started,
+      stopped: s.stopped,
+      exit: s.exit,
+      writer: s.writer,
+    }
+  );
 }
 function floorPlan() {
   return Floor.plan(
@@ -581,13 +590,30 @@ function floorStart(p, k, text) {
   return launchDialog(p, [k], agents.includes(k) ? text : '');
 }
 // Jarvis: open the floor on one agent with a draft. Nothing is pasted.
+// An unsent instruction moves to Prompts first, as with the shared bar.
 function floorAsk(p, k, text) {
-  reveal('floor', false);
-  floorFilter = 'all';
-  const key = floorKey(p, k);
-  if (text) floorDrafts.set(key, text.slice(0, 24000));
-  const box = $('.inspector', getPane(proj(), 'floor'));
-  if (box) box.dataset.key = '';
-  floorSelect(key);
-  toast('Draft ready for ' + names[k] + ' in ' + p.name + '. Nothing sent.');
+  const key = floorKey(p, k),
+    draft = text.trim().slice(0, 24000),
+    earlier = (floorDrafts.get(key) || '').trim();
+  const apply = () => {
+    hideSheet();
+    reveal('floor', false);
+    floorFilter = 'all';
+    if (draft) floorDrafts.set(key, draft);
+    const box = $('.inspector', getPane(proj(), 'floor'));
+    if (box) box.dataset.key = '';
+    floorSelect(key);
+    toast('Draft ready for ' + names[k] + ' in ' + p.name + '. Nothing sent.');
+  };
+  if (earlier && draft && earlier !== draft)
+    return ask(
+      'Keep your current instruction?',
+      'Your unsent instruction for ' + names[k] + ' in ' + p.name + ' will move to Prompts first.',
+      'Save and continue',
+      () => {
+        savePrompt(p, earlier, k);
+        apply();
+      }
+    );
+  apply();
 }

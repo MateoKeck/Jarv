@@ -85,7 +85,8 @@ function makeFloor() {
             x: Math.round(center + (j - (r.kinds.length - 1) / 2) * spacing),
             y,
             mode: mode(k, s),
-            runtime: s?.started ? since(now - s.started) : '',
+            // An ended session keeps the time it ran.
+            runtime: s?.started ? since((s.live ? now : s.stopped || now) - s.started) : '',
             ...deskState(s, now),
           };
         });

@@ -522,6 +522,19 @@ function extractTask(text, today = dayKey(), now = new Date()) {
   }
   return { title: s, due, time };
 }
+// "in Road to Rome to run the tests" names a workspace before the instruction.
+// The longest matching workspace name wins, so names may contain "to", ":" or ",".
+function addressed(body, names) {
+  const m = String(body).match(/^in\s+([\s\S]+)$/i);
+  if (!m) return null;
+  let best = null;
+  for (const name of names) {
+    if (m[1].slice(0, name.length).toLowerCase() !== name.toLowerCase()) continue;
+    const rest = m[1].slice(name.length).match(/^(?:,? to|:|,)\s+(\S[\s\S]*)$/i);
+    if (rest && (!best || name.length > best.name.length)) best = { name, ask: rest[1] };
+  }
+  return best;
+}
 function parseCommand(text, today = dayKey()) {
   const t = text
     .trim()
@@ -567,12 +580,8 @@ function parseCommand(text, today = dayKey()) {
     return action('open', 'coderabbit');
   if ((m = t.match(/^(?:ask )?daybook(?: to)?[: ,]+(.+)/is))) return action('daybook', m[1]);
   if ((m = t.match(/^pair (?:the )?agents(?: to (.+))?[.!?]?$/is))) return action('pair', m[1] || '');
-  if ((m = t.match(/^(?:ask|tell) (both(?: agents)?|claude(?: code)?|codex)(?: to|:)? (.+)/is))) {
-    const c = { ...action('handoff', m[2]), target: m[1].toLowerCase().split(' ')[0] };
-    // "Tell Codex in Jarv to run the tests" can address a workspace by name.
-    const place = m[2].match(/^in (\S.{0,53}?)(?:,? to|:|,) (\S.*)$/is);
-    return place ? { ...c, place: place[1].trim(), ask: place[2] } : c;
-  }
+  if ((m = t.match(/^(?:ask|tell) (both(?: agents)?|claude(?: code)?|codex)(?: to|:)? (.+)/is)))
+    return { ...action('handoff', m[2]), target: m[1].toLowerCase().split(' ')[0] };
   if ((m = t.match(/^remind me ((?:in |at |today\b|tomorrow\b).{0,55}?) to (.+)$/is)))
     return action('task', m[2].replace(/[.!?]+$/, '') + ' ' + m[1]);
   if ((m = t.match(/^(?:(?:add|create) (?:a )?(?:task|to-do)(?: to)?|remind me to|task)[: ,]+(.+)/is)))
@@ -648,4 +657,5 @@ if (typeof module !== 'undefined' && module.exports)
     targetProgress,
     extractTask,
     parseCommand,
+    addressed,
   };
