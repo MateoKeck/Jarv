@@ -1,0 +1,555 @@
+[data-scene='creator'] #shade {
+  background:
+    radial-gradient(ellipse at 9% 2%, #3e304a, transparent 58%),
+    radial-gradient(ellipse at 100% 48%, #31213a, transparent 44%), #14151d;
+}
+body[data-scene='creator'] .primary {
+  background: #ffcfb1;
+  color: #381925;
+}
+.dashboard.creator {
+  width: min(91%, 82rem);
+  padding: clamp(1.2rem, 3.8vh, 2.9rem) 0 4rem;
+  --peach: #ffcfb1;
+  --lilac: #d0bedf;
+}
+.creator h2,
+.creator h3 {
+  letter-spacing: -0.02em;
+  font-weight: 550;
+  line-height: 1.21;
+  margin: 0;
+}
+.creator h2 {
+  font-size: 1.34rem;
+}
+.creator h3 {
+  font-size: 1.075rem;
+}
+.creator button.mutelink {
+  color: var(--peach);
+}
+.studioCover {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.85rem clamp(1.4rem, 4vw, 4rem);
+  border-radius: 1.45rem;
+  min-height: clamp(12.8rem, 23vh, 16rem);
+  border: 1px solid #f5cfee29;
+  background: linear-gradient(108deg, #33253e, #52485a 50%, #b68077 91%);
+}
+.studioCover h1 {
+  font-size: clamp(2.1rem, 3.8vw, 3.2rem);
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  font-weight: 540;
+  margin: 0.75rem 0 1.55rem;
+}
+.studioCover .microlabel {
+  margin: 0;
+  color: #fcd4c5;
+  letter-spacing: 0.105em;
+  text-transform: uppercase;
+  font-weight: 550;
+  font-size: 0.846rem;
+}
+.filmStrip {
+  position: absolute;
+  z-index: -1;
+  display: flex;
+  inset: -20% -3% -20% 54%;
+  gap: 1.25%;
+  transform: rotate(-9deg);
+}
+.filmStrip i {
+  flex: 1;
+  border-radius: 1.12rem;
+  box-shadow:
+    inset 0 0 0 1px #fff4,
+    0 0.55rem 1.55rem #190b263d;
+  background:
+    linear-gradient(0deg, #d4726030, transparent 48%),
+    url('assets/golden-hour.webp') 32% 50% / cover;
+}
+.filmStrip i:nth-child(2) {
+  transform: translateY(10%);
+  background-position: 68% 50%;
+}
+.filmStrip i:last-child {
+  transform: translateY(-12%);
+  background-position: 94% 50%;
+}
+.studioTabs {
+  margin: 1.55rem 0 0.85rem;
+}
+.studioPanel,
+.draftCard {
+  background: linear-gradient(155deg, #342b40c9, #221e2bd4);
+  border: 1px solid #ffe5ee26;
+  border-radius: 1.14rem;
+  min-width: 0;
+  padding: 1.28rem;
+  box-shadow: 0 1rem 3rem #0001;
+}
+.postCalendar,
+.composeGrid {
+  display: grid;
+  grid-template-columns: 1.28fr 1fr;
+  gap: 1rem;
+}
+.postWeek {
+  margin-top: 0.9rem;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.postWeek button {
+  transition: none;
+  display: grid;
+  align-content: center;
+  padding: 0.5rem 0;
+  gap: 0.3rem;
+  color: #ddd3e7;
+  font-size: 0.84rem;
+  line-height: 1.21;
+  border-radius: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.postWeek button b {
+  font-size: 1.22rem;
+  font-weight: 560;
+}
+.postWeek button span:last-child {
+  font-size: 0.57rem;
+}
+.postWeek [aria-current='date'] {
+  background: var(--peach);
+  color: #361f31;
+}
+.postWeek button:not([aria-current='date']):hover,
+.draftCard:hover {
+  background: #5e46686e;
+}
+.dayProject {
+  display: grid;
+  width: 100%;
+  margin-top: 0.54rem;
+  padding: 0.2rem 0.8rem;
+  border-left: 2px solid #ff9e9e;
+  gap: 0.22rem;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: start;
+}
+.dayProject small {
+  color: var(--lilac);
+  line-height: 1.4;
+}
+.dayProject b {
+  font-size: 0.96rem;
+}
+.dayProject:hover {
+  color: var(--peach);
+}
+#dayPosts {
+  max-height: 10rem;
+  overflow: auto;
+}
+.searchDraft .edit {
+  width: min(15rem, 48vw);
+  font-size: 0.95rem;
+}
+#postDeck {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 1rem;
+}
+.draftCard {
+  text-align: left;
+  justify-content: flex-start;
+  display: flex;
+  gap: 0.88rem;
+  padding: 0.8rem;
+  align-items: center;
+}
+.draftCard span {
+  min-width: 0;
+  display: grid;
+  gap: 0.28rem;
+}
+.draftCard small {
+  color: var(--peach);
+  text-transform: uppercase;
+  letter-spacing: 0.075em;
+}
+.draftCard strong {
+  font-weight: 560;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 1.05rem;
+}
+.draftCard em {
+  font-style: normal;
+  font-size: 0.89rem;
+  color: #e2dbea;
+}
+.coverArt {
+  flex: 0 0 4.7rem;
+  aspect-ratio: 3/4;
+  display: grid;
+  place-items: center;
+  border-radius: 0.67rem;
+  overflow: hidden;
+  background: linear-gradient(166deg, #d98675, #733c5e);
+}
+.coverArt.photo {
+  background: linear-gradient(166deg, #bd8af3, #513989);
+}
+.coverArt .ico {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+.postTitle {
+  display: block;
+  padding: 0.35rem 0.1rem;
+  margin: 1.25rem 0;
+  width: 100%;
+  border: none;
+  background: none;
+  color: #fff;
+  font-size: clamp(1.6rem, 3.6vw, 2.5rem);
+  font-weight: 535;
+  letter-spacing: -0.035em;
+}
+.platformTabs {
+  border-radius: 0.87rem;
+  padding: 4px;
+  background: #100e1a7a;
+  display: flex;
+  gap: 5px;
+}
+.platformTabs button {
+  flex: 1;
+  padding: 0.59rem 0.2rem;
+  border-radius: 0.72rem;
+  color: #cfbdd9;
+  font-weight: 530;
+}
+.platformTabs [aria-pressed='true'] {
+  color: white;
+  background: #64517593;
+  box-shadow: inset 0 0 0 1px #ffe3ff1c;
+}
+.composeGrid {
+  align-items: start;
+}
+.composeGrid .field {
+  margin: 1.1rem 0 0.65rem;
+}
+.composeGrid textarea.edit {
+  font: inherit;
+  line-height: 1.55;
+}
+.planInfo {
+  margin-top: 1.1rem;
+  padding-top: 0.98rem;
+  border-top: 1px solid #dbc3e622;
+  display: grid;
+  gap: 0.9rem;
+}
+#capLength {
+  color: var(--lilac);
+  font-size: 0.9rem;
+}
+.studioPanel > .subtext:last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 810px) {
+  .postCalendar,
+  .composeGrid {
+    grid-template-columns: 1fr;
+  }
+  .filmStrip {
+    left: 63%;
+  }
+}
+@media (max-width: 615px) {
+  .filmStrip {
+    opacity: 0.29;
+    left: 55%;
+    right: -48%;
+  }
+  .studioCover {
+    padding: 1.2rem;
+  }
+  .studioPanel {
+    padding: 1rem;
+  }
+  .postWeek {
+    margin-inline: -0.5rem;
+  }
+  .studioTools {
+    align-items: flex-start;
+  }
+  .studioTools .secondary {
+    padding: 0.5rem 0.6rem;
+  }
+  .postTitle {
+    margin: 0.8rem 0;
+  }
+}
+
+.postStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin-top: 1.2rem;
+}
+.postStats .studioPanel {
+  display: grid;
+  gap: 0.56rem;
+}
+.postStats h3,
+.insightRow b:last-child {
+  color: #ffcfb1;
+}
+.postStats strong {
+  font-weight: 520;
+  letter-spacing: -0.04em;
+  font-size: 1.8rem;
+  overflow-wrap: anywhere;
+}
+.postStats span,
+.insightRow small {
+  color: #d0bedf;
+  font-size: 0.87rem;
+}
+.insightRow {
+  justify-content: space-between;
+  display: grid;
+  text-align: left;
+  width: 100%;
+  padding: 0.9rem 0.7rem;
+  align-items: center;
+  gap: 0.9rem;
+  border-bottom: 1px solid #ecd6ef22;
+  grid-template-columns: minmax(0, 1fr) minmax(6rem, 1.4fr) minmax(4rem, auto);
+}
+.insightRow:hover {
+  background: #edc5e314;
+}
+.insightRow span {
+  display: grid;
+  gap: 0.25rem;
+  overflow: hidden;
+}
+.insightRow small {
+  white-space: normal;
+}
+.insightRow b {
+  font-weight: 555;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.insightRow b:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.insightRow i {
+  background: #e8d7fa12;
+  height: 0.6rem;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.insightRow i::before {
+  display: block;
+  content: '';
+  background: linear-gradient(90deg, #d7aaf8, #ffb399);
+  width: var(--share);
+  height: 100%;
+  border-radius: inherit;
+}
+.countFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.8rem;
+}
+.countFields .field {
+  min-width: 0;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .insightRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .insightRow i {
+    grid-row: 2;
+    grid-column: span 2;
+  }
+  .studioCover .buttonrow {
+    flex-wrap: wrap;
+  }
+}
+@media (min-width: 616px) and (max-width: 900px) {
+  .studioCover > div:first-child {
+    max-width: 58%;
+  }
+}
+
+#projectMedia:not(:empty) {
+  margin-bottom: 1.05rem;
+}
+.reelToolbar {
+  margin-top: 0.55rem;
+}
+.clipRail {
+  display: flex;
+  overflow: auto;
+  gap: 0.59rem;
+  padding: 0.5rem 0.25rem 0.8rem;
+}
+.cutBtn {
+  display: grid;
+  flex: 0 0 8rem;
+  min-width: 0;
+  text-align: left;
+  gap: 0.19rem;
+  position: relative;
+  background: #ffffff08;
+  padding: 0.33rem 0.39rem 0.56rem;
+  border: 1px solid #e5d6f82b;
+  border-radius: 0.85rem;
+}
+.cutBtn:hover {
+  background: #ffffff16;
+}
+.cutBtn b,
+.cutBtn small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 500;
+  max-width: 7rem;
+}
+.cutBtn b {
+  font-size: 0.9rem;
+}
+.cutBtn small {
+  color: #f4d5ca;
+}
+.cutBtn .poster {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 11/8;
+  border-radius: 0.57rem;
+  overflow: hidden;
+  background: #16121f;
+  margin-bottom: 0.2rem;
+}
+.poster img,
+.coverArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 0;
+}
+.cutNum {
+  position: absolute;
+  padding: 0 0.4rem;
+  top: 0.7rem;
+  left: 0.72rem;
+  background: #0a1323ba;
+  color: white;
+  border-radius: 0.36rem;
+  font-size: 0.89rem;
+  line-height: 1.48;
+}
+.wrapFile,
+.previewTitle {
+  overflow-wrap: anywhere;
+}
+.clipSource {
+  display: block;
+  width: 100%;
+  max-height: 30vh;
+  background: black;
+  margin-top: 1rem;
+}
+.sourceRow,
+.reel .field {
+  margin-top: 0.9rem;
+}
+.verticalPreview {
+  display: block;
+  width: min(100%, 28vh);
+  aspect-ratio: 9/16;
+  background: black;
+  margin: auto;
+  border-radius: 0.6rem;
+}
+
+.photoGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 1.35rem;
+  margin: 1.2rem 0 0.44rem;
+}
+.photoControls {
+  display: grid;
+  align-content: center;
+  gap: 0.86rem;
+}
+.photoControls .field,
+.photoControls p {
+  margin: 0;
+}
+.photoControls > button {
+  justify-self: start;
+}
+.brushRange {
+  display: flex;
+  align-items: center;
+  gap: 0.58rem;
+  font-size: 0.885rem;
+}
+.canvasFrame {
+  overflow: auto;
+  border-radius: 0.74rem;
+  height: clamp(16rem, 46vh, 38rem);
+  display: flex;
+  background: #16111b;
+}
+.livePhoto {
+  flex: none;
+  align-self: flex-start;
+  margin: auto;
+  max-width: none;
+  max-height: none;
+}
+.fitPhoto,
+.comparePhoto canvas {
+  max-width: 100%;
+  max-height: 100%;
+  height: auto;
+}
+.comparePhoto {
+  height: clamp(12rem, 48vh, 27rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #15131a;
+}
+@media (max-width: 810px) {
+  .photoGrid {
+    grid-template-columns: 1fr;
+  }
+  .canvasFrame {
+    height: 40vh;
+  }
+}

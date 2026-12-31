@@ -1,0 +1,98 @@
+name: Jarv builds
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: jarv-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Use an intel/ head branch to check x86_64 first. Other PRs start on
+    # Apple Silicon. Only the second attempt uses the opposite architecture.
+    runs-on: ${{ (startsWith(github.head_ref, 'intel/') != (github.run_attempt == '2')) && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 14
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      checkout: ${{ steps.checkout.outcome }}
+      detail: ${{ steps.diagnostic.outputs.detail }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        id: checkout
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Select the Apple SDK
+        run: |
+          tools=/Applications/Xcode_26.3.app/Contents/Developer
+          if [ -d "$tools" ]; then echo "DEVELOPER_DIR=$tools" >> "$GITHUB_ENV"; fi
+      - name: Unit and terminal tests
+        run: bash scripts/check.sh 2>&1 | tee "$RUNNER_TEMP/unit.log"
+      - name: Mac desktop
+        id: mac
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: bash Launch.command --build-only 2>&1 | tee "$RUNNER_TEMP/mac.log"
+      - name: WebKit and live terminal smoke test
+        if: ${{ !cancelled() && steps.mac.outcome == 'success' }}
+        run: bash Launch.command --smoke 2>&1 | tee "$RUNNER_TEMP/smoke.log"
+      - name: iPhone simulator
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: bash scripts/check-ios.sh 2>&1 | tee "$RUNNER_TEMP/ios.log"
+      - name: Summarize first build error
+        id: diagnostic
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          for stage in ("unit", "mac", "smoke", "ios"):
+              file = Path(os.environ["RUNNER_TEMP"], stage + ".log")
+              if not file.exists():
+                  continue
+              for line in file.read_text(errors="replace").splitlines():
+                  if "error:" not in line.lower():
+                      continue
+                  brief = re.sub(r"[^a-zA-Z0-9/_.: '()-]+", " ", line.split("/Jarv/Jarv/")[-1])
+                  with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                      print("detail=" + stage + " " + brief[:122], file=out)
+                  raise SystemExit(0)
+          PY
+
+  # Separate runner. No checkout, Apple credentials, or user data.
+  status:
+    needs: build
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Attach the build result to the reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RESULT: ${{ needs.build.result }}
+          CHECKOUT: ${{ needs.build.outputs.checkout }}
+          DETAIL: ${{ needs.build.outputs.detail }}
+        run: |
+          if [ "$RESULT" = success ]; then
+            state=success
+            detail="Mac desktop, WebKit, terminal I/O, unit tests and iPhone simulator passed."
+          elif [ "$CHECKOUT" != success ]; then
+            state=error
+            detail="No confirmed Mac checkout. Inspect the runner and checkout logs before retrying."
+          else
+            state=failure
+            detail="${DETAIL:-Build or test failed. Open the run for details.}"
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f context="Jarv / Apple builds" -f state="$state" -f description="$detail" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
