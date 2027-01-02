@@ -2,7 +2,7 @@
 // A tab owns its working copy, including selected media and open editors.
 // Compare it with its own last snapshot, never an unseen update from another tab.
 const desktopSections = {
-  'Coding Station': ['projects', 'current'],
+  'Coding Station': ['projects', 'current', 'recent'],
   Jarvis: ['plan', 'briefHealth'],
   Health: ['health', 'goals'],
   'Market Desk': ['markets'],

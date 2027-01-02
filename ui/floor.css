@@ -1441,6 +1441,10 @@
   justify-content: space-between;
   margin-bottom: -0.4rem;
 }
+.inspTools {
+  display: inline-flex;
+  gap: 0.125rem;
+}
 .inspTitle .iconbutton {
   width: 1.7rem;
   height: 1.7rem;

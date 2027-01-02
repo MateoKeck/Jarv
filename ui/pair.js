@@ -80,13 +80,12 @@ function reviewPair(p, editor, drafts) {
               'Both agents must be ready for paste and started in the selected roles. Save the prompts to use them individually.'
             );
         }
+        if (!agents.every((k) => safePrompt(pair[k])))
+          throw Error('Remove tabs or control characters from both prompts first.');
         hideSheet();
         switchWorkspace(p.id);
         arrange('split');
-        for (const k of agents) {
-          session(p, k).term.paste(pair[k]);
-          session(p, k).pasted = Date.now();
-        }
+        for (const k of agents) pasteNow(p, k, pair[k]);
         toast('Check the prompts and current modes, then press Return in each terminal.', 5000);
       },
       'primary',

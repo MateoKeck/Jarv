@@ -126,6 +126,7 @@ function help() {
     ['All sessions', '⌥ 3'],
     ['Agent floor', '⌥ 4'],
     ['Next agent that needs you', '⌥ 5'],
+    ['Next or previous workspace', '⌘ ⇧ ] or ['],
     ['New line in shared prompt', 'Shift Return'],
     ['Restore wallpaper view', 'Esc'],
   ];
@@ -426,6 +427,24 @@ function register() {
           act();
           return;
         }
+      }
+      // Command-Shift-] and [ move to the next or previous workspace, like Mac tabs.
+      if (
+        (systemMac ? e.metaKey : e.ctrlKey) &&
+        e.shiftKey &&
+        !e.altKey &&
+        (e.code === 'BracketRight' || e.code === 'BracketLeft') &&
+        S.area === 'station'
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = cycle(
+          S.projects.map((p) => p.id),
+          S.current,
+          e.code === 'BracketRight' ? 1 : -1
+        );
+        if (id !== S.current) switchWorkspace(id);
+        return;
       }
       if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-5]$/.test(e.code)) {
         e.preventDefault();

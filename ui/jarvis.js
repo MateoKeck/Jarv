@@ -82,7 +82,8 @@ function brief() {
   } else bits.push('No more events today.');
   bits.push(overdue.length + ' overdue tasks and ' + due.length + ' due today.');
   const posts = Creator.briefPlans(S.posts, today).length;
-  if (posts) bits.push('Check Creator Studio for ' + posts + ' posting reminder' + (posts === 1 ? '.' : 's.'));
+  if (posts)
+    bits.push('Check Creator Studio for ' + posts + ' posting reminder' + (posts === 1 ? '.' : 's.'));
   if (open.length) {
     const [t, p] = open[0];
     bits.push(
@@ -517,6 +518,9 @@ const commandExamples = [
   'Run deep work',
   'Start a 25 minute focus timer',
   'Agent status',
+  'What needs me?',
+  'Open Codex in Jarv',
+  'Start both agents in AINA',
   'Show the agent floor',
   'Tell Codex in Jarv to run the tests',
   'Open CodeRabbit',
@@ -704,6 +708,16 @@ function confirmCheck(q, key) {
     b.append(btn);
   });
 }
+// "Open Codex in Jarv": the workspace by name, or the current one for "here" and similar.
+function agentWorkspace(name) {
+  const t = String(name || '')
+    .trim()
+    .replace(/\s+workspace$/i, '')
+    .toLowerCase();
+  if (/^(?:here|this|this one|the current one|current|coding station|the coding station)$/.test(t))
+    return proj();
+  return S.projects.find((p) => p.name.toLowerCase() === t);
+}
 async function askJarvis(input, fromVoice = false, depth = 0) {
   if (!input.trim()) return;
   if (input.length > 4000) throw Error('Keep a Jarvis request under 4,000 characters.');
@@ -737,6 +751,78 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
       case 'agents':
         answer(activeBrief(), ['All sessions', () => reveal('activity')]);
         break;
+      case 'nextAgent': {
+        if (!mac) {
+          answer('Agents run in the Mac app. The floor here is a simulation.', ['Get the Mac app', macGuide]);
+          break;
+        }
+        const first = floorQueue[0],
+          desk = first && floorDesk(first.key);
+        if (!desk?.p) {
+          const live = [...sessionMap.values()].filter((s) => s.live).length;
+          answer(live ? 'No agent needs you. ' + live + ' sessions running.' : 'No sessions are running.');
+          break;
+        }
+        const more = floorQueue.length - 1;
+        answer(
+          names[desk.k] +
+            ' in ' +
+            desk.p.name +
+            ' · ' +
+            first.label +
+            (more ? '. ' + more + ' more need' + (more === 1 ? 's' : '') + ' you.' : '.'),
+          ['Open floor', floorNext]
+        );
+        break;
+      }
+      case 'openAgent':
+      case 'startAgent':
+      case 'stopAgent': {
+        const place = agentWorkspace(c.body);
+        if (!place) {
+          answer(
+            'No workspace called “' +
+              c.body +
+              '”. Workspaces: ' +
+              S.projects.map((p) => p.name).join(', ') +
+              '.'
+          );
+          break;
+        }
+        const kinds = c.target === 'both' ? agents : [c.target];
+        if (c.kind === 'openAgent') {
+          switchWorkspace(place.id);
+          goArea('station');
+          if (kinds.length === 2) arrange('split');
+          else reveal(kinds[0]);
+          break;
+        }
+        if (!mac) {
+          macGuide();
+          break;
+        }
+        // Start and stop always go through the usual review dialogs in that workspace.
+        if (c.kind === 'startAgent') {
+          const idle = kinds.filter((k) => !running(place, k));
+          if (!idle.length) {
+            answer(kinds.map((k) => names[k]).join(' and ') + ' already running in ' + place.name + '.');
+            break;
+          }
+          switchWorkspace(place.id);
+          goArea('station');
+          launchDialog(place, idle);
+          break;
+        }
+        const live = kinds.filter((k) => running(place, k));
+        if (!live.length) {
+          answer(kinds.map((k) => names[k]).join(' and ') + ' is not running in ' + place.name + '.');
+          break;
+        }
+        switchWorkspace(place.id);
+        goArea('station');
+        stopDialog(place, live[0]);
+        break;
+      }
       case 'pair':
         pairAgents(proj(), c.body || proj().draft);
         break;

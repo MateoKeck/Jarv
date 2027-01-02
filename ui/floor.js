@@ -505,7 +505,10 @@ function inspectorMarkup(p, k) {
     '<div class="inspGoal" hidden><h3>Launch prompt</h3><pre class="lines"></pre></div>' +
     '<h3 class="inspTitle">' +
     (mac ? 'Recent output' : 'Sample output') +
+    '<span class="inspTools">' +
+    (agents.includes(k) || mac ? iconbtn('swap', 'Hand off to the partner agent', 'handTail') : '') +
     iconbtn('copy', 'Copy recent output', 'copyTail') +
+    '</span>' +
     '</h3><pre class="inspTail lines"></pre>' +
     (rabbit
       ? '<p class="subtext">CodeRabbit reviews uncommitted changes once and exits. Start it again after new edits.</p></div>'
@@ -530,6 +533,7 @@ function bindInspector(box, p, k) {
     area = $('textarea', box);
   on('.inspClose', () => floorSelect(''), box);
   on('.copyTail', () => copy(floorTail(p, k, 60) || ' '), box);
+  on('.handTail', () => floorHandoff(p, k), box);
   on('.openTerm', () => floorOpen(key), box);
   if (!area) return;
   area.value = floorDrafts.get(key) || '';
@@ -590,7 +594,17 @@ function drawActions(box, p, k, live) {
 function savedMenu(btn, p, k, area) {
   const list = p.prompts.filter((m) => m.target === k || m.target === 'both').slice(0, 12);
   const text = area.value.trim();
+  const fill = (t) => () => {
+    area.value = t;
+    area.oninput();
+    area.focus();
+  };
+  // Recent pastes from any workspace. Picking one only fills the box.
+  const recent = (S.recent || []).slice(0, 5);
   menu(btn, [
+    ...(recent.length
+      ? ['Recent', ...recent.map((t) => [t.split('\n')[0].slice(0, 72), fill(t), 'timer']), null]
+      : []),
     p.name + ' prompts',
     ...list.map((m) => [
       m.text.split('\n')[0].slice(0, 72),
@@ -606,6 +620,13 @@ function savedMenu(btn, p, k, area) {
     null,
     ['Save this instruction', text ? () => savePrompt(p, text, k) : null, 'noteadd'],
   ]);
+}
+// Recent output becomes a draft on the partner's desk. Nothing is pasted until the person
+// reads it, edits out secrets, and chooses Paste there.
+function floorHandoff(p, k) {
+  const editor = agents.find((key) => running(p, key) && session(p, key).writer);
+  const dest = handoffTarget(k, editor);
+  floorAsk(p, dest, handoffDraft(floorTail(p, k, 60), names[k], !mac));
 }
 function floorSave(p, k, area) {
   if (!agents.includes(k)) return macGuide();
@@ -638,8 +659,7 @@ function floorPaste(p, k, area) {
       ]
     );
   // No Return key is sent here, even when the text spans lines.
-  s.term.paste(text);
-  s.pasted = Date.now();
+  pasteNow(p, k, text);
   area.value = '';
   area.oninput();
   toast('Pasted into ' + names[k] + ' in ' + p.name + '. Nothing runs until you press Return.', 5200);
