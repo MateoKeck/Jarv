@@ -2367,3 +2367,166 @@ body:not(.night) .win:not(.toolbox, .running) { background-color: rgba(var(--mat
 .win:not(.front) .window-title { color: var(--mute); }
 .win.front .window-title { color: var(--text); font-weight: 600; }
 .win.hasKeys { border-color: var(--accent); box-shadow: var(--rim), 0 0 0 1px var(--accent), var(--shadow); }
+
+/* Phone and tablet (the browser preview on a touch screen). Every rule below sits behind
+   (pointer: coarse), (hover: none) or the 760px phone layout with a coarse pointer, so a Mac
+   window (fine pointer, hover, 800px minimum width) never matches one of them. 44px (2.75rem)
+   is Apple's minimum touch target; where a bigger box would change a control's look, an invisible
+   ::after widens only the area a finger can hit. */
+@media (pointer: coarse) {
+  /* iOS zooms the page into any field set under 16px when it takes focus, and stays zoomed.
+     Important, because many fields set their size with an ID; no field here is set above 16px
+     except the palette's 1rem search, which keeps its own size. */
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], #find),
+  select,
+  textarea:not(.xterm-helper-textarea) {
+    font-size: 16px !important;
+  }
+  /* Menus and the search palette: rows a finger can pick. */
+  .mitem,
+  #paletteList button {
+    min-height: 2.75rem;
+  }
+  /* Buttons, toolbar selects and dialog fields take their height from this. */
+  :root {
+    --ctl: 2.75rem;
+  }
+  /* Window title bars: close and minimize sit 18px apart on a Mac; a finger needs them wider. */
+  .titlebar {
+    height: 2.75rem;
+    grid-template-columns: minmax(5.5rem, auto) 1fr minmax(5.5rem, auto);
+  }
+  .traffic button {
+    width: 1.75rem;
+    height: 2.75rem;
+  }
+  .titlebar .iconbutton {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  /* The shared prompt grows from one line; padding makes the whole bar a target for it. */
+  #prompt {
+    min-height: 2.75rem;
+    padding-block: 0.61rem;
+  }
+  /* Window footers (Handoff, copy, save, Use as prompt). */
+  :is(.winfoot, .toolfoot) :is(.iconbutton, .mutelink) {
+    min-height: 2.75rem;
+  }
+  :is(.winfoot, .toolfoot) .iconbutton {
+    width: 2.75rem;
+  }
+  /* Sidebar rows. */
+  .workspace-row .pick,
+  .nested button,
+  .tool-btn,
+  #timerMenu {
+    min-height: 2.75rem;
+  }
+  .workspace-row .iconbutton,
+  #playTimer,
+  #collapse,
+  #preferences {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  #search {
+    min-height: 2.75rem;
+  }
+  /* Menu bar, layout buttons and the shared prompt bar. */
+  #switcher button {
+    min-width: 2.75rem;
+    justify-content: center;
+  }
+  #layout button,
+  #newWs {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  #composer > .iconbutton,
+  #go {
+    min-width: 2.75rem;
+    height: 2.75rem;
+  }
+  #targets {
+    min-height: 2.75rem;
+  }
+  /* Dialog buttons, tool-window rows and the preview console. */
+  .sheetButtons button,
+  .sheetBody .buttonrow > button,
+  .deskConsole input,
+  .deskConsole .secondary {
+    min-height: 2.75rem;
+  }
+  :is(.win.toolbox .taskrow, .win.toolbox .promptrow) > .iconbutton {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  /* Small icon buttons whose look stays put: the hit area grows past the visible shape. */
+  #switcher button,
+  .menubar > button,
+  .topmenus button,
+  .sheetTitle .iconbutton {
+    position: relative;
+  }
+  #switcher button::after,
+  .menubar > button::after,
+  .topmenus button::after {
+    content: '';
+    position: absolute;
+    inset: -0.5rem -1px;
+  }
+  .menubar > button::after {
+    inset-inline: -0.375rem;
+  }
+  .sheetTitle .iconbutton::after {
+    content: '';
+    position: absolute;
+    inset: -0.75rem -0.625rem;
+  }
+}
+/* Without a pointer that hovers, nothing appears on hover: show what hover would reveal. */
+@media (hover: none) {
+  .traffic button .ico {
+    opacity: 1;
+  }
+  /* The resize corner is the only way to resize a window by touch on a tablet. */
+  .win > .grip {
+    opacity: 0.8;
+  }
+  :not(.current).workspace-row .iconbutton {
+    opacity: 1;
+  }
+}
+/* Phones: the narrow layout a Mac window never reaches (its minimum width is 800px). */
+@media (max-width: 760px) and (pointer: coarse) {
+  /* The window gets the height the painting band above the tabs took (up to 8rem). */
+  #mobileTabs {
+    margin-top: clamp(0.26rem, calc(26vh - 6.4rem), 1.5rem);
+  }
+  #mobileTabs button {
+    height: 2.75rem;
+    min-width: 2.75rem;
+    justify-content: center;
+  }
+  #expand {
+    height: 2.75rem;
+  }
+  .traffic button {
+    width: 2.75rem;
+  }
+  /* Keyboard shortcuts mean nothing without a keyboard. */
+  .mitem kbd,
+  #search kbd {
+    display: none;
+  }
+  .palette #find {
+    text-overflow: ellipsis;
+  }
+  /* Dialogs with a text field and the search palette open at the top, so the on-screen
+     keyboard never covers the field or the dialog's buttons. */
+  #sheet.palette,
+  #sheet:has(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='hidden'])) {
+    margin-top: max(0.75rem, env(safe-area-inset-top));
+  }
+}

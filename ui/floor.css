@@ -1030,3 +1030,20 @@ body.deskChosen #composer:not(:focus-within, :hover) { opacity: 0.85; }
   }
   .tiny .instruct { border-left: 0; border-top: 1px solid var(--line); }
 }
+
+/* Touch screens (the browser preview on a phone or tablet): the floor's filter, header buttons
+   and the agent inspector's controls get 44px targets. A Mac never matches (pointer: coarse). */
+@media (pointer: coarse) {
+  .floorFilter button {
+    height: 2.75rem;
+    min-width: 2.75rem;
+  }
+  .floorHead .secondary,
+  .inspector button:not(.iconbutton) {
+    min-height: 2.75rem;
+  }
+  .inspector .iconbutton {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}

@@ -2195,3 +2195,48 @@ body[data-scene='command'] #announcement { top: 8rem; bottom: auto; }
   opacity: 0.85;
 }
 /* ==== End first run ========================================================================== */
+
+/* Touch screens (the browser preview on a phone or tablet): Jarvis, Health and the shared page
+   controls get 44px targets. A Mac has a fine pointer and never matches (pointer: coarse). */
+@media (pointer: coarse) {
+  .viewlinks button,
+  .thinButton,
+  .hudrow,
+  .links-app,
+  .voicefoot button,
+  #askbtn,
+  .periodswitch button,
+  .altspace :is(.buttonrow, .period, header) > :is(button, select, input),
+  .altspace .mutelink {
+    min-height: 2.75rem;
+  }
+  .viewlinks button {
+    height: 2.75rem;
+  }
+  .links-app,
+  .periodswitch button,
+  .altspace .period > button {
+    min-width: 2.75rem;
+  }
+  #talk,
+  #askbar .iconbutton,
+  .altspace :is(.period, .buttonrow) > .iconbutton {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  /* The ask field fills the bar's height, so a tap anywhere beside the buttons types. */
+  #asktext {
+    align-self: stretch;
+  }
+  /* Card header icons keep the header's height; only the area a finger can hit grows. */
+  .altspace .cardtop .iconbutton,
+  .hudtile header .iconbutton {
+    position: relative;
+  }
+  .altspace .cardtop .iconbutton::after,
+  .hudtile header .iconbutton::after {
+    content: '';
+    position: absolute;
+    inset: -0.375rem;
+  }
+}
