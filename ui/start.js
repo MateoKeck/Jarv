@@ -218,6 +218,8 @@ function palette() {
     ['Market Desk', () => goArea('markets'), 'market', 'App'],
     ['Creator Studio', () => goArea('creator'), 'creator', 'App'],
     ['App shortcuts', appShortcuts, 'grid', 'App'],
+    ['Next agent to check', jumpNext, 'bell', '⌥5'],
+    ['Agent alerts', agentAlertSettings, 'bell', 'Settings'],
     ['Daily brief', showPriorities, 'sun', 'Jarvis'],
     ['New task', () => taskDialog(), 'plus', 'Jarvis'],
     ['Find time', () => suggestTime(), 'timer', 'Jarvis'],
@@ -448,6 +450,12 @@ window.jarvEvent = async (e) => {
   if (e.kind === 'view' && appViews.includes(e.view)) openView(e.view);
   if (e.kind === 'blur') endVoice();
   if (e.kind === 'bytes' || e.kind === 'exit') await terminalEvent(e);
+  if (e.kind === 'pulse') watchAgents();
+  if (e.kind === 'focus') {
+    appActive = !!e.on;
+    if (appActive) lastInput = Date.now();
+  }
+  if (e.kind === 'agent') return openAlert(e.ref);
   if (e.kind === 'notify') {
     if (e.ref?.startsWith('post.')) return openPostReminder(e.ref);
     if ($('#sheet').open)
@@ -489,6 +497,8 @@ async function start() {
       const init = await api('ready');
       appleAI = init.intelligence;
       alertsOn = init.alerts;
+      agentAlerts = init.agentAlerts || agentAlerts;
+      appActive = init.active !== false;
       calendarOn = init.calendar;
       if (init.calendar) await attempt(() => loadCalendar(false));
       if (alertsOn && !storageLocked) await attempt(syncAlerts);

@@ -62,6 +62,9 @@ final class Sessions: NSObject {
     var output: Send?
     private var live = [String: Session]()
     private var timer: Timer?
+    private var activity: NSObjectProtocol?
+    private var lastPulse = Date.distantPast
+    private var pulsePending = false
     private var scratch = [UInt8](repeating: 0, count: 32768)
     var count: Int { live.count }
 
@@ -116,7 +119,26 @@ final class Sessions: NSObject {
             beat.tolerance = 0.008
             RunLoop.main.add(beat, forMode: .common)
             timer = beat
+            // Keeps the clock honest behind other apps. The Mac can still sleep.
+            activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
+                                                             reason: "Running coding agents")
         }
+    }
+
+    private func rest() {
+        timer?.invalidate()
+        timer = nil
+        pulsePending = false
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = nil
+    }
+
+    // The page slows its own timers when it is covered, so the app keeps time for it.
+    private func pulse() {
+        guard !pulsePending, Date().timeIntervalSince(lastPulse) >= 2 else { return }
+        lastPulse = Date()
+        pulsePending = true
+        output?(["kind": "pulse"], { [weak self] _ in self?.pulsePending = false })
     }
 
     func resize(_ m: Payload) throws {
@@ -144,6 +166,7 @@ final class Sessions: NSObject {
             catch { output?(["kind": "error", "message": error.localizedDescription], { _ in }) }
             drain(s)
         }
+        pulse()
     }
 
     private func drain(_ s: Session) {
@@ -162,13 +185,12 @@ final class Sessions: NSObject {
             live.removeValue(forKey: s.id)
             close(s.fd)
             output?(["kind": "exit", "id": s.id, "code": Int(status)], { _ in })
-            if live.isEmpty { timer?.invalidate(); timer = nil }
+            if live.isEmpty { rest() }
         }
     }
 
     func stopAll() {
-        timer?.invalidate()
-        timer = nil
+        rest()
         // Keep each PTY attached through the last foreground signal.
         // Advance deadlines together, then close before any blocking reap.
         // A Mac child can wait for unread output even while exiting.

@@ -29,14 +29,19 @@ extension Desktop: WKScriptMessageHandlerWithReply {
             }
             #if JARV_SMOKE
             checkUI()
-            return ["intelligence": false, "calendar": false, "alerts": false]
+            return ["intelligence": false, "calendar": false, "alerts": false,
+                    "agentAlerts": ["enabled": false, "sound": true] as Payload, "active": true]
             #else
             let alerts = await planner.alertsOn()
+            // Terminals end with the app, so alerts from an earlier run are stale.
+            await planner.removeAgentNotices()
+            let agentAlerts = await planner.agentAlertsState()
             if let event = notification {
                 notification = nil
                 DispatchQueue.main.async { self.send(event) }
             }
-            return ["intelligence": Intelligence.ready, "calendar": planner.calendarOn, "alerts": alerts]
+            return ["intelligence": Intelligence.ready, "calendar": planner.calendarOn, "alerts": alerts,
+                    "agentAlerts": agentAlerts, "active": NSApp.isActive]
             #endif
         case "save": try files.save(m.string("data", limit: Files.limit))
         case "export": return try files.export(m.string("type"), data: m.string("data", limit: Files.limit))
@@ -102,6 +107,10 @@ extension Desktop: WKScriptMessageHandlerWithReply {
         case "calendar": return try await planner.agenda(prompt: m["prompt"] as? Bool == true)
         case "calendarOff": planner.disconnectCalendar()
         case "alerts": return try await planner.alerts(m["enabled"] as? Bool == true)
+        case "agentAlerts":
+            return try await planner.agentAlerts(m["enabled"] as? Bool == true, sound: m["sound"] as? Bool != false)
+        case "agentNotify": try await planner.notifyAgents(m)
+        case "agentClear": try planner.clearAgents(m)
         case "schedule": try await planner.schedule(m)
         case "intelligence": return Intelligence.ready
         case "caption": return try await Intelligence.caption(m)

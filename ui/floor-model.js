@@ -128,12 +128,63 @@ function makeFloor() {
     if (dir === 'ArrowDown') return near(desks.filter((v) => v.y > d.y));
     return key;
   }
+  // Where one new flag should show. Native only helps when the person is elsewhere.
+  function channel({ onScreen, active, idle, notices, native }) {
+    if (active && !idle) return onScreen ? 'badge' : notices ? 'notice' : 'badge';
+    return native ? 'native' : notices ? 'notice' : 'badge';
+  }
+  // Gather flags for 3 seconds, then at most one native alert per agent each minute.
+  function batch(pending, sent, now) {
+    if (!pending.length || now - Math.min(...pending.map((f) => f.at)) < 3000) return { send: [], hold: pending };
+    const ready = (f) => now - (sent[f.key] || 0) >= 60000;
+    return { send: pending.filter(ready), hold: pending.filter((f) => !ready(f)) };
+  }
   function why(flag, now = Date.now(), brief = false) {
     const time = since(Math.max(0, now - (flag.since || flag.at)));
     if (flag.reason === 'failed') return (brief ? 'Exit ' : 'Ended · exit ') + flag.code;
     if (flag.reason === 'done') return brief ? 'Review ended' : 'Review ended · exit 0';
     if (brief) return (flag.reason === 'silent' ? 'Silent · ' : 'Stopped · ') + time;
     return (flag.reason === 'silent' ? 'No output · ' : 'Output stopped · ') + time + ' ago';
+  }
+
+  // Answers questions about agents. rows are plain session facts plus names.
+  // "spoken" leaves out anything that came from a terminal or a prompt.
+  function report(rows, watch, { scope = 'all', agent = '', pid = '', current = '', now = Date.now() } = {}) {
+    const flag = (s) => watch[s.key]?.flag;
+    const head = (s) => s.label + ' in ' + s.place;
+    const state = (s) => (flag(s) ? why(flag(s), now) : deskState(s, now).label);
+    const line = (s) => head(s) + ' · ' + state(s);
+    const reply = (lines, key = '', spoken = lines) => ({ text: lines.join('\n'), spoken: spoken.map((v) => v.replace(/\.$/, '')).join('. '), key });
+    const count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+    if (scope === 'needs') {
+      const due = waiting(watch).map((f) => rows.find((s) => s.key === f.key)).filter(Boolean);
+      if (due.length)
+        return reply([count(due.length, 'agent') + ' to check.', ...due.map(line)], due[0].key);
+      const live = rows.filter((s) => s.live).length;
+      return reply([live ? 'Nobody needs you. ' + count(live, 'session') + ' running.' : 'Nobody needs you. No agents are running.']);
+    }
+    if (scope === 'one') {
+      let list = rows.filter((s) => s.k === agent && (!pid || s.pid === pid));
+      if (!pid && list.length > 1) {
+        const here = list.filter((s) => s.pid === current && s.live);
+        const live = list.filter((s) => s.live);
+        list = here.length ? here : live.length ? live : list;
+      }
+      if (!list.length) return null;
+      if (list.length > 1) return reply(list.map(line), list[0].key);
+      const s = list[0],
+        lines = [line(s)],
+        ran = s.started ? since((s.live ? now : s.stopped || now) - s.started) : '';
+      if (ran) lines.push((mode(s.k, s) || 'Session') + ' at launch · ' + (s.live ? 'running ' : 'ran ') + ran);
+      const spoken = [...lines];
+      if (s.prompt) lines.push('Started with: ' + s.prompt.split('\n')[0].slice(0, 90));
+      if (s.line) lines.push('Last line on screen: ' + s.line);
+      return reply(lines, s.key, spoken);
+    }
+    const live = rows.filter((s) => s.live);
+    if (!live.length) return reply(['No agents are running.']);
+    const order = [...live].sort((a, b) => !!flag(b) - !!flag(a) || (b.last || 0) - (a.last || 0));
+    return reply([count(live.length, 'session') + ' running.', ...order.map(line)], order[0].key);
   }
 
   // lookup(projectId, kind) returns a session summary or undefined.
@@ -230,7 +281,7 @@ function makeFloor() {
   }
 
   return {
-    submits, typed, attend, waiting, nextWaiting, neighbor, why,
+    submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch,
     order, deskState, plan, tally, focus, lastLine, simulated, since };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeFloor;

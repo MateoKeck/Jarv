@@ -99,6 +99,7 @@ function fresh() {
     opacity: 68,
     font: 14,
     duration: 25,
+    agentNotices: true,
     voice: '',
     briefHealth: false,
     plan: { tasks: [], habits: [], goals: [], journal: {}, memory: [], routines: [], briefTime: '' },
@@ -412,6 +413,7 @@ function readState(v) {
     opacity: clamp(Number(v.opacity) || 68, 48, 97),
     font: clamp(Math.round(+v.font || 14), 12, 22),
     duration: clamp(Math.round(+v.duration || 25), 1, 180),
+    agentNotices: v.agentNotices !== false,
     voice: validText(v.voice, 240) ? v.voice : '',
   };
 }
@@ -467,7 +469,8 @@ function extractTask(text, today = dayKey(), now = new Date()) {
       .replace(/[.!?]+$/, '')
       .trim(),
     due = '',
-    time = '';
+    time = '',
+    bare = 0;
   const dow = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   const delay = s.match(/ in (\d{1,4}|[a-z]+(?:[- ][a-z]+)?) (minutes?|mins?|hours?|days?)$/i);
   if (delay) {
@@ -492,6 +495,8 @@ function extractTask(text, today = dayKey(), now = new Date()) {
       let h = Number(clock[1]);
       const mer = clock[3]?.toLowerCase();
       if ((mer && (h < 1 || h > 12)) || h > 23) break;
+      // "at 5" names a clock face, not 5 am. A leading zero means 24-hour time.
+      else if (!mer && h >= 1 && h <= 12 && clock[1][0] !== '0') bare = h;
       if (mer) h = (h % 12) + (mer === 'p' ? 12 : 0);
       time = two(h) + ':' + (clock[2] || '00');
       s = s.slice(0, clock.index).trim();
@@ -516,6 +521,21 @@ function extractTask(text, today = dayKey(), now = new Date()) {
     }
     break;
   }
+  if (bare) {
+    const minutes = time.slice(2),
+      at = (h) => two(h) + minutes,
+      early = at(bare % 12),
+      late = at((bare % 12) + 12),
+      nowTime = two(now.getHours()) + ':' + two(now.getMinutes());
+    // Today: the next time a clock shows it. Another day: waking hours.
+    const usual = bare === 12 || bare < 7 ? late : early;
+    if (today === dayKey(now) && (!due || due === today)) {
+      const next = [early, late].find((v) => v > nowTime);
+      time = next && !(bare === 12 && next === early) ? next : usual;
+    } else time = usual;
+    if (!due) due = today === dayKey(now) && time <= nowTime ? shiftDay(today, 1) : today;
+    return { title: s, due, time, assumed: true };
+  }
   if (!due && time) {
     const passed = today === dayKey(now) && Date.parse(today + 'T' + time) <= now.getTime();
     due = passed ? shiftDay(today, 1) : today;
@@ -524,9 +544,16 @@ function extractTask(text, today = dayKey(), now = new Date()) {
 }
 // "in Road to Rome to run the tests" names a workspace before the instruction.
 // The longest matching workspace name wins, so names may contain "to", ":" or ",".
+// "run the tests in Jarv" names it at the end. That needs the full name.
 function addressed(body, names) {
   const m = String(body).match(/^in\s+([\s\S]+)$/i);
-  if (!m) return null;
+  if (!m) {
+    const text = String(body).trim().replace(/[.!?]+$/, '');
+    const last = names
+      .filter((n) => text.toLowerCase().endsWith(' in ' + n.toLowerCase()))
+      .sort((a, b) => b.length - a.length)[0];
+    return last ? { name: last, ask: text.slice(0, -(last.length + 4)).trim() } : null;
+  }
   let best = null;
   for (const name of names) {
     if (m[1].slice(0, name.length).toLowerCase() !== name.toLowerCase()) continue;
@@ -535,13 +562,79 @@ function addressed(body, names) {
   }
   return best;
 }
+// Speech often hears "Jarv" as "Jarvis" and "Copilot" as "co-pilot".
+// An exact match wins, then one unique close name. Never a guess between two.
+function matchWorkspace(said, names) {
+  const plain = (v) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const q = plain(said.replace(/^(?:the|my) /i, '').replace(/ (?:workspace|project)$/i, ''));
+  if (!q) return '';
+  const exact = names.filter((n) => plain(n) === q);
+  if (exact.length) return exact.length === 1 ? exact[0] : '';
+  const near = names.filter((n) => {
+    const p = plain(n);
+    return p.length > 3 && q.length > 3 && (p.startsWith(q) || (q.startsWith(p) && q.length - p.length < 3));
+  });
+  return near.length === 1 ? near[0] : '';
+}
 function parseCommand(text, today = dayKey()) {
   const t = text
     .trim()
     .replace(/^(?:hey |okay |ok )?jarvis\b[,\s!.:]*/i, '')
+    .replace(/^(?:(?:please|(?:can|could|would|will) you(?: please)?|i(?: need|'d like| want) you to)[,\s]+)+/i, '')
     .trim();
   let m;
   const action = (kind, body = '') => ({ kind, body });
+  const say = (pattern) => new RegExp('^(?:' + pattern + ')(?:,? (?:please|thanks|thank you))?[.!?]*$', 'i');
+  const who = '(claude(?: code)?|codex|code ?rabbit)';
+  if (
+    say(
+      '(?:who|what|which agents?) needs? (?:me|attention|my attention)|who should i check(?: on)?|(?:is|are) any(?:one|body| agents?)? (?:stuck|waiting)(?: on me)?|are my agents (?:stuck|waiting)(?: on me)?|did any(?:thing|one| agents?) (?:fail|crash)|anything need me'
+    ).test(t)
+  )
+    return { ...action('agents'), scope: 'needs' };
+  if (
+    say(
+      "(?:what are|what're|how are) (?:my|the) agents(?: doing| up to)?|are (?:my|the) agents (?:done|finished|running|working)|where are my agents|who(?:'s| is) working|agent status|active agents|check on (?:my|the) agents"
+    ).test(t)
+  )
+    return { ...action('agents'), scope: 'all' };
+  if (
+    (m = t.match(
+      new RegExp(
+        "^(?:(?:what(?:'s| is)|how(?:'s| is)) " +
+          who +
+          '(?: (?:doing|up to|working on))|is ' +
+          who +
+          ' (?:done|finished|stuck|(?:still )?(?:running|working))|did ' +
+          who +
+          ' (?:finish|fail|crash|stop)|check on ' +
+          who +
+          ')(?: (?:in|on|for) (.+?))?[.!?]*$',
+        'i'
+      )
+    ))
+  ) {
+    const k = (m[1] || m[2] || m[3] || m[4]).toLowerCase().replace(/ /g, '');
+    return { ...action('agents'), scope: 'one', agent: k.startsWith('claude') ? 'claude' : k, place: m[5] || '' };
+  }
+  if (say("what(?:'s| is) on my plate|what(?:'s| is) most important(?: today)?").test(t)) return action('priorities');
+  if (say("good morning|brief me|catch me up|what(?:'s| is) the plan(?: for)? today").test(t)) return action('brief');
+  if ((m = t.match(say('(pause|stop|resume|continue) (?:the |my )?(?:focus )?timer'))))
+    return action('timer', /^(?:pause|stop)$/i.test(m[1]) ? 'pause' : 'resume');
+  if (say('how (?:much time|long) is left(?: on (?:the|my) timer)?|time left').test(t)) return action('timer', 'left');
+  if (say("what time is it|what(?:'s| is) the (?:time|date)|what day is it").test(t)) return action('clock');
+  if ((m = t.match(/^(?:what(?:'s| is)|anything) on (?:my )?(?:calendar|schedule|agenda)(?: for| on)? (today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)[.!?]*$/i)))
+    return { ...action('agenda'), day: extractTask('x ' + m[1], today).due };
+  if (say("(?:when(?:'s| is)|what(?:'s| is)) my next (?:meeting|event|call)").test(t)) return { ...action('agenda'), next: true };
+  if ((m = t.match(/^(?:have|get) (claude(?: code)?|codex) to (.+)/is)))
+    return { ...action('handoff', m[2]), target: m[1].toLowerCase().split(' ')[0] };
+  if ((m = t.match(/^remind me (?:on )?((?:next )?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?: (?:at|by) [\w:. ]{1,12}?)?) to (.+)$/is)))
+    return action('task', m[2].replace(/[.!?]+$/, '') + ' ' + m[1]);
+  if ((m = t.match(/^(?:don't let me forget to|set (?:a )?reminder to) (.+)/is))) return action('task', m[1]);
+  if ((m = t.match(/^add (.+) to my (?:to-?do )?list[.!?]*$/is))) return action('task', m[1]);
+  if ((m = t.match(/^(?:note that|don't forget that) (.+)/is))) return action('remember', m[1]);
+  if ((m = t.match(/^(?:take me to|switch to|bring up|pull up) (?:the |my )?(.+)/i)))
+    return action('open', m[1].replace(/[.!?]+$/, ''));
   if (
     /^(?:what (?:should i|do i need to) (?:work on|do)(?: next| today)?|priorities|(?:show|open) (?:my |the )?(?:daily brief|top three|priorities))[.!?]?$/i.test(
       t
@@ -617,8 +710,6 @@ function parseCommand(text, today = dayKey()) {
   )
     return action('fitness', t);
   if (/^(?:what's on (?:my )?calendar|next meeting|calendar|agenda)[.!?]?$/i.test(t)) return action('agenda');
-  if (/^(?:where are my agents|who(?:'s| is) working|agent status|active agents)[.!?]?$/i.test(t))
-    return action('agents');
   if (/^(?:weekly review|progress report|review my week|how was my week)[.!?]?$/i.test(t))
     return action('review');
   if (/^(?:help|what can you do)[.!?]?$/i.test(t)) return action('help');
@@ -658,4 +749,5 @@ if (typeof module !== 'undefined' && module.exports)
     extractTask,
     parseCommand,
     addressed,
+    matchWorkspace,
   };

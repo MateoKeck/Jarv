@@ -7,7 +7,7 @@ const desktopSections = {
   Health: ['health', 'goals'],
   'Market Desk': ['markets'],
   'Creator Studio': ['posts'],
-  Settings: ['name', 'night', 'fold', 'opacity', 'font', 'duration', 'voice'],
+  Settings: ['name', 'night', 'fold', 'opacity', 'font', 'duration', 'agentNotices', 'voice'],
 };
 function reconcileTabs(baseline, local, disk, focused) {
   const assign = [],

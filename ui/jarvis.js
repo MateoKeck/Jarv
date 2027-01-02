@@ -46,10 +46,19 @@ async function loadCalendar(prompt = true) {
     throw err;
   }
 }
-function agendaReport() {
+function agendaReport({ day = '', next = false } = {}) {
   if (!calendarOn)
     return 'Calendar is disconnected. Use Connections on the Mac to include calendars synced with Apple Calendar.';
-  const upcoming = appointments();
+  let upcoming = appointments();
+  if (next) {
+    upcoming = upcoming.filter((e) => !e.allDay && e.start > Date.now()).slice(0, 1);
+    if (!upcoming.length) return 'No timed events on your connected calendars in the next seven days.';
+  }
+  if (day) {
+    if (day > shiftDay(dayKey(), 6)) return 'Jarv reads the next seven days of your calendar.';
+    upcoming = upcoming.filter((e) => eventDay(e) === day);
+    if (!upcoming.length) return 'Nothing on your connected calendars for ' + displayDay(day) + '.';
+  }
   if (!upcoming.length) return 'No upcoming events on your connected calendars in the next seven days.';
   return upcoming
     .slice(0, 12)
@@ -516,7 +525,8 @@ const commandExamples = [
   'Recall focus',
   'Run deep work',
   'Start a 25 minute focus timer',
-  'Agent status',
+  'Who needs me?',
+  'What is Codex doing?',
   'Show the agent floor',
   'Tell Codex in Jarv to run the tests',
   'Open CodeRabbit',
@@ -585,7 +595,7 @@ function renderReply() {
     e.replaceChildren();
     return;
   }
-  const { question, reply, button, tag } = lastReply;
+  const { question, reply, button, tag, spoken } = lastReply;
   e.innerHTML =
     '<div class="splitrow"><span class="trunc question"></span>' +
     iconbtn('close', 'Clear answer and local conversation') +
@@ -604,26 +614,29 @@ function renderReply() {
   on(
     '.readAnswer',
     () => {
-      if (!speaking) return speakReply(reply);
+      if (!speaking) return speakReply(spoken || reply);
       silence();
       armWake();
     },
     e
   );
 }
-function showReply(q, reply, aloud = false, button = null, tag = '') {
+// spoken replaces the reply for speech when it holds terminal text.
+function showReply(q, reply, aloud = false, button = null, tag = '', spoken = '') {
   thinking = false;
-  lastReply = { question: q, reply, button, tag };
+  lastReply = { question: q, reply, button, tag, spoken };
   renderReply();
   captureUI();
   if (speakOn && aloud && S.area === 'jarvis' && assistantPage === 'command' && !document.hidden)
-    speakReply(reply);
+    speakReply(spoken || reply);
   else armWake();
 }
 function navigateTo(text) {
   const key = text.toLowerCase();
+  const reserved = ['jarvis', 'command'].includes(key);
+  const close = reserved ? '' : matchWorkspace(text, S.projects.map((x) => x.name));
   const p = S.projects.find(
-    (x) => x.name.toLowerCase() === key || key === x.name.toLowerCase() + ' in coding station'
+    (x) => x.name.toLowerCase() === key || key === x.name.toLowerCase() + ' in coding station' || x.name === close
   );
   // A new app alias must not take over a preexisting workspace command.
   const target = ['markets', 'market desk', 'stocks', 'market tracker'].includes(key)
@@ -711,7 +724,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
     c = parseCommand(q.replaceAll('’', "'"));
   if (S.area !== 'jarvis' || assistantPage !== 'command') goArea('jarvis', 'command');
   const id = beginRun(q);
-  const answer = (v, b, priv = false) => showReply(q, v, fromVoice && !priv, b);
+  const answer = (v, b, priv = false, spoken = '') => showReply(q, v, fromVoice && !priv, b, '', spoken);
   try {
     switch (c.kind) {
       case 'priorities':
@@ -730,12 +743,22 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
           }
         if (id === currentRun)
           answer(
-            c.kind === 'agenda' ? agendaReport() : brief(),
+            c.kind === 'agenda' ? agendaReport(c) : brief(),
             c.kind === 'agenda' ? ['Connections', connections] : ['Show priorities', showPriorities]
           );
         break;
       case 'agents':
-        answer(activeBrief(), ['All sessions', () => reveal('activity')]);
+        {
+          const r = agentReport(c);
+          answer(
+            r.text,
+            r.key
+              ? ['Open ' + names[floorDesk(r.key).k], () => floorOpen(r.key)]
+              : ['Agent floor', () => (goArea('station'), reveal('floor'))],
+            false,
+            r.spoken
+          );
+        }
         break;
       case 'pair':
         pairAgents(proj(), c.body || proj().draft);
@@ -773,6 +796,21 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         else floorAsk(place, c.target, hit.ask);
         break;
       }
+      case 'timer': {
+        const left = formatLeft(remaining);
+        if (c.body === 'left') answer(timerEnd ? left + ' left on the focus timer.' : 'The focus timer isn’t running.');
+        else if (c.body === 'pause') {
+          if (timerEnd) toggleTimer();
+          answer('Focus timer paused at ' + formatLeft(remaining) + '.');
+        } else {
+          if (!timerEnd) toggleTimer();
+          answer('Focus timer running. ' + formatLeft(remaining) + ' left.');
+        }
+        break;
+      }
+      case 'clock':
+        answer('It’s ' + displayTime(new Date()) + ' on ' + displayDay(dayKey()) + '.');
+        break;
       case 'focus': {
         const mins = +c.body || S.duration;
         if (mins < 1 || mins > 180) throw Error('Use a duration from 1 to 180 minutes.');

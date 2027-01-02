@@ -83,6 +83,7 @@ function buildFloor(el) {
     '<div class="floorHead"><button type="button" class="floorCheck" title="Next agent to check (⌥5)" hidden></button><div class="floorCounts"></div>' +
     (mac ? '' : '<span class="floorSim">' + ico('sample') + 'Simulation</span>') +
     '<span class="stretch"></span>' +
+    iconbtn('bell', 'Agent alerts', 'floorAlerts') +
     '<div class="floorFilter" role="group" aria-label="Workspaces on the floor">' +
     '<button type="button" data-filter="all">All</button><button type="button" data-filter="active">Active</button></div>' +
     '<button type="button" class="secondary floorReset" hidden>' +
@@ -105,13 +106,14 @@ function buildFloor(el) {
   );
   on('.floorReset', () => floorSelect(''), app);
   on('.floorCheck', jumpNext, app);
+  on('.floorAlerts', agentAlertSettings, app);
   on(
     '.floorStartAll',
     () => {
       const p = proj();
       if (!mac) return macGuide();
       if (agents.every((k) => running(p, k))) return arrange('split');
-      return launchDialog(p, agents);
+      return launchDialog(p, agents, '', null, true);
     },
     app
   );
@@ -629,7 +631,7 @@ function floorStart(p, k, text) {
     switchWorkspace(p.id);
     reveal('floor', false);
   }
-  return launchDialog(p, [k], agents.includes(k) ? text : '');
+  return launchDialog(p, [k], agents.includes(k) ? text : '', null, true);
 }
 // Jarvis: open the floor on one agent with a draft. Nothing is pasted.
 // An unsent instruction moves to Prompts first, as with the shared bar.

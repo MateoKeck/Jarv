@@ -133,11 +133,21 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     func applicationDidResignActive(_ notification: Notification) {
         voice.stop()
         send(["kind": "blur"])
+        send(["kind": "focus", "on": false])
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        send(["kind": "focus", "on": window?.isMiniaturized == false])
+    }
+
+    func windowDidDeminiaturize(_ notification: Notification) {
+        send(["kind": "focus", "on": NSApp.isActive])
     }
 
     func windowWillMiniaturize(_ notification: Notification) {
         voice.stop()
         send(["kind": "blur"])
+        send(["kind": "focus", "on": false])
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -285,9 +295,18 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             defer { completionHandler() }
             guard let self else { return }
             self.bringForward()
-            let event: Payload = ["kind": "notify", "brief": id == "brief", "ref": id]
+            let event: Payload = id.hasPrefix("agent.")
+                ? ["kind": "agent", "ref": id]
+                : ["kind": "notify", "brief": id == "brief", "ref": id]
             if self.ready { self.send(event) } else { self.notification = event }
         }
+    }
+
+    // Reminders stay quiet while Jarv is in front. Agent alerts are only sent when you step away.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                             willPresent notification: UNNotification,
+                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler(notification.request.identifier.hasPrefix("agent.") ? [.banner, .list, .sound] : [])
     }
 
     private func makeMenus() {

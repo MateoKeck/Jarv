@@ -274,3 +274,45 @@ test('arrow keys move to the nearest desk and stop at the edges', () => {
   assert.equal(Floor.neighbor(layout, a[0].key, 'ArrowUp'), layout.rows[2].desks[0].key);
   assert.equal(Floor.neighbor(layout, 'missing', 'ArrowUp'), a[0].key);
 });
+
+test('each new flag uses one channel', () => {
+  const base = { onScreen: false, active: true, idle: false, notices: true, native: true };
+  assert.equal(Floor.channel({ ...base, onScreen: true }), 'badge');
+  assert.equal(Floor.channel(base), 'notice');
+  assert.equal(Floor.channel({ ...base, notices: false }), 'badge');
+  assert.equal(Floor.channel({ ...base, active: false }), 'native');
+  assert.equal(Floor.channel({ ...base, idle: true, onScreen: true }), 'native');
+  assert.equal(Floor.channel({ ...base, active: false, native: false }), 'notice');
+});
+
+test('native alerts gather for three seconds and repeat at most once a minute', () => {
+  const f = { key: 'p:codex', at: now };
+  assert.deepEqual(Floor.batch([f], {}, now + 2000), { send: [], hold: [f] });
+  assert.deepEqual(Floor.batch([f], {}, now + 3000), { send: [f], hold: [] });
+  assert.deepEqual(Floor.batch([f], { 'p:codex': now - 10000 }, now + 3000), { send: [], hold: [f] });
+  assert.deepEqual(Floor.batch([f], { 'p:codex': now - 57000 }, now + 3000), { send: [f], hold: [] });
+});
+
+test('agent answers state facts and never speak terminal text or prompts', () => {
+  const row = (over) => ({ key: 'p:codex', pid: 'p', k: 'codex', label: 'Codex', place: 'Jarv', live: true, started: now - 600000, last: now - 100, ...over });
+  const secret = row({ prompt: 'Use token abc', line: 'password hunter2' });
+  const one = Floor.report([secret], {}, { scope: 'one', agent: 'codex', now });
+  assert.match(one.text, /Codex in Jarv · Working · output now\nReview at launch · running 10m\nStarted with: Use token abc\nLast line/);
+  assert.doesNotMatch(one.spoken, /abc|hunter2/);
+  assert.equal(one.key, 'p:codex');
+  const claude = row({ key: 'q:claude', pid: 'q', k: 'claude', label: 'Claude Code', place: 'AINA', live: false, exit: 1, stopped: now });
+  const watch = { 'q:claude': { flag: { key: 'q:claude', reason: 'failed', code: 1, at: now } } };
+  assert.equal(Floor.report([secret, claude], watch, { scope: 'needs', now }).text, '1 agent to check.\nClaude Code in AINA · Ended · exit 1');
+  assert.equal(Floor.report([secret], {}, { scope: 'needs', now }).text, 'Nobody needs you. 1 session running.');
+  assert.equal(Floor.report([], {}, { now }).text, 'No agents are running.');
+  assert.equal(Floor.report([secret], {}, { scope: 'one', agent: 'claude', now }), null);
+  // Two running matches are both listed. The current workspace wins when it has one.
+  const other = row({ key: 'r:codex', pid: 'r', place: 'Daybook' });
+  assert.equal(Floor.report([secret, other], {}, { scope: 'one', agent: 'codex', now }).text.split('\n').length, 2);
+  assert.match(Floor.report([secret, other], {}, { scope: 'one', agent: 'codex', current: 'r', now }).text, /^Codex in Daybook/);
+});
+
+test('alerts sent to the Mac never include terminal text', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/attention.js'), 'utf8');
+  assert.doesNotMatch(src, /screenText|lastLine|\.prompt\.|term\.buffer/);
+});

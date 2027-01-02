@@ -418,7 +418,7 @@ async function agentSettings() {
     for (const p of S.projects) if (!session(p, k)) fillPane(p, k);
   }
 }
-async function launchDialog(p, keys, draft = '', assignment = null) {
+async function launchDialog(p, keys, draft = '', assignment = null, stay = false) {
   if (!mac) return macGuide();
   const start = keys.filter((k) => !running(p, k));
   if (!start.length) return;
@@ -513,6 +513,11 @@ async function launchDialog(p, keys, draft = '', assignment = null) {
           if (S.area !== 'station') goArea('station');
           if (keys.length > 1) arrange('split');
           else reveal(start[0], false);
+          // Started from the floor: terminals open behind it, and the floor stays in front.
+          if (stay) {
+            reveal('floor', false);
+            floorSelect(floorKey(p, start[0]));
+          }
           const results = await Promise.allSettled(
             start.map((k) => spawnTerminal(p, k, editor === k, assignment ? assignment.drafts[k] : prompt))
           );
@@ -738,6 +743,28 @@ function updateActivity() {
     }
   }
   if (proj()?.visible.includes('floor')) syncFloor();
+}
+function agentReport(c = {}) {
+  if (!mac) return { text: activeBrief(), spoken: activeBrief(), key: '' };
+  const named = c.place && matchWorkspace(c.place, S.projects.map((p) => p.name));
+  if (c.place && !named) return { text: 'I couldn’t match a workspace called “' + c.place + '”.', key: '' };
+  const pid = named ? S.projects.find((p) => p.name === named).id : '';
+  const rows = [...sessionMap.values()].map((s) => ({
+    ...sessionFacts(s),
+    key: s.p.id + ':' + s.k,
+    pid: s.p.id,
+    place: s.p.name,
+    label: names[s.k],
+    writer: s.writer,
+    prompt: s.prompt,
+    line: c.scope === 'one' ? Floor.lastLine(screenText(s, 6), 90) : '',
+  }));
+  return (
+    Floor.report(rows, watch, { scope: c.scope, agent: c.agent, pid, current: S.current }) || {
+      text: names[c.agent] + ' isn’t running' + (named ? ' in ' + named : '') + '.',
+      key: '',
+    }
+  );
 }
 function activeBrief() {
   const list = [...sessionMap.values()].filter((x) => x.live);

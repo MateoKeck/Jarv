@@ -302,3 +302,51 @@ test('console commands ignore case while preserving the content of a task', () =
   assert.equal(p.tasks[0].title, 'Review API');
   assert.equal(nodes.pre.textContent, '');
 });
+
+test('a bare hour means the next one on the clock, or waking hours on another day', () => {
+  const at = (h) => new Date(2026, 11, 28, h, 0);
+  const day = '2026-12-28';
+  const pick = (q, h) => {
+    const t = m.extractTask(q, day, at(h));
+    return [t.due, t.time];
+  };
+  assert.deepEqual(pick('call Sam at 5', 13), [day, '17:00']);
+  assert.deepEqual(pick('call Sam at 5', 18), ['2026-12-29', '17:00']);
+  assert.deepEqual(pick('call at 9', 13), [day, '21:00']);
+  assert.deepEqual(pick('call at 7:30', 6), [day, '07:30']);
+  assert.deepEqual(pick('call tomorrow at 5', 13), ['2026-12-29', '17:00']);
+  assert.deepEqual(pick('call at 9 on Friday', 13), ['2027-01-01', '09:00']);
+  assert.deepEqual(pick('lunch at 12', 9), [day, '12:00']);
+  assert.deepEqual(pick('call at 05:00', 13), ['2026-12-29', '05:00']);
+  assert.equal(m.extractTask('call at 5', day, at(13)).assumed, true);
+  assert.equal(m.extractTask('call at 5 pm', day, at(13)).assumed, undefined);
+});
+
+test('everyday phrasing reaches the same commands', () => {
+  const kinds = {
+    agents: ['who needs me', 'Is anyone stuck?', 'what are my agents doing', 'is Codex done', 'did Claude finish in AINA?', 'check on codex'],
+    task: ['can you remind me to call Sam tomorrow', 'please remind me to rest', 'remind me Friday at 3 pm to call Sam', "don't let me forget to stretch", 'add milk to my list'],
+    brief: ['good morning', 'catch me up', 'brief me please'],
+    priorities: ["what's on my plate"],
+    agenda: ['when is my next meeting', "what's on my calendar tomorrow"],
+    timer: ['stop the timer', 'pause my timer', 'how much time is left'],
+    clock: ['what time is it'],
+    open: ['take me to Market Desk', 'switch to AINA'],
+    handoff: ['have Codex to run the tests', 'could you ask Claude to fix it'],
+    ask: ['What is Codex?', 'How do I install Codex?', 'Can you explain this?', 'I need to think', 'approve all changes'],
+    help: ['what can you do'],
+  };
+  for (const [kind, list] of Object.entries(kinds)) for (const q of list) assert.equal(m.parseCommand(q).kind, kind, q);
+  assert.deepEqual(m.parseCommand('what is Codex doing in Jarv?'), { kind: 'agents', body: '', scope: 'one', agent: 'codex', place: 'Jarv' });
+  assert.equal(m.parseCommand('Remember to say please').body, 'to say please');
+});
+
+test('workspace names survive speech without guessing between two', () => {
+  const names = ['Jarv', 'Sales Copilot', 'AINA'];
+  assert.equal(m.matchWorkspace('Jarvis', names), 'Jarv');
+  assert.equal(m.matchWorkspace('sales co-pilot', names), 'Sales Copilot');
+  assert.equal(m.matchWorkspace('sales', [...names, 'Sales Site']), '');
+  assert.equal(m.matchWorkspace('production', names), '');
+  assert.deepEqual(m.addressed('run the tests in Jarv.', names), { name: 'Jarv', ask: 'run the tests' });
+  assert.equal(m.addressed('fix the bug in production', names), null);
+});

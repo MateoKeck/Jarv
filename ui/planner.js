@@ -118,6 +118,7 @@ function taskDialog(existing = null, project = null, seed = {}, after = () => {}
       field('Due date', 'due', t.due, 'type="date"') +
       field('Local time', 'dueTime', t.time, 'type="time"') +
       '</div>' +
+      (t.assumed ? '<p class="subtext">You didn’t say am or pm. Check the time before saving.</p>' : '') +
       field(
         'Length in minutes (optional)',
         'taskLength',

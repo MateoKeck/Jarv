@@ -7,13 +7,17 @@ let watch = {},
   lastInput = Date.now(),
   lastWatch = 0,
   holdUntil = 0,
-  cardTimer;
+  cardTimer,
+  appActive = true,
+  agentAlerts = { enabled: false, sound: true },
+  pendingAlerts = [],
+  sentAlerts = {};
 for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown'])
   window.addEventListener(type, () => (lastInput = Date.now()), { passive: true, capture: true });
 
 // The one terminal the person is looking at, or an empty string.
 function viewingKey(now) {
-  if (S.area !== 'station' || document.hidden || !document.hasFocus()) return '';
+  if (S.area !== 'station' || document.hidden || !document.hasFocus() || !appActive) return '';
   if (now - lastInput > 120000 || $('#sheet').open || document.body.matches('.art-only')) return '';
   const p = proj(),
     k = p && front(p);
@@ -45,8 +49,87 @@ function watchAgents() {
   }
   // The floor already shows every flag.
   if (S.area === 'station' && front(proj()) === 'floor') $('#agentNotices').replaceChildren();
-  const away = raised.filter((f) => !onScreen(f.key));
-  if (away.length) agentNotice();
+  for (const f of raised) {
+    const where = Floor.channel({
+      onScreen: onScreen(f.key),
+      active: appActive && !document.hidden,
+      idle: now - lastInput > 120000,
+      notices: S.agentNotices,
+      native: agentAlerts.enabled,
+    });
+    if (where === 'native') pendingAlerts.push(f);
+    if (where === 'notice') agentNotice();
+  }
+  if (cleared.length && agentAlerts.enabled) attempt(() => api('agentClear', { items: cleared.slice(0, 16).map(alertRef) }));
+  sendAlerts(now);
+}
+const alertRef = (key) => {
+  const [project, kind] = key.split(':');
+  return { project, kind };
+};
+function sendAlerts(now) {
+  pendingAlerts = pendingAlerts.filter((f) => watch[f.key]?.flag);
+  const { send, hold } = Floor.batch(pendingAlerts, sentAlerts, now);
+  pendingAlerts = hold;
+  // Back in front before the alert left. The badge already shows it.
+  if (!send.length || (appActive && !document.hidden && now - lastInput < 120000)) return;
+  for (const f of send) sentAlerts[f.key] = now;
+  const items = send.slice(0, 16).map((f) => ({
+    ...alertRef(f.key),
+    name: floorDesk(f.key).p.name.slice(0, 60),
+    reason: f.reason,
+    code: f.code || 0,
+  }));
+  attempt(() => api('agentNotify', { items }));
+}
+// A click on a Mac notification opens that agent. It never answers it.
+function openAlert(ref) {
+  if ($('#sheet').open) return toast('An agent needs a look. Close this window, then press ⌥5.');
+  const [, project, kind] = String(ref).split('.');
+  const key = project + ':' + kind;
+  if (project === 'many' || !sessionMap.has(key)) {
+    if (S.area !== 'station') goArea('station');
+    reveal('floor');
+    return project === 'many' ? jumpNext() : toast('That session has ended.');
+  }
+  if (S.area !== 'station') goArea('station');
+  floorOpen(key);
+}
+function agentAlertSettings() {
+  const b = sheet(
+    'Agent alerts',
+    '<label class="choiceRow"><input type="checkbox" id="agentCards" ' +
+      (S.agentNotices ? 'checked' : '') +
+      '> Show notices in Jarv</label>' +
+      (mac
+        ? '<label class="choiceRow"><input type="checkbox" id="agentNative" ' +
+          (agentAlerts.enabled ? 'checked' : '') +
+          '> Mac notifications when Jarv is behind or you step away</label>' +
+          '<label class="choiceRow"><input type="checkbox" id="agentSound" ' +
+          (agentAlerts.sound ? 'checked' : '') +
+          '> Play a sound</label>'
+        : '') +
+      '<p class="subtext">Jarv sees when output stops. It can’t tell whether an agent finished or is asking for approval. Mac notifications show the agent and workspace name, never terminal text.</p>',
+    [
+      cancel,
+      [
+        'Save',
+        async () => {
+          S.agentNotices = $('#agentCards', b).checked;
+          save();
+          if (mac) {
+            const enabled = $('#agentNative', b).checked;
+            agentAlerts = await api('agentAlerts', { enabled, sound: $('#agentSound', b).checked });
+            if (enabled && !agentAlerts.enabled)
+              throw Error('Notifications are blocked. Allow Jarv notifications in System Settings.');
+          }
+          hideSheet();
+          toast('Agent alerts saved');
+        },
+        'primary',
+      ],
+    ]
+  );
 }
 function sessionFacts(s) {
   const { id, k, live, started, last, exit, stopped, burst, asked, touched, resized, stopAsked } = s;

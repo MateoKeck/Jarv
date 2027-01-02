@@ -60,9 +60,80 @@ final class Planner {
         prefs.set(granted, forKey: "notifications")
         if !granted {
             scheduleID += 1
-            center.removeAllPendingNotificationRequests()
+            let pending = await center.pendingNotificationRequests().map { $0.identifier }
+            center.removePendingNotificationRequests(withIdentifiers: pending.filter { !$0.hasPrefix("agent.") })
         }
         return granted
+    }
+
+    // Agent alerts carry a name and a fixed sentence, never terminal text.
+    private static let kinds = ["claude": "Claude Code", "codex": "Codex", "coderabbit": "CodeRabbit",
+                                "shell": "Shell", "aux": "Second shell"]
+    private var agentAuthorizationID = 0
+
+    func agentAlertsState() async -> Payload {
+        let status = await center.notificationSettings().authorizationStatus
+        let allowed = status == .authorized || status == .provisional
+        return ["enabled": prefs.bool(forKey: "agentNotifications") && allowed,
+                "sound": !prefs.bool(forKey: "agentSilent")]
+    }
+
+    func agentAlerts(_ enabled: Bool, sound: Bool) async throws -> Payload {
+        agentAuthorizationID += 1
+        let token = agentAuthorizationID
+        var granted = false
+        if enabled { granted = try await center.requestAuthorization(options: [.alert, .sound, .badge]) }
+        guard token == agentAuthorizationID else { return await agentAlertsState() }
+        prefs.set(granted, forKey: "agentNotifications")
+        prefs.set(!sound, forKey: "agentSilent")
+        if !granted { await removeAgentNotices() }
+        return ["enabled": granted, "sound": sound]
+    }
+
+    private func agentID(_ m: Payload) throws -> (id: String, label: String) {
+        let project = try m.id("project"), kind = try m.string("kind", limit: 12)
+        guard let label = Self.kinds[kind] else { throw Problem("Unknown agent.") }
+        return ("agent.\(project).\(kind)", label)
+    }
+
+    func notifyAgents(_ m: Payload) async throws {
+        guard prefs.bool(forKey: "agentNotifications") else { return }
+        guard let items = m["items"] as? [Payload], (1...16).contains(items.count) else {
+            throw Problem("Invalid agent alert.")
+        }
+        let content = UNMutableNotificationContent()
+        var id = "agent.many"
+        if items.count == 1 {
+            let agent = try agentID(items[0])
+            let name = try items[0].string("name", limit: 60)
+                .components(separatedBy: .controlCharacters).joined(separator: " ")
+            id = agent.id
+            content.title = "\(agent.label) in \(name)"
+            switch try items[0].string("reason", limit: 10) {
+            case "quiet": content.body = "Output stopped. Open it to check."
+            case "silent": content.body = "No output for a minute."
+            case "done": content.body = "The review ended."
+            case "failed": content.body = "Ended with exit code \(items[0]["code"] as? Int ?? 1)."
+            default: throw Problem("Unknown agent alert.")
+            }
+        } else {
+            for item in items { _ = try agentID(item) }
+            content.title = "\(items.count) agents to check"
+            content.body = "Open the agent floor."
+        }
+        content.threadIdentifier = "agents"
+        if !prefs.bool(forKey: "agentSilent") { content.sound = .default }
+        try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+
+    func clearAgents(_ m: Payload) throws {
+        guard let items = m["items"] as? [Payload], items.count <= 16 else { throw Problem("Invalid agent alert.") }
+        center.removeDeliveredNotifications(withIdentifiers: try items.map { try agentID($0).id } + ["agent.many"])
+    }
+
+    func removeAgentNotices() async {
+        let ids = await center.deliveredNotifications().map { $0.request.identifier }.filter { $0.hasPrefix("agent.") }
+        center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
     private func request(_ id: String, components: DateComponents, brief: Bool = false) -> UNNotificationRequest {
@@ -116,7 +187,7 @@ final class Planner {
         let current = await center.pendingNotificationRequests()
         guard token == scheduleID else { return }
         let keep = Set(requests.map { $0.identifier })
-        let stale = current.map { $0.identifier }.filter { !keep.contains($0) }
+        let stale = current.map { $0.identifier }.filter { !keep.contains($0) && !$0.hasPrefix("agent.") }
         center.removePendingNotificationRequests(withIdentifiers: stale)
         for item in requests {
             guard token == scheduleID else { return }
