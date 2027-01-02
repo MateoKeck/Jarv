@@ -50,9 +50,6 @@
 .fc.starting i {
   background: #8fb6ff;
 }
-.fc.quiet i {
-  background: #f2cf86;
-}
 .fc.ended i {
   background: #e7e2dc;
 }
@@ -123,8 +120,6 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  perspective: 1150px;
-  perspective-origin: 50% 8%;
   outline: none;
   background:
     radial-gradient(ellipse 80% 60% at 50% 0%, rgb(255 196 150 / 0.13), transparent 70%),
@@ -194,7 +189,6 @@
 }
 .rug {
   position: absolute;
-  height: 262px;
   border-radius: 30px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 34%, #2b2427), color-mix(in srgb, var(--c2) 20%, #241e22));
   box-shadow:
@@ -257,10 +251,7 @@
 }
 .stand {
   position: absolute;
-  left: -92px;
   bottom: 0;
-  width: 184px;
-  height: 210px;
   transform-origin: 50% 100%;
   transform: rotateX(calc(-1 * var(--tilt)));
   transition:
@@ -270,12 +261,7 @@
 .desk::before {
   content: '';
   position: absolute;
-  left: -110px;
-  top: -70px;
-  width: 220px;
-  height: 120px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(0 0 0 / 0.38), transparent);
 }
 .desk.picked::before {
   background: radial-gradient(
@@ -299,9 +285,7 @@
 .monitor {
   position: absolute;
   left: 34px;
-  bottom: 96px;
   width: 116px;
-  height: 76px;
   border-radius: 8px;
   padding: 4px;
   background: #2a2b32;
@@ -391,31 +375,16 @@
 }
 .tabletop {
   position: absolute;
-  left: 8px;
-  bottom: 62px;
-  width: 168px;
-  height: 36px;
-  border-radius: 8px 8px 4px 4px;
-  background: linear-gradient(180deg, #8a6a55 0 5px, #6c5242 5px, #4f3c31);
   box-shadow: 0 10px 18px rgb(0 0 0 / 0.35);
 }
 .tabletop::after {
   content: '';
   position: absolute;
-  left: 10px;
-  right: 10px;
-  top: 34px;
-  height: 30px;
   border-radius: 0 0 6px 6px;
-  background: linear-gradient(180deg, #3d2f27, #2d231e);
 }
 /* The agent faces its monitor, away from the camera. */
 .worker {
   position: absolute;
-  left: 58px;
-  bottom: 40px;
-  width: 68px;
-  height: 100px;
   transform-origin: 50% 100%;
   transition:
     transform 0.6s var(--enter),
@@ -423,23 +392,11 @@
 }
 .head {
   position: absolute;
-  left: 17px;
-  top: 4px;
-  width: 34px;
-  height: 36px;
-  border-radius: 48% 48% 44% 44%;
-  background: radial-gradient(ellipse 66% 56% at 50% 38%, var(--hair) 98%, transparent 100%), var(--skin);
-  box-shadow: inset -4px -3px 0 rgb(0 0 0 / 0.12);
 }
 .head::before,
 .head::after {
   content: '';
   position: absolute;
-  top: 17px;
-  width: 6px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--skin);
 }
 .head::before {
   left: -3px;
@@ -449,11 +406,6 @@
 }
 .torso {
   position: absolute;
-  left: 4px;
-  top: 34px;
-  width: 60px;
-  height: 66px;
-  border-radius: 26px 26px 10px 10px;
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--agent) 88%, white),
@@ -465,19 +417,9 @@
 .torso::before {
   content: '';
   position: absolute;
-  left: 16px;
-  top: -4px;
-  width: 28px;
-  height: 14px;
-  border-radius: 0 0 14px 14px;
-  background: color-mix(in srgb, var(--agent) 60%, black);
-  opacity: 0.55;
 }
 .arm {
   position: absolute;
-  top: 46px;
-  width: 15px;
-  height: 34px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--agent) 82%, black);
   transform-origin: 50% 0;
@@ -516,12 +458,6 @@
 }
 .chair {
   position: absolute;
-  left: 60px;
-  bottom: 12px;
-  width: 64px;
-  height: 58px;
-  border-radius: 20px 20px 10px 10px;
-  background: linear-gradient(180deg, #3a3940, #26252b);
   box-shadow:
     inset 0 2px 0 rgb(255 255 255 / 0.1),
     0 8px 12px rgb(0 0 0 / 0.35);
@@ -544,23 +480,14 @@
 .plate {
   position: absolute;
   left: 50%;
-  bottom: 3px;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 7px;
-  max-width: 182px;
-  padding: 6px 13px 7px 10px;
-  border-radius: 13px;
   background: rgb(22 20 26 / 0.88);
   border: 1px solid rgb(255 255 255 / 0.16);
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.4);
   text-align: left;
   white-space: nowrap;
-}
-.plate .ico {
-  width: 22px;
-  height: 22px;
 }
 .plate > span {
   display: flex;
@@ -569,7 +496,6 @@
   line-height: 1.15;
 }
 .plate b {
-  font-size: 18px;
   color: var(--text);
 }
 .plate small {
@@ -581,19 +507,14 @@
 .desk.working .plate small {
   color: #9fe9bd;
 }
-.desk.attn .plate small {
-  color: #f6cf8c;
-}
 .desk.failed .plate small {
   color: #ffa198;
 }
 .bubble {
   position: absolute;
   left: 50%;
-  bottom: 177px;
   transform: translate3d(-50%, 6px, 26px);
   width: max-content;
-  max-width: 182px;
   text-align: left;
   padding: 6px 10px;
   border-radius: 10px;
@@ -631,22 +552,14 @@
   transform: translate3d(-50%, 0, 26px);
 }
 .sign .stand {
-  left: -130px;
-  width: 260px;
-  height: auto;
   bottom: 208px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 9px;
   color: var(--text);
-  font-size: 20px;
   transform-origin: 50% calc(100% + 208px);
   text-shadow: 0 1px 6px rgb(0 0 0 / 0.8);
-}
-.sign .chip {
-  width: 26px;
-  height: 26px;
 }
 .plant .stand {
   background: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 160%22%3E%3Cpath fill=%22%232f6b4a%22 transform=%22rotate%28-52 50 118%29%22 d=%22M50 118C37 86 40 57 50 46C60 57 63 86 50 118z%22/%3E%3Cpath fill=%22%232f6b4a%22 transform=%22rotate%2852 50 118%29%22 d=%22M50 118C37 86 40 57 50 46C60 57 63 86 50 118z%22/%3E%3Cpath fill=%22%233d8259%22 transform=%22rotate%28-30 50 118%29%22 d=%22M50 118C36 77 39 40 50 26C61 40 64 77 50 118z%22/%3E%3Cpath fill=%22%233d8259%22 transform=%22rotate%2832 50 118%29%22 d=%22M50 118C36 78 39 42 50 28C61 42 64 78 50 118z%22/%3E%3Cpath fill=%22%234f9a6c%22 transform=%22rotate%28-10 50 118%29%22 d=%22M50 118C36 69 39 26 50 10C61 26 64 69 50 118z%22/%3E%3Cpath fill=%22%235dac7b%22 transform=%22rotate%2814 50 118%29%22 d=%22M50 118C36 71 39 30 50 14C61 30 64 71 50 118z%22/%3E%3Cpath fill=%22%23d8c3ab%22 d=%22M30 112h40l-5 44a4 4 0 0 1-4 4H39a4 4 0 0 1-4-4z%22/%3E%3Cpath fill=%22%23b9a189%22 d=%22M50 112h20l-5 44a4 4 0 0 1-4 4H50z%22/%3E%3Cpath fill=%22%238f7862%22 d=%22M30 112h40v4H30z%22/%3E%3C/svg%3E') 50% 100% / contain no-repeat;
@@ -655,34 +568,15 @@
   position: absolute;
   z-index: 1;
   left: 50%;
-  bottom: 0.8rem;
   transform: translateX(-50%);
   max-width: min(92%, 34rem);
-  padding: 0.35rem 0.8rem;
   border-radius: 1rem;
-  font-size: 0.8rem;
   color: var(--soft);
   text-align: center;
-  background: rgb(0 0 0 / 0.32);
   pointer-events: none;
 }
 .floorHint:empty {
   display: none;
-}
-/* Only these two states ask for a look, so only they color the desk and plate. */
-.desk.attn::before {
-  background: radial-gradient(closest-side, rgb(255 184 77 / 0.55), rgb(255 184 77 / 0.16) 70%, transparent);
-}
-.desk.attn.bad::before {
-  background: radial-gradient(closest-side, rgb(255 105 90 / 0.55), rgb(255 105 90 / 0.16) 70%, transparent);
-}
-.desk.attn .plate {
-  background: #ffc766;
-  border-color: #ffe0a8;
-}
-.desk.attn.bad .plate {
-  background: #ff8d80;
-  border-color: #ffc2ba;
 }
 .desk.attn .plate b,
 .desk.attn.bad .plate b,
@@ -754,9 +648,6 @@
 }
 .inspState.starting i {
   background: #8fb6ff;
-}
-.inspState.quiet i {
-  background: #f2cf86;
 }
 .inspState.attn {
   color: #f6cf8c;

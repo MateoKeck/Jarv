@@ -580,7 +580,7 @@ function addressed(body, names) {
 }
 // Every line here must parse to a command. A test checks them all.
 const commandGroups = {
-  'Your day': ['Good morning', 'What should I work on next?', "What's on my calendar tomorrow?", 'When is my next meeting?', 'Find time for a 30 minute workout tomorrow', 'Start a 25 minute focus timer', 'How much time is left?'],
+  'Your day': ['Good morning', 'What should I work on next?', "What's on my calendar tomorrow?", 'When is my next meeting?', 'Am I free tomorrow at 3 pm?', 'Find time for a 30 minute workout tomorrow', 'Start a 25 minute focus timer', 'How much time is left?'],
   Agents: ['Who needs me?', 'What are my agents doing?', 'What is Codex doing?', 'Tell Codex in Jarv to run the tests', 'Ask both agents to plan a new feature', 'Pair agents to add a voice shortcut', 'Show the agent floor', 'Check my pull requests', 'Review my changes'],
   Planner: ['Remind me to call Sam tomorrow at 9 am', 'Remind me in 20 minutes to take a walk', 'Remind me Friday at 3 pm to send the invoice', 'Add a habit Read', 'Add a goal Launch AINA', 'Check off Read', 'Journal Today I learned…', 'Weekly review'],
   Markets: ['Read my market brief', 'How did NVIDIA do versus SPY?', 'What is the ten-year Treasury yield?', 'Quote Bitcoin'],
@@ -678,6 +678,21 @@ function parseCommand(text, today = dayKey()) {
   if (say("what time is it|what(?:'s| is) the (?:time|date)|what day is it").test(t)) return action('clock');
   if ((m = t.match(/^(?:what(?:'s| is)|anything) on (?:my )?(?:calendar|schedule|agenda)(?: for| on)? (today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)[.!?]*$/i)))
     return { ...action('agenda'), day: extractTask('x ' + m[1], today).due };
+  if (
+    (m = t.match(
+      /^(?:am i (?:free|busy|available|open)|do i have (?:anything|something|plans|a meeting|any meetings))(?: (?:on|for))?((?: (?:this (?:morning|afternoon|evening)|in the (?:morning|afternoon|evening)|morning|afternoon|evening|tonight|today|tomorrow|(?:on )?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|(?:at|by) (?:noon|midnight|\d{1,2}(?::[0-5]\d)?(?:\s*[ap]\.?m\.?)?)))*)[.!?]*$/i
+    ))
+  ) {
+    const part = m[1].match(/morning|afternoon|evening|tonight/i)?.[0].toLowerCase() || '',
+      when = extractTask('x' + m[1].replace(/ (?:(?:this|in the) )?(?:morning|afternoon|evening)| tonight/i, ''), today);
+    return {
+      ...action('agenda'),
+      free: true,
+      day: when.due || today,
+      time: when.time,
+      part: when.time ? '' : part === 'tonight' ? 'evening' : part,
+    };
+  }
   if (say("(?:when(?:'s| is)|what(?:'s| is)) my next (?:meeting|event|call)").test(t)) return { ...action('agenda'), next: true };
   if ((m = t.match(/^(?:have|get) (claude(?: code)?|codex) to (.+)/is)))
     return { ...action('handoff', m[2]), target: m[1].toLowerCase().split(' ')[0] };

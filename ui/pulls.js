@@ -201,8 +201,8 @@ function linkGitHub(p) {
       link || '',
       'placeholder="owner/repository" maxlength="140" autofocus spellcheck="false"'
     ) +
-      '<p>Opening Pull requests or the Daily brief reads the 12 most recently updated open PRs on this repository. You can choose to read up to 60 at a time, up to 240 total. Automatic refreshes read up to 12. The brief refreshes about every five minutes while visible, using the GitHub CLI account on this Mac.</p>' +
-      '<p class="subtext">Install <code>gh</code> with Homebrew and run <code>gh auth login</code> in Terminal. Jarv stores the repository name locally. Check results stay in memory. Jarv can’t post, rerun, or merge from this connection.</p>',
+      '<p>Jarv reads the 12 most recently updated open PRs here and in the Daily brief, about every five minutes while the brief is visible. It can’t post, rerun or merge.</p>' +
+      '<p class="subtext">This uses the GitHub CLI account on this Mac. To set it up, install <code>gh</code> with Homebrew and run <code>gh auth login</code> in Terminal. Jarv saves the repository name and keeps check results in memory only.</p>',
     [
       cancel,
       ['Get CLI', () => api('link', { target: 'github' })],
@@ -304,11 +304,11 @@ function pullView(p, host) {
     state.rows.length +
       ' of ' +
       state.total +
-      ' open · first read ' +
+      ' open · read ' +
       displayDay(dayKey(new Date(state.at))) +
       ' at ' +
       displayTime(new Date(state.at)) +
-      '. Review completion does not verify a build or resolve findings. Expand the checks on each commit to see which jobs ran.'
+      '.'
   );
   if (!state.rows.length) return;
   const unconfirmed = state.rows.filter((pr) => pr.review !== 'Finished');
@@ -326,12 +326,16 @@ function pullView(p, host) {
     $('.prFilter', host)?.focus({ preventScroll: true });
   };
   root.append(filter);
-  const shown = filter.value === 'review' ? unconfirmed : filter.value === 'failed' ? failed : state.rows;
+  // Failed checks and requested changes first. Each group keeps GitHub's newest-first order.
+  const needs = (pr) => (pr.ci === 'failed' ? 0 : pr.changes ? 1 : 2);
+  const shown = (filter.value === 'review' ? unconfirmed : filter.value === 'failed' ? failed : [...state.rows]).sort(
+    (a, b) => needs(a) - needs(b)
+  );
   if (!shown.length) note('No matches among the PRs loaded here.');
   for (const pr of shown) {
     const item = make(
       'article',
-      { class: 'island pritem' },
+      { class: 'island pritem' + (needs(pr) < 2 ? ' needs' : '') },
       '<header><b class="prState ' +
         pr.ci +
         '">' +
@@ -370,4 +374,5 @@ function pullView(p, host) {
     button(row, 'Draft handoff', () => investigate(p, state, pr));
     item.append(row);
   }
+  note('A finished review doesn’t mean the build passed or the findings are fixed. Open a PR’s checks to see which jobs ran.');
 }

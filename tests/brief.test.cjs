@@ -14,7 +14,7 @@ const {
 } = require('../ui/model.js');
 const { rankFacts } = require('../ui/brief.js');
 const { validRepo, readPulls, pullGoal } = require('../ui/pulls.js');
-const { findTimes } = require('../ui/slots.js');
+const { findTimes, timeUse } = require('../ui/slots.js');
 
 test('existing desktops restore with health off and duration optional', () => {
   const old = fresh();
@@ -156,4 +156,18 @@ test('the brief lists every failed agent but only one quiet one', () => {
   const { agentFacts } = require('../ui/brief.js');
   const flags = ['failed', 'quiet', 'silent', 'done'].map((reason, i) => ({ reason, key: 'p' + i }));
   assert.deepEqual(agentFacts(flags).map((f) => f.reason), ['failed', 'quiet', 'done']);
+});
+
+test('time use finds overlaps, skips touching events and keeps all-day events apart', () => {
+  const items = [
+    { title: 'Late', start: 60, end: 70 },
+    { title: 'Before', start: 0, end: 10 },
+    { title: 'Trip', start: -50, end: 200, allDay: true },
+  ];
+  const open = timeUse(10, 40, items, 100);
+  assert.deepEqual(open.clash, []);
+  assert.equal(open.next.title, 'Late');
+  assert.equal(open.allDay[0].title, 'Trip');
+  assert.equal(timeUse(50, 65, items, 100).clash[0].title, 'Late');
+  assert.equal(timeUse(10, 40, items, 55).next, null);
 });

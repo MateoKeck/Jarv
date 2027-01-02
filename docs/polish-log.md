@@ -63,17 +63,23 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 - **Contrast:** darker avatar, chips and Jarvis footer, clearer field borders. In the day theme, windows keep at least 60% tint behind small text.
 - **Tab on the Mac:** a WebKit setting now lets Tab reach buttons. This needs a check on the real app.
 
+## Round 7
+
+- **"Am I free tomorrow at 3 pm?"** Jarvis checks your calendar and timed tasks, names what's in the way or what comes next, and lists all-day events separately. It also takes a day, "morning", "afternoon" or "tonight". If the calendar is off, or holds more events than Jarv reads, it says it can't be sure.
+- **Trips** already under way read "Until Jan 7" in day answers.
+- **Pull requests:** failed checks and requested changes come first, and each one takes about half the height. Shorter setup text.
+- **Crowded floor:** with five or more workspaces, desks show a short name and state that fit. The time is still in the panel.
+- **Contrast** measured again in 14 views, day and night, plus menus and dialogs. Everything measured passes 4.5:1, or 3:1 for large text, except a disabled menu item.
+- **Cleanup:** removed about 90 overridden style rules from floor.css. Computed styles of every floor element are identical before and after.
+
 ## For Mateo to decide
 
 - Opening several tools (Notes, Tasks, Prompts) stacks a window for each and hides the agents. Proposal: a new tool replaces the front one unless you moved it.
 
 ## Next
 
-1. Measure contrast again after the round 6 changes.
-2. A linked pull request list with real-looking data, and the handoff dialogs.
-3. "Am I free at 3 pm" and a partial-calendar warning (assistant item 5).
-4. Status text truncates with seven or more workspaces.
-5. Overridden CSS rules in floor.css, listed by the review.
+1. The next most useful daily-use improvement, chosen by a fresh look at a full working day.
+2. Review of rounds 6 and 7 for new bugs.
 
 ## Needs a real Mac
 

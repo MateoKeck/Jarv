@@ -2218,8 +2218,33 @@ select option {
   line-height: 1.35;
   font-size: 1rem;
 }
+.pritem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 1rem;
+  align-items: start;
+}
+.pritem > * {
+  grid-column: 1;
+}
+.pritem > .buttonrow {
+  grid-area: 1 / 2 / span 3;
+}
+.pritem.needs {
+  border-color: #ff9d8d66;
+}
 .pritem h3 {
-  margin-top: 0.6rem;
+  margin-top: 0.5rem;
+}
+.pullbody .pritem p {
+  margin: 0.3rem 0;
+  color: var(--soft);
+}
+@container (max-width: 30rem) {
+  .pritem > .buttonrow {
+    grid-area: auto / 1;
+    margin-top: 0.7rem;
+  }
 }
 .pullbody p {
   margin: 0.75rem 0;
@@ -2227,10 +2252,10 @@ select option {
   font-size: var(--fs-md);
 }
 .pritem {
-  margin: 0.8rem 0 0;
+  margin: 0.6rem 0 0;
 }
 .pritem .buttonrow {
-  margin-top: 1rem;
+  margin-top: 0;
 }
 .pritem details {
   font-size: var(--fs-md);

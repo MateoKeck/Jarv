@@ -392,3 +392,14 @@ test('unclear dates ask, and a named part of the day decides a bare hour', () =>
   assert.equal(m.parseCommand('Pull up AINA', today).soft, true);
   assert.equal(m.parseCommand('Pull up everything we said about the launch last Tuesday', today).kind, 'ask');
 });
+
+test('questions about free time name a day, and a time or part of the day', () => {
+  const q = (text) => m.parseCommand(text, '2099-06-01');
+  assert.deepEqual(q('Am I free tomorrow at 3 pm?'), { kind: 'agenda', body: '', free: true, day: '2099-06-02', time: '15:00', part: '' });
+  assert.equal(q('am I free at 3 pm tomorrow').time, '15:00');
+  assert.equal(q('am I busy tomorrow afternoon').part, 'afternoon');
+  assert.equal(q('am I free tonight').part, 'evening');
+  assert.equal(q('do I have anything on Friday').free, true);
+  assert.equal(q('am I free today').day, '2099-06-01');
+  assert.equal(q('am I free to quit my job').kind, 'ask');
+});

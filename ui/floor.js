@@ -238,6 +238,8 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     buildPlane(plane, layout);
     plane.dataset.shape = shape;
   }
+  const crowded = layout.rows.length > 4 && !floorPick,
+    tight = crowded || floorShort;
   for (const d of desks) {
     const b = $('.desk[data-key="' + d.key + '"]', plane),
       p = floorDesk(d.key).p;
@@ -258,7 +260,9 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     );
     b.title = names[d.k] + ' · ' + p.name + ' · ' + label;
     b.setAttribute('aria-pressed', String(d.key === floorPick));
-    setIn($('.plate small', b), floorShort && d.state === 'idle' ? 'Off' : d.short);
+    // A crowded floor keeps the state and drops the time, which the panel still shows.
+    setIn($('.plate small', b), tight && d.state === 'idle' ? 'Off' : crowded ? d.short.split(' · ')[0] : d.short);
+    setIn($('.plate b', b), crowded && d.k === 'claude' ? 'Claude' : names[d.k]);
     const line = floorBubble(p, d);
     setIn($('.bubble span', b), line);
     $('.bubble', b).classList.toggle('has', !!line);

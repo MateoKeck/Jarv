@@ -46,9 +46,51 @@ async function loadCalendar(prompt = true) {
     throw err;
   }
 }
+// Jarv reads at most 300 events. A full list may be missing some.
+const calendarPartial = () => calendarOn && agenda.length >= 300;
+const dayParts = { morning: [8, 12], afternoon: [12, 17], evening: [17, 22], '': [8, 20] };
+function freeReport({ day, time = '', part = '' }) {
+  if (!calendarOn)
+    return 'I can’t tell. Calendar is disconnected. Use Connections on the Mac to include calendars synced with Apple Calendar.';
+  const today = dayKey();
+  if (day < today || day > shiftDay(today, 6)) return 'I can’t tell. Jarv reads the next seven days of your calendar.';
+  const at = (h) => {
+      const d = fromKey(day);
+      d.setHours(h, 0, 0, 0);
+      return d.getTime();
+    },
+    [from, to] = dayParts[part],
+    now = Date.now(),
+    start = time ? Date.parse(day + 'T' + time) : Math.max(at(from), day === today ? now : 0),
+    end = time ? start + 30 * 60000 : at(to),
+    clock = (ms) => displayTime(new Date(ms)),
+    when = time ? nearDay(day) + ' at ' + clock(start) : nearDay(day) + (part ? ' ' + part : '');
+  if (end <= now || start >= end) return when + ' has already passed.';
+  const items = [
+    ...appointments(),
+    ...openTasks()
+      .filter(([t]) => t.time && t.due)
+      .map(([t]) => {
+        const s = Date.parse(t.due + 'T' + t.time);
+        return { title: t.title, start: s, end: s + (t.minutes || 15) * 60000 };
+      }),
+  ];
+  const { clash, next, allDay } = timeUse(start, end, items, at(24)),
+    line = (e) => clock(e.start) + ' – ' + clock(e.end) + ' · ' + e.title,
+    lines = [];
+  if (clash.length) lines.push(when + (time ? ' is taken.' : ' has ' + clash.length + (clash.length === 1 ? ' thing' : ' things') + ' on it.'), ...clash.slice(0, 6).map(line));
+  else if (calendarPartial()) lines.push('I can’t be sure. I see nothing for ' + when[0].toLowerCase() + when.slice(1) + ', but your calendar holds more events than Jarv reads.');
+  else {
+    lines.push(when + ' looks free.');
+    if (next) lines.push('Next: ' + line(next));
+  }
+  for (const e of allDay.slice(0, 3)) lines.push('All day · ' + e.title);
+  return lines.join('\n');
+}
 function agendaReport({ day = '', next = false } = {}) {
   if (!calendarOn)
     return 'Calendar is disconnected. Use Connections on the Mac to include calendars synced with Apple Calendar.';
+  const more = calendarPartial() ? '\nYour calendar holds more events than Jarv reads. Some may be missing.' : '';
   let upcoming = appointments();
   if (next) {
     upcoming = upcoming.filter((e) => !e.allDay && e.start > Date.now()).slice(0, 1);
@@ -57,13 +99,16 @@ function agendaReport({ day = '', next = false } = {}) {
   if (day) {
     if (day > shiftDay(dayKey(), 6)) return 'Jarv reads the next seven days of your calendar.';
     upcoming = upcoming.filter((e) => eventDay(e) <= day && dayKey(new Date(Math.max(e.start, e.end - 1))) >= day);
-    if (!upcoming.length) return 'Nothing on your connected calendars for ' + displayDay(day) + '.';
+    if (!upcoming.length) return 'Nothing on your connected calendars for ' + displayDay(day) + '.' + more;
   }
   if (!upcoming.length) return 'No upcoming events on your connected calendars in the next seven days.';
-  return upcoming
-    .slice(0, 12)
-    .map((e) => displayDay(eventDay(e)) + ' · ' + eventInfo(e) + ' · ' + e.title)
-    .join('\n');
+  const line = (e) => {
+    const last = dayKey(new Date(Math.max(e.start, e.end - 1)));
+    // A trip already under way reads by when it ends.
+    if (eventDay(e) < dayKey() || (day && eventDay(e) < day)) return 'Until ' + displayDay(last) + ' · ' + e.title;
+    return displayDay(eventDay(e)) + ' · ' + eventInfo(e) + ' · ' + e.title;
+  };
+  return upcoming.slice(0, 12).map(line).join('\n') + more;
 }
 function openTasks() {
   return allTasks()
@@ -834,7 +879,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
           }
         if (id === currentRun)
           answer(
-            c.kind === 'agenda' ? agendaReport(c) : brief(),
+            c.kind !== 'agenda' ? brief() : c.free ? freeReport(c) : agendaReport(c),
             c.kind === 'agenda' ? ['Connections', connections] : ['Show priorities', showPriorities]
           );
         break;

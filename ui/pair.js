@@ -7,7 +7,7 @@ function pairAgents(p = proj(), goal = p.draft) {
     '<label class="field"><span>Shared goal in ' +
       esc(p.name) +
       '</span>' +
-      '<textarea autofocus id="pairGoal" class="edit" rows="3" maxlength="23000" placeholder="What should they work on?"></textarea></label>' +
+      '<textarea autofocus id="pairGoal" class="edit" rows="6" maxlength="23000" placeholder="What should they work on?"></textarea></label>' +
       '<label class="field"><span>Divide the work</span><select id="pairEditor" class="select">' +
       '<option value="">Claude plans · Codex designs tests</option>' +
       '<option value="claude">Claude implements · Codex reviews</option>' +
