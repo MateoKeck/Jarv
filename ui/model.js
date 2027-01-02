@@ -55,8 +55,9 @@ function studyTopics(text) {
 // "A new study plan" and "study plan for tomorrow" don't name an exam.
 const studyName = (text) =>
   text
-    .replace(/^(?:(?:new|next|first|better|good|quick|simple|full|personal|detailed|daily|weekly|monthly|today|tomorrow|(?:this )?(?:week|month)|(?:\d+|one|two|three|four|five|six|eight|ten|twelve)[ -](?:day|week|month))(?: |$))+/i, '')
-    .replace(/ (?:exam|test)$/i, '');
+    .replace(/^(?:(?:new|next|quick|simple|detailed|daily|weekly|monthly|today|tomorrow|(?:this )?(?:week|month)|(?:\d+|one|two|three|four|five|six|eight|ten|twelve)[ -](?:day|week|month))(?: |$))+/i, '')
+    .replace(/^(?:first|better|good|full|personal)$/i, '')
+    .replace(/(?:^| )(?:exam|test)$/i, '');
 // Spread study hours over the weeks before an exam, in half hours. The exam day isn't a study day.
 // A short first or last week gets its share. Returns one entry per week and topic.
 function studyPlan({ today, exam, hours, review = 0, topics = [] }) {

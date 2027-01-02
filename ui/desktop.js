@@ -169,7 +169,7 @@ function drawNav() {
         esc(x.name) +
         '</span>' +
         (x !== p && (projectBusy(x) || Floor.waiting(watch).some((f) => f.key.startsWith(x.id + ':')))
-          ? '<span class="dot ' + placeDot(x) + '" data-place="' + x.id + '"></span>'
+          ? '<span class="dot ' + placeDot(x) + '" role="img" aria-label="' + dotText(placeDot(x)) + '" data-place="' + x.id + '"></span>'
           : '') +
         '</button>' +
         iconbtn('more', 'Options for ' + x.name)
@@ -195,7 +195,9 @@ function drawNav() {
           '<span>' +
           names[k] +
           '</span>' +
-          (live || watch[p.id + ':' + k]?.flag ? '<span class="dot ' + dotState(session(p, k)) + '" data-dot="' + p.id + ':' + k + '"></span>' : '') +
+          (session(p, k) && (live || watch[p.id + ':' + k]?.flag)
+            ? '<span class="dot ' + dotState(session(p, k)) + '" role="img" aria-label="' + dotText(dotState(session(p, k))) + '" data-dot="' + p.id + ':' + k + '"></span>'
+            : '') +
           '<span>' +
           (!visible && !live ? '+' : k === 'claude' ? '⌥1' : k === 'codex' ? '⌥2' : '') +
           '</span>'

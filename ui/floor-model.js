@@ -32,8 +32,15 @@ function makeFloor() {
         short: code === null ? 'Ended' : 'Exit ' + code,
       };
     }
-    if (!s.last) return { state: 'starting', label: 'Starting', short: 'Starting' };
     const quiet = Math.max(0, now - s.last);
+    // The dot keeps its output timing. The words say that Return is still yours to press.
+    if (s.pasted)
+      return {
+        state: !s.last ? 'starting' : quiet < quietAfter ? 'working' : 'quiet',
+        label: 'Pasted · Return not pressed',
+        short: 'Pasted · press Return',
+      };
+    if (!s.last) return { state: 'starting', label: 'Starting', short: 'Starting' };
     if (quiet < quietAfter) return { state: 'working', label: 'Working · output now', short: 'Working' };
     const time = since(quiet);
     return { state: 'quiet', label: 'Quiet · ' + time, short: 'Quiet · ' + time };

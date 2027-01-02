@@ -115,44 +115,37 @@ function openTasks() {
     .filter(([t]) => !t.done)
     .sort(([a], [b]) => taskOrder(a, b));
 }
+// The one thing to start with comes first, then the next event, then counts. Exercise is never spoken.
 function brief() {
-  const today = dayKey();
-  const open = openTasks(),
-    overdue = open.filter(([t]) => t.due && t.due < today),
-    due = open.filter(([t]) => t.due === today);
-  const next = appointments().filter((e) => eventDay(e) <= today);
-  const bits = [greet()],
-    count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+  const today = dayKey(),
+    open = openTasks(),
+    overdue = open.filter(([t]) => t.due && t.due < today).length,
+    due = open.filter(([t]) => t.due === today).length,
+    count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's'),
+    [first] = topFacts(collectBrief().facts.filter((f) => f.key !== 'move')),
+    bits = [greet() + (first ? ' ' + first.say : ' Nothing needs you right now.')],
+    rest = [];
   if (calendarOn) {
-    if (next.length)
-      bits.push(
-        next
-          .slice(0, 3)
-          .map((e) => eventInfo(e) + ' · ' + e.title)
-          .join('\n')
-      );
-    else bits.push('No more events today.');
-    const timed = next.filter((e) => !e.allDay);
-    if (timed.some((e, i) => i && e.start < timed[i - 1].end)) bits.push('Two calendar events overlap today.');
+    const events = appointments().filter((e) => eventDay(e) <= today),
+      timed = events.filter((e) => !e.allDay),
+      // The opening line may already be the next event.
+      next = timed.find((e) => 'event' + e.start + ':' + e.title !== first?.key);
+    if (next) bits.push((next.start <= Date.now() ? 'On now: ' : 'Next: ') + next.title + ' at ' + displayTime(new Date(next.start)) + '.');
+    else if (!events.length) bits.push('No more events today.');
+    const more = events.length - (next ? 1 : 0) - (first?.icon === 'calendar' ? 1 : 0);
+    if (more > 0) rest.push(count(more, 'more event'));
+    if (!/overlaps/.test(first?.say || '') && timed.some((e, i) => i && e.start < timed[i - 1].end)) bits.push('Two calendar events overlap today.');
   }
-  const flags = Floor.waiting(watch);
-  if (flags.length) {
-    const { p, k } = floorDesk(flags[0].key);
-    if (p) bits.push(names[k] + ' in ' + p.name + ' · ' + Floor.why(flags[0]) + '.');
-    if (flags.length > 1) bits.push(count(flags.length - 1, 'more agent') + ' to check.');
-  }
-  // Nothing due is good news, not a zero.
-  const tasks = [overdue.length && overdue.length + ' overdue', due.length && due.length + ' due today'].filter(Boolean);
-  bits.push(tasks.length ? tasks.join(' and ') + '.' : 'Nothing is due today.');
-  const posts = Creator.briefPlans(S.posts, today).length;
-  if (posts) bits.push(count(posts, 'posting reminder') + ' in Creator Studio.');
-  if (open.length) {
-    const [t, p] = open[0];
-    bits.push('Start with “' + t.title + '”' + (p ? ' in ' + p.name : '') + (t.due ? ', due ' + taskWhen(t).replace(/^(?:Today|Tomorrow|Yesterday)/, (v) => v.toLowerCase()) : '') + '.');
-  }
-  const habits = S.plan.habits.filter((h) => !h.days.includes(today));
-  if (habits.length) bits.push(count(habits.length, 'habit') + ' left today.');
-  return bits.join('\n');
+  const flags = Floor.waiting(watch).length - (first?.key.startsWith('agent') ? 1 : 0);
+  if (flags > 0) rest.push(count(flags, first?.key.startsWith('agent') ? 'more agent' : 'agent') + ' to check');
+  if (overdue) rest.push(overdue + ' overdue');
+  if (due) rest.push(due + ' due today');
+  const posts = Creator.briefPlans(S.posts, today).length,
+    habits = S.plan.habits.filter((h) => h.start <= today && !h.days.includes(today)).length;
+  if (posts) rest.push(count(posts, 'posting reminder'));
+  if (habits) rest.push(count(habits, 'habit') + ' left');
+  if (rest.length) bits.push((rest.length > 1 ? rest.slice(0, -1).join(', ') + ' and ' + rest.at(-1) : rest[0]).replace(/^./, (v) => v.toUpperCase()) + '.');
+  return { text: bits.join('\n'), button: first ? [first.put, first.run] : ['Show priorities', showPriorities] };
 }
 // The end of the day: what got done, what's left, what starts tomorrow, and who is still running.
 function evening() {
@@ -431,6 +424,21 @@ function drawAssist() {
     assistantDraft = e.target.value;
     if (commandCapture) stopCapture();
   };
+  // Up brings the last question back to edit. Escape clears the draft, then closes the answer.
+  $('#asktext').onkeydown = (e) => {
+    if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (e.key === 'ArrowUp' && !e.target.value && lastReply?.question) {
+      e.preventDefault();
+      e.target.value = assistantDraft = lastReply.question;
+      e.target.setSelectionRange(assistantDraft.length, assistantDraft.length);
+    } else if (e.key === 'Escape' && !commandCapture && !speaking && (e.target.value || lastReply)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.target.value) e.target.value = assistantDraft = '';
+      else eraseReply();
+      $('#asktext')?.focus();
+    }
+  };
   $('#askbar').onsubmit = (e) => {
     e.preventDefault();
     if (!assistantDraft.trim()) return showCommands();
@@ -468,7 +476,8 @@ function drawDeck() {
     right = $('.hudpane.right'),
     today = dayKey();
   const top = appointments().slice(0, 2);
-  const items = openTasks().slice(0, 2);
+  // Events are in Agenda above. Exercise stays in the brief.
+  const items = topFacts(collectBrief().facts.filter((f) => !f.key.startsWith('event') && f.key !== 'move')).slice(0, 2);
   left.innerHTML =
     '<article class="hudtile"><header>' +
     ico('calendar') +
@@ -504,19 +513,17 @@ function drawDeck() {
     (items.length
       ? items
           .map(
-            ([t, p], i) =>
+            (f, i) =>
               '<button class="hudrow twoLine" data-t="' +
               i +
               '"><span class="trunc">' +
-              esc(t.title) +
+              esc(f.title) +
               '</span><small class="trunc">' +
-              esc(p ? p.name : 'Personal') +
-              ' · ' +
-              taskWhen(t) +
+              esc(f.why) +
               '</small></button>'
           )
           .join('')
-      : '<p class="text-small">No open tasks</p>') +
+      : '<p class="text-small">Nothing needs you right now</p>') +
     '<button class="thinButton toPlan">' +
     ico('grid') +
     'Weekly planner</button></article>';
@@ -532,7 +539,7 @@ function drawDeck() {
     left
   );
   $$('.appointment', left).forEach((b) => (b.onclick = () => attempt(() => askJarvis('calendar'))));
-  $$('[data-t]', left).forEach((btn) => (btn.onclick = () => taskDialog(...items[Number(btn.dataset.t)])));
+  $$('[data-t]', left).forEach((btn) => (btn.onclick = () => attempt(items[Number(btn.dataset.t)].run)));
   on('.add-t', () => taskDialog(), left);
   on('.toPlan', showPlanner, left);
   const active = [...sessionMap.values()].filter((s) => s.live);
@@ -927,11 +934,19 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
           } catch {
             toast('Check calendar access in Connections.');
           }
-        if (id === currentRun)
+        if (id === currentRun) {
+          const r = c.kind === 'brief' ? brief() : null;
           answer(
-            c.kind !== 'agenda' ? brief() : c.free ? freeReport(c) : agendaReport(c),
-            c.kind === 'agenda' ? ['Connections', connections] : ['Show priorities', showPriorities]
+            r ? r.text : c.free ? freeReport(c) : agendaReport(c),
+            r
+              ? r.button
+              : !calendarOn
+                ? ['Connections', connections]
+                : c.free
+                  ? ['Find a time', () => suggestTime('Focus block', S.duration, null, null, c.day || '')]
+                  : ['Open planner', showPlanner]
           );
+        }
         break;
       case 'log':
         // The numbers go straight to the form, never into the reply or speech.

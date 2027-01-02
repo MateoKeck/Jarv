@@ -210,9 +210,8 @@ function composerHeight() {
   q.style.height = 'auto';
   q.style.height = q.scrollHeight + 'px';
 }
-// What went into which sessions last, so a second paste of the same text says so. Kept in memory only.
-let lastPaste = '';
-const pasteKey = (p, keys) => keys.map((k) => session(p, k)?.id).join() + '\n' + p.draft.trim();
+// Each session keeps its last paste in memory, so a second paste of the same text says so.
+const pastedBefore = (p, keys) => keys.some((k) => session(p, k)?.lastPaste === p.draft.trim());
 function drawComposer() {
   const p = proj(),
     target = p.target,
@@ -251,7 +250,7 @@ function drawComposer() {
   } else if (!active) {
     [action, symbol] = [choices.length > 1 ? 'Start pair' : 'Start', 'play'];
   } else {
-    [action, symbol] = !hasText ? ['Show', 'maximize'] : lastPaste === pasteKey(p, choices) ? ['Paste again', 'both'] : ['Paste', 'both'];
+    [action, symbol] = !hasText ? ['Show', 'maximize'] : pastedBefore(p, choices) ? ['Paste again', 'both'] : ['Paste', 'both'];
   }
   const go = $('#go');
   buttonLabel(go, symbol, action);
@@ -310,7 +309,6 @@ function composerSubmit() {
   // No return key is sent to a running agent, even when the pasted text spans lines.
   keys.forEach((k) => pasteInto(session(p, k), text));
   session(p, keys[0]).term.focus();
-  lastPaste = pasteKey(p, keys);
   drawComposer();
   updateActivity();
   toast('Pasted. Check the prompt and press Return in each ready terminal.', 5500);
@@ -367,6 +365,7 @@ function copySelection(p, k) {
 function pasteInto(s, text) {
   s.term.paste(text);
   s.pasted = Date.now();
+  s.lastPaste = text;
 }
 function handoffDialog(p, k) {
   const editor = agents.find((key) => running(p, key) && session(p, key).writer);
@@ -686,8 +685,10 @@ async function spawnTerminal(p, k, writer, prompt, resume = false) {
       if (Floor.typed(text)) s.touched = Date.now();
       if (Floor.submits(text)) s.asked = Date.now();
       // Typing here means the pasted text was seen. The paste itself doesn't count.
-      if (s.pasted && Floor.typed(text) && !text.startsWith('\x1b[200~')) s.pasted = 0;
+      const seen = s.pasted && Floor.typed(text) && !text.startsWith('\x1b[200~');
+      if (seen) s.pasted = 0;
       write(text);
+      if (seen) updateActivity();
     });
     term.onBinary((text) => write(text, true));
     term.attachCustomKeyEventHandler(
@@ -874,12 +875,14 @@ function activityText(s) {
   const flag = watch[s.p.id + ':' + s.k]?.flag;
   if (flag) return Floor.why(flag, Date.now(), true);
   // The same words as the desk on the floor, so one agent never has two states.
-  return s.live && s.pasted ? 'Pasted · press Return' : Floor.deskState(s).short;
+  return Floor.deskState(s).short;
 }
 const dotState = (s) => {
   const key = s.p.id + ':' + s.k;
   return watch[key]?.flag || (s.live && s.pasted) ? 'due' : s.live && Floor.deskState(s).state === 'working' ? '' : 'quiet';
 };
+// A dot with no words beside it says the same to a screen reader.
+const dotText = (state) => (state === 'due' ? 'Needs a look' : state === 'quiet' ? 'No new output' : 'Output now');
 // A workspace shows its most urgent agent.
 function placeDot(p) {
   const all = [...sessionMap.values()].filter((s) => s.p === p && (s.live || watch[s.p.id + ':' + s.k]?.flag)).map(dotState);
@@ -889,6 +892,7 @@ function paintDots() {
   const set = (el, state) => {
     el.classList.toggle('due', state === 'due');
     el.classList.toggle('quiet', state === 'quiet');
+    if (el.hasAttribute('role') && el.getAttribute('aria-label') !== dotText(state)) el.setAttribute('aria-label', dotText(state));
   };
   for (const s of sessionMap.values()) $$('[data-dot="' + s.p.id + ':' + s.k + '"]').forEach((el) => set(el, dotState(s)));
   for (const p of S.projects) $$('[data-place="' + p.id + '"]').forEach((el) => set(el, placeDot(p)));
@@ -906,6 +910,9 @@ function updateActivity() {
       if (e?.getBoundingClientRect().width) e.textContent = screenText(s, 2).slice(-350);
     }
   }
+  const due = Floor.waiting(watch).map((f) => f.key);
+  $$('.activity-tile[data-key]').forEach((el) => el.classList.toggle('due', due.includes(el.dataset.key)));
+  $$('[data-running]').forEach((el) => setIn(el, runningText()));
   paintDots();
   if (proj()?.visible.includes('floor')) syncFloor();
 }
@@ -939,6 +946,10 @@ function activeBrief() {
       ? 'No terminals are running.'
       : 'The web preview has no live terminals. Use Coding Station on your Mac to run the agents.';
 }
+function runningText() {
+  const due = Floor.waiting(watch).length;
+  return [...sessionMap.values()].filter((s) => s.live).length + ' running' + (due ? ' · ' + due + ' to check' : '');
+}
 function sessionView(el) {
   // Agents to check come first, in the order ⌥5 visits them.
   const due = Floor.waiting(watch).map((f) => f.key),
@@ -953,17 +964,15 @@ function sessionView(el) {
         '<h3>Nothing is running</h3><p>' +
         (mac ? 'Start an agent and its recent output will show here.' : activeBrief()) +
         '</p></div>') +
-    '<div class="activity-grid"></div></div><div class="toolfoot"><span class="state">' +
-    all.filter((s) => s.live).length +
-    ' running' +
-    (due.length ? ' · ' + due.length + ' to check' : '') +
+    '<div class="activity-grid"></div></div><div class="toolfoot"><span class="state" data-running>' +
+    runningText() +
     '</span><button class="mutelink">' +
     (mac ? 'Start agents' : 'Get the Mac app') +
     '</button></div>';
   for (const s of all) {
     const item = make(
       'button',
-      { class: 'activity-tile island' + (due.includes(s.p.id + ':' + s.k) ? ' due' : ''), 'data-focus': s.id },
+      { class: 'activity-tile island' + (due.includes(s.p.id + ':' + s.k) ? ' due' : ''), 'data-focus': s.id, 'data-key': s.p.id + ':' + s.k },
       '<span class="formrow">' +
         ico(s.k) +
         '<b>' +

@@ -36,6 +36,7 @@ function floorLookup(pid, k) {
       exit: s.exit,
       writer: s.writer,
       stopAsked: s.stopAsked,
+      pasted: s.pasted,
     }
   );
 }
@@ -136,6 +137,7 @@ function buildFloor(el) {
         // Scrolling down walks toward the back of the room.
         y: clamp(floorCam.y + e.deltaY * 0.8, 0, far),
       };
+      floorAim = false;
       placeCamera(app);
     },
     { passive: false }
@@ -369,7 +371,6 @@ function fitRoom(app) {
   // On a large display, labels grow with the desks.
   app.style.setProperty('--big', clamp(scale / 1.15, 1, 1.5).toFixed(3));
   app.classList.toggle('dense', scale < 0.72);
-  app.classList.toggle('short', h < 330);
   room.style.transform = 'scale(' + scale + ')';
   // --px: floor pixels per screen pixel at this desk or sign.
   for (const el of $$('.desk, .sign', plane)) {
@@ -432,9 +433,9 @@ function frameDesk(app, camera) {
   plane.style.transition = room.style.transition = '';
 }
 function placeCamera(app) {
-  // Once after each choice. Scrolling can still walk anywhere.
-  if (floorAim && wholeFloor(Number(app.dataset.scale || 1))) floorCam.y = 0;
-  floorAim = false;
+  // Aim again whenever the room changes size, until the person scrolls.
+  if (floorAim && floorPick && floorLayout)
+    floorCam = wholeFloor(Number(app.dataset.scale || 1)) ? { x: 0, y: 0 } : Floor.focus(floorLayout, floorPick);
   const plane = $('.plane', app),
     camera = 'rotateX(' + floorTilt + 'deg) translate3d(' + floorCam.x + 'px,' + floorCam.y + 'px,0)';
   frameDesk(app, camera);
@@ -789,6 +790,7 @@ async function floorReturn(p, k) {
   await api('input', { id: s.id, text: '\r' });
   s.pasted = 0;
   s.asked = s.touched = Date.now();
+  updateActivity();
   toast('Pressed Return in ' + names[k] + ' · ' + p.name);
 }
 function floorStart(p, k, text) {

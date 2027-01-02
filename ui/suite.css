@@ -816,7 +816,7 @@ h3 + .text-small {
 .weekdash {
   display: grid;
   grid-template-columns: 1fr 1.26fr 0.94fr;
-  grid-template-areas: 'stats stats map' 'tasks habits goals' 'energy journal journal';
+  grid-template-areas: 'tasks habits goals' 'stats stats map' 'energy journal journal';
   gap: 0.83rem;
 }
 .snapshot {
@@ -1357,7 +1357,7 @@ th {
   }
   .weekdash {
     grid-template-columns: 1fr 1fr;
-    grid-template-areas: 'stats stats' 'tasks habits' 'goals energy' 'journal map';
+    grid-template-areas: 'tasks habits' 'goals energy' 'stats stats' 'journal map';
   }
   .heat {
     height: 100%;
@@ -1538,7 +1538,7 @@ th {
   }
   .weekdash {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'stats' 'tasks' 'habits' 'goals' 'energy' 'journal' 'map';
+    grid-template-areas: 'tasks' 'habits' 'goals' 'stats' 'energy' 'journal' 'map';
   }
   .weekdash :is(.duecard, .habitscard, .goalscard) .cardplace {
     min-height: auto;
@@ -2059,3 +2059,13 @@ body:not([data-scene]) #surface {
 .tileState { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; white-space: nowrap; }
 .activity-tile.due { border-color: #ffc76699; background-color: #ffc76614; }
 .activity-tile:focus-visible { outline-color: #ffffffb3; outline-offset: -2px; }
+
+/* A small window beside a book or terminal: the answer matters more than the orb. */
+@media (max-width: 890px) and (max-height: 620px) {
+  #deck.has-reply #centerField { display: none; }
+  .has-reply #answer { max-height: 52vh; }
+}
+/* Only Coding Station has a prompt bar to clear. */
+body:not([data-scene='station']) #announcement { bottom: var(--inset); }
+/* Notices sit over the orb here, never over the ask bar. */
+body[data-scene='command'] #announcement { top: 8rem; bottom: auto; }

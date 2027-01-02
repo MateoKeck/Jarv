@@ -164,6 +164,19 @@ Two creative-director critiques, one of the floor and one of Coding Station, the
 - **Alerts** no longer cover the layout buttons.
 - **Fixed from the review:** nine findings. The most serious: reopening a study plan late in the week could fill in 35 or 70 hours instead of 10, and a chart with a single level could label $0.50 as "$1".
 
+## Round 19
+
+A critique of Jarvis, the brief and the planner, and a ninth independent review.
+
+- **One list of priorities.** The Jarvis home screen, the brief and the spoken brief used to rank things differently. They now share one order, so a failed agent or check shows on the home screen too.
+- **"Brief me" leads with the point:** "Good morning, Mateo. Start with Merge the calendar fix, overdue since yesterday." Then the next event, then counts. The button opens that task or agent. Exercise readings are still never spoken.
+- **Finish from the brief:** "Mark done" is one click. An ordinary event takes at most one of the three places.
+- **Planner:** tasks, habits and goals come first, totals below. In a small window your tasks show without scrolling.
+- **Ask bar:** Up brings back your last question to edit. Escape clears the draft, then closes the answer.
+- **Calendar answers** offer "Find a time" or "Open planner" where they used to offer the connection settings.
+- **Small window:** the whole answer and the ask bar fit at 800 x 500. Notices no longer cover the ask bar.
+- **Fixed from the review:** ten findings. The most serious: closing a failed agent's window could leave the sidebar half drawn and skip saving the window layout. Selecting the same desk twice could also show two different views.
+
 ## Builds
 
 Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
@@ -180,7 +193,7 @@ Each push to this pull request runs one Mac build. The repo is public, so these 
 
 ## Next
 
-1. Independent review of round 18.
+1. Independent review of round 19.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac

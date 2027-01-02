@@ -786,6 +786,8 @@ function renderPlanner(root) {
   const journal = dashboardCard('Journal', 'pencil', 'journalcard');
   grid.append(journal);
   journalView(journal, plan, select, () => renderPlanner(root));
+  // Tab order follows the page: lists first, then totals.
+  grid.append(summary, map, energy, journal);
   if (focusKey) {
     const key = CSS.escape(focusKey);
     $('[data-focus="' + key + '"], #' + key, root)?.focus({ preventScroll: true });

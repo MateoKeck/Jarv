@@ -926,6 +926,10 @@
   left: -150px;
   width: 300px;
 }
+.short .sign .stand {
+  left: -240px;
+  width: 480px;
+}
 .short .desk .stand > :is(.monitor, .tabletop, .worker, .chair, .flag) {
   margin-left: 58px;
 }
