@@ -49,6 +49,15 @@ function measurement(k, val, compact = false) {
 function unit(k) {
   return ['steps', 'sleep', 'workouts'].includes(k) ? '' : metrics[k].unit;
 }
+// Display only: a calm label instead of a bold dash when a day has no reading.
+const noReading = '<span class="novalue">No data</span>';
+function lastReading(history, days, k) {
+  for (let i = days.length - 1; i >= 0; i--) {
+    const v = history[days[i]]?.[k]?.value;
+    if (Number.isFinite(v)) return { day: days[i], value: v };
+  }
+  return null;
+}
 const latestDate = (hist) => Object.keys(hist).sort().pop() || dayKey();
 function drawRings(row, limits) {
   const curves = dailyKeys
@@ -60,9 +69,13 @@ function drawRings(row, limits) {
         end = (v - 0.25) * 2 * Math.PI;
       const circle =
         '<circle cx="100" cy="100" r="' + r + '" stroke="' + m.color + '" stroke-width="13" fill="none" ';
+      // Track: a neutral groove with a faint tint, so empty rings read as slots, not olive/brown stains.
       return (
+        '<circle class="ringTrack" cx="100" cy="100" r="' +
+        r +
+        '" stroke-width="13" fill="none"/>' +
         circle +
-        'opacity=".17"/>' +
+        'class="ringTint" opacity=".07"/>' +
         (v
           ? circle +
             'class="ring" transform="rotate(-90 100 100)" stroke-linecap="round" stroke-dasharray="' +
@@ -87,7 +100,9 @@ function drawRings(row, limits) {
 }
 function sparkline(k, data) {
   const values = data.filter(Number.isFinite);
-  if (!values.length) return '';
+  // Same footprint with or without readings, so card values never jump.
+  if (!values.length)
+    return '<svg class="sparkEmpty" aria-hidden="true" viewBox="0 0 150 31" preserveAspectRatio="none"><path d="M4 27H146" stroke="currentColor" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/></svg>';
   const hi = Math.max(...values),
     lo = Math.min(...values);
   let cont = false,
@@ -105,7 +120,7 @@ function sparkline(k, data) {
     dots += '<circle cx="' + x + '" cy="' + y + '" r="1.4" fill="currentColor"/>';
   });
   return (
-    '<svg aria-hidden="true" viewBox="0 0 150 31" preserveAspectRatio="none"><path d="' +
+    '<svg aria-hidden="true" viewBox="0 0 150 31" preserveAspectRatio="none"><path class="sparkBase" d="M4 29.5H146" stroke="currentColor" vector-effect="non-scaling-stroke"/><path d="' +
     d +
     '" stroke-width="1.65" fill="none" stroke="currentColor" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' +
     dots +
@@ -140,7 +155,10 @@ function renderHealth() {
     healthDate +
     '">' +
     iconbtn('next', 'Next day') +
-    '<button class="go-today">Today</button><span class="stretch"></span><button class="secondary records">' +
+    '<button class="go-today">Today</button><span class="dayReadout">' +
+    displayDay(healthDate, { weekday: 'long', month: 'long', day: 'numeric' }) +
+    (example ? ' · Example' : '') +
+    '</span><span class="stretch"></span><button class="secondary records">' +
     ico('receipt') +
     'Records</button></div>' +
     '<div class="healthpanels"><article class="dashCard movement"><div class="cardtop"><h3>' +
@@ -157,7 +175,7 @@ function renderHealth() {
     ico('shield') +
     (example
       ? 'Sample measurements. Switch to your records to log or import a day.'
-      : 'Local daily totals. Dashes mean no data.') +
+      : 'Local daily totals, kept on this device. Days without a reading show No data.') +
     '</span><button class="mutelink" id="clearHealth">' +
     (example ? 'Use my records' : 'Manage records') +
     '</button></div></div>';
@@ -171,7 +189,7 @@ function renderHealth() {
   on('.period .iconbutton:nth-of-type(2)', () => select(shiftDay(healthDate, 1)), el).disabled =
     healthDate >= dayKey() && healthDate >= latestDate(history);
   $('#healthDay').onchange = (e) => select(e.target.value);
-  on('.go-today', () => select(dayKey()), el);
+  on('.go-today', () => select(dayKey()), el).disabled = healthDate === dayKey();
   on('#demoHealth', toggleHealthDemo);
   on('#clearHealth', example ? toggleHealthDemo : healthActions);
   on('#logHealth', () => logDay(example ? dayKey() : healthDate));
@@ -196,13 +214,17 @@ function renderHealth() {
       '<span>' +
         ico(m.icon) +
         m.label +
-        '</span><div><b>' +
-        measurement(k, v) +
-        '</b> <small>/ ' +
-        measurement(k, limits[k]) +
-        ' ' +
-        unit(k) +
-        '</small></div>'
+        '</span><div>' +
+        (Number.isFinite(v)
+          ? '<b>' +
+            measurement(k, v) +
+            '</b> <small>/ ' +
+            measurement(k, limits[k]) +
+            ' ' +
+            unit(k) +
+            '</small>'
+          : noReading + ' <small>· Target ' + measurement(k, limits[k]) + ' ' + m.unit + '</small>') +
+        '</div>'
     );
     b.style.setProperty('--tone', m.color);
     b.onclick = () => change(k);
@@ -212,28 +234,34 @@ function renderHealth() {
   const secondary = ['sleep', 'rhr', 'hrv', 'distance', 'workouts'];
   for (const k of secondary) {
     const m = metrics[k],
-      v = row[k]?.value;
+      v = row[k]?.value,
+      has = Number.isFinite(v);
+    // Without a reading on this day, the footer points to the latest one in the last two weeks.
+    const last = has ? null : lastReading(history, recent, k);
+    const foot = has
+      ? esc(row[k].source)
+      : last
+        ? 'Last ' + measurement(k, last.value) + (unit(k) ? ' ' + unit(k) : '') + ' · ' + displayDay(last.day)
+        : 'No readings in 14 days';
     const b = make(
       'button',
       {
-        class: 'metcard dashCard ' + (metric === k ? 'picked' : ''),
+        class: 'metcard dashCard ' + (metric === k ? 'picked' : '') + (has ? '' : ' empty'),
         title: m.label + ' trend · ' + (row[k]?.source || 'No data'),
       },
       '<span>' +
         ico(m.icon) +
         esc(m.label) +
         '</span>' +
-        '<div><strong>' +
-        measurement(k, v) +
-        '</strong> <small>' +
-        unit(k) +
-        '</small></div>' +
+        '<div class="metvalue">' +
+        (has ? '<strong>' + measurement(k, v) + '</strong> <small>' + unit(k) + '</small>' : noReading) +
+        '</div>' +
         sparkline(
           k,
           recent.map((d) => history[d]?.[k]?.value)
         ) +
-        '<small>' +
-        (row[k]?.source || 'No data') +
+        '<small class="metfoot">' +
+        foot +
         '</small>'
     );
     b.style.setProperty('--tone', m.color);
@@ -301,7 +329,7 @@ function weeklyTarget(card, history, limits, selectDay) {
         '<span class="targetRing ' +
         (!reading ? 'unrecorded' : met ? 'met' : '') +
         '">' +
-        (met ? ico('check') : reading ? Number(day.slice(8)) : '–') +
+        (met ? ico('check') : reading ? Number(day.slice(8)) : '') +
         '</span>'
     );
     button.style.setProperty('--pct', Math.min(100, (100 * (reading?.value || 0)) / target) + '%');
@@ -327,6 +355,8 @@ function trend(box, history) {
   const values = rows.map((x) => x?.value).filter(Number.isFinite);
   const average = values.length ? values.reduce((s, v) => s + v, 0) / values.length : null;
   box.style.setProperty('--tone', m.color);
+  // With nothing to plot, the empty state speaks alone (no repeated value/footer lines).
+  box.classList.toggle('noValues', !values.length);
   box.innerHTML =
     '<div class="cardtop"><button class="mutelink metricSel">' +
     ico(m.icon) +
@@ -352,7 +382,14 @@ function trend(box, history) {
     '</div></div>' +
     '<div class="nowval"><strong></strong> <small></small></div><div class="chartFrame"></div><div class="statsFoot"><span class="origin"></span>' +
     '<span>' +
-    (values.length ? measurement(k, average) + ' ' + unit(k) + ' avg · ' + values.length + (values.length === 1 ? ' day' : ' days') : '—') +
+    (values.length
+      ? measurement(k, average) +
+        ' ' +
+        unit(k) +
+        ' avg · ' +
+        values.length +
+        (values.length === 1 ? ' day' : ' days')
+      : 'No readings in ' + period + ' days') +
     '</span></div>';
   on(
     '.metricSel',
@@ -380,20 +417,46 @@ function trend(box, history) {
   );
   const plot = $('.chartFrame', box);
   const show = (i) => {
-    $('.nowval strong', box).textContent = measurement(k, rows[i]?.value);
-    $('.nowval small', box).textContent = unit(k);
+    const v = rows[i]?.value,
+      has = Number.isFinite(v);
+    $('.nowval', box).classList.toggle('empty', !has);
+    $('.nowval strong', box).textContent = has ? measurement(k, v) : 'No data';
+    $('.nowval small', box).textContent = has ? unit(k) : '';
     $('.origin', box).textContent = displayDay(dates[i]) + ' · ' + (rows[i]?.source || 'No data');
   };
   show(period - 1);
   if (!values.length) {
-    if (!Object.keys(history).length) {
-      plot.innerHTML =
-        '<div><p class="helptext">Add your first reading with Log day or import a summary from your phone.</p>' +
-        '<button class="secondary">Import a summary</button></div>';
-      on('button', healthConnect, plot);
-    } else
-      plot.innerHTML =
-        '<span class="helptext">No ' + m.label.toLowerCase() + ' recorded in these ' + period + ' days.</span>';
+    const first = !Object.keys(history).length;
+    plot.classList.add('chartEmpty');
+    plot.innerHTML =
+      '<div class="healthEmpty"><span class="emptyBadge">' +
+      ico(m.icon) +
+      '</span><h4>' +
+      (first ? 'Start your health log' : 'No ' + m.label.toLowerCase() + ' in these ' + period + ' days') +
+      '</h4><p class="helptext">' +
+      (first
+        ? 'Log a day by hand or import a summary from your iPhone. Everything stays on this device.'
+        : 'Pick a longer range or another metric, or log a day.') +
+      '</p><div class="buttonrow">' +
+      (first
+        ? '<button class="primary" data-empty="log">' +
+          ico('pencil') +
+          'Log day</button><button class="secondary" data-empty="import">Import a summary</button>'
+        : (period < 90 ? '<button class="secondary" data-empty="wider">Show 90 days</button>' : '') +
+          '<button class="secondary" data-empty="log">' +
+          ico('pencil') +
+          'Log day</button>') +
+      '</div></div>';
+    on('[data-empty="import"]', healthConnect, plot);
+    on('[data-empty="log"]', () => logDay(showSampleHealth ? dayKey() : healthDate), plot);
+    on(
+      '[data-empty="wider"]',
+      () => {
+        period = 90;
+        trend(box, history);
+      },
+      plot
+    );
     return;
   }
   const yTop = Math.max(...values, 1) * 1.12,
@@ -480,7 +543,13 @@ function trend(box, history) {
       e.preventDefault();
       cursor(clamp(prev + (e.key === 'ArrowLeft' ? -1 : 1), 0, period - 1));
       $('#announcement').setAttribute('role', 'status');
-      toast(displayDay(dates[prev]) + ' · ' + measurement(k, rows[prev]?.value) + ' ' + unit(k), 1400);
+      const v = rows[prev]?.value;
+      toast(
+        displayDay(dates[prev]) +
+          ' · ' +
+          (Number.isFinite(v) ? (measurement(k, v) + ' ' + unit(k)).trim() : 'No data'),
+        1400
+      );
     }
   };
   cursor(period - 1);
@@ -498,10 +567,9 @@ function recordTable(hist, example) {
             '<tr><td>' +
             displayDay(d) +
             '</td><td>' +
-            measurement(k, x?.value) +
-            (x ? ' ' + unit(k) : '') +
+            (x ? measurement(k, x.value) + ' ' + unit(k) : noReading) +
             '</td><td>' +
-            (x?.source || '—') +
+            (x ? esc(x.source) : '') +
             '</td></tr>'
           );
         })

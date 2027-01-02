@@ -54,6 +54,16 @@
 #switcher [data-space='health'].chosen .ico {
   color: var(--lime);
 }
+/* Each app's selected icon takes that app's accent, like a tinted SF Symbol. */
+#switcher [data-space='markets'].chosen .ico {
+  color: #a7ecd9;
+}
+#switcher [data-space='creator'].chosen .ico {
+  color: #ffcfb1;
+}
+#switcher button:not(.chosen) .ico {
+  opacity: 0.8;
+}
 body:not([data-scene='station']) #projectMenu,
 body:not([data-scene='station']) #windowMenu {
   display: none;
@@ -334,8 +344,10 @@ body:not([data-scene='station']) .moonlit {
   left: 50%;
   translate: -50% 0;
   color: var(--accent);
-  font: 0.83rem/1.3 var(--mono);
-  letter-spacing: 0.032em;
+  /* Status words share the HUD eyebrow style (mono is reserved for commands and timers). */
+  font: 700 var(--t-2xs) / 1.3 var(--ui);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -363,8 +375,8 @@ body:not([data-scene='station']) .moonlit {
 }
 .hudpane {
   position: absolute;
-  top: 40%;
-  transform: translateY(-50%);
+  /* Both columns share a top edge (was centered per column, so the tiles started at different heights). */
+  top: max(0.5rem, calc(40% - 14.5rem));
   width: clamp(16.4rem, 22vw, 21rem);
   max-height: 76%;
   overflow: auto;
@@ -415,6 +427,13 @@ body:not([data-scene='station']) .moonlit {
 .hudtile header .iconbutton {
   margin-left: auto;
   color: #bbd9e7;
+}
+.hudtile header .iconbutton + .iconbutton {
+  margin-left: 0;
+}
+.hudtile > .text-small {
+  color: #a9c0cf;
+  padding: 0.25rem 0 0.125rem;
 }
 .hudtile h3 {
   font: 700 1.46rem/1.24 var(--head);
@@ -493,6 +512,27 @@ h3 + .text-small {
   text-align: right;
   max-width: 4rem;
   white-space: normal;
+}
+/* Agent state as a quiet pill (Idle, Preview, live status). The focus timer keeps its mono digits. */
+.hudrow:not(.twoLine) > small:last-child:not(.mono) {
+  font-size: var(--t-xs);
+  line-height: 1.4;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  color: #c3d6e2;
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  max-width: 6.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hudrow > small.mono {
+  color: var(--ice);
+  font-size: var(--t-sm);
+}
+.hudrow:hover:not(:disabled) {
+  background: rgb(160 220 255 / 0.08);
 }
 .hudrow + .hudrow,
 .appointment + .appointment {
@@ -667,6 +707,13 @@ h3 + .text-small {
   letter-spacing: -0.035em;
   margin: 0;
 }
+/* A missing reading is a calm caption, never a bold numeral-sized dash. */
+.novalue {
+  font: 400 var(--t-body) / 1.35 var(--ui);
+  letter-spacing: -0.01em;
+  color: var(--mute);
+  white-space: nowrap;
+}
 .period {
   display: flex;
   align-items: center;
@@ -683,6 +730,17 @@ h3 + .text-small {
   font-size: 0.83rem;
   height: 2rem;
   padding: 0 0.75rem;
+}
+.go-today:disabled {
+  opacity: 0.55;
+}
+.dayReadout {
+  margin-left: 0.5rem;
+  color: var(--soft);
+  font-size: var(--t-md);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 .example {
   color: #f9e5be;
@@ -1079,6 +1137,10 @@ h3 + .text-small {
   width: 100%;
   display: block;
 }
+/* Neutral groove plus a faint tint: no olive/brown mud over the dark gradient. */
+.rings .ringTrack {
+  stroke: rgb(255 255 255 / 0.075);
+}
 .ringdata {
   display: flex;
   flex-direction: column;
@@ -1102,6 +1164,12 @@ h3 + .text-small {
 .ringmetric b {
   font: 400 1.54rem var(--head);
   letter-spacing: -0.05em;
+}
+.ringmetric > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  min-height: 2rem;
 }
 .ringmetric small {
   white-space: nowrap;
@@ -1137,8 +1205,64 @@ h3 + .text-small {
 .trend .cardtop {
   margin-bottom: 0.49rem;
 }
+.nowval {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-height: 3rem;
+}
 .nowval strong {
   font-size: 2.2rem;
+}
+.nowval.empty {
+  align-items: center;
+}
+.nowval.empty strong {
+  font: 400 var(--t-body) / 1.35 var(--ui);
+  letter-spacing: -0.01em;
+  color: var(--mute);
+}
+.chartEmpty {
+  align-items: center;
+}
+.trend.noValues :is(.nowval, .statsFoot) {
+  display: none;
+}
+.healthEmpty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.5rem;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 0.5rem 0 0.75rem;
+}
+.healthEmpty h4 {
+  margin: 0.35rem 0 0;
+  font: 700 var(--t-lg) / 1.3 var(--ui);
+  letter-spacing: -0.015em;
+}
+.healthEmpty .helptext {
+  color: var(--mute);
+  font-size: var(--t-md);
+}
+.healthEmpty .buttonrow {
+  justify-content: center;
+  margin-top: 0.5rem;
+}
+.emptyBadge {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--tone, var(--app));
+  background: color-mix(in srgb, var(--tone, var(--app)) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone, var(--app)) 28%, transparent);
+}
+.emptyBadge .ico {
+  width: 1.3rem;
+  height: 1.3rem;
 }
 .chartFrame {
   margin-top: 0.5rem;
@@ -1178,21 +1302,38 @@ h3 + .text-small {
   gap: 0.98rem;
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
+/* Fixed rows (label, value, sparkline, footer) so every card lines up, data or not. */
 .metcard {
-  align-items: start;
-  justify-content: space-between;
+  align-items: stretch;
+  justify-content: flex-start;
   min-height: 11.8rem;
   gap: 0.62rem;
   text-align: left;
 }
+.metcard:hover:not(:disabled) {
+  background: linear-gradient(125deg, #ffffff16, #ffffff08), rgba(26, 32, 41, 0.34);
+}
 .metcard.picked {
-  border-color: var(--tone);
+  border-color: color-mix(in srgb, var(--tone) 70%, transparent);
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    0 0 0 1px color-mix(in srgb, var(--tone) 22%, transparent),
+    0 10px 23px -10px #060a152d;
 }
 .metcard > span {
   display: flex;
   align-items: center;
   gap: 0.58rem;
   font-size: 0.94rem;
+}
+.metvalue {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  min-height: 2.4rem;
+}
+.metcard.empty .metvalue {
+  align-items: center;
 }
 .metcard strong {
   font-size: 1.73rem;
@@ -1201,6 +1342,20 @@ h3 + .text-small {
   width: 100%;
   height: 2.26rem;
   color: var(--tone);
+  flex: none;
+}
+.metcard > svg.sparkEmpty {
+  color: rgb(255 255 255 / 0.22);
+}
+.sparkBase {
+  stroke-opacity: 0.12;
+}
+.metfoot {
+  margin-top: auto;
+  font-size: var(--t-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .healthNote {
   display: flex;
@@ -1803,6 +1958,11 @@ body:not([data-scene]) #surface {
 .briefHeading h1 {
   margin-top: 0.375rem;
 }
+.briefSummary {
+  margin-top: 0.5rem;
+  color: #b6cde1;
+  font-size: var(--t-md);
+}
 .briefColumns {
   display: grid;
   grid-template-columns: minmax(0, 1.84fr) minmax(16rem, 1fr);
@@ -1828,10 +1988,17 @@ body:not([data-scene]) #surface {
   letter-spacing: -0.02em;
   font-weight: 700;
 }
-.briefLabel,
 .priorityCard header .mutelink {
-  font-size: 0.885rem;
+  font-size: var(--t-md);
   color: #a1dcff;
+}
+/* Agent role labels (Scout, Operator) read as quiet eyebrows, not links. */
+.briefLabel {
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8fcdf0;
 }
 .priorityCard ol {
   margin: 0;
@@ -1891,27 +2058,82 @@ body:not([data-scene]) #surface {
 }
 .briefSources button {
   display: flex;
-  gap: 0.94rem;
+  align-items: center;
+  gap: 0.875rem;
   text-align: left;
   justify-content: flex-start;
   white-space: normal;
-  padding: 0.89rem 0.32rem;
+  padding: 0.75rem 0.5rem;
   border-top: 1px solid #9fceff23;
-  border-radius: 0.48rem;
+  border-radius: var(--r-sm);
 }
-.briefSources button:hover {
+.briefSources button:hover:not(:disabled) {
   background: #c2e1ff0f;
 }
 .briefSources button b {
-  font-size: 1rem;
+  font-size: var(--t-body);
 }
 .briefSources button > span {
   display: grid;
   gap: 0.14rem;
   overflow-wrap: anywhere;
+  flex: 1;
+  min-width: 0;
+}
+/* Source icon chip with a live dot when the source reports data. */
+.srcIcon {
+  position: relative;
+  flex: none;
+  width: 2.125rem;
+  height: 2.125rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  background: #7abaff1c;
+  box-shadow: inset 0 0 0 1px #9fd8ff1f;
+}
+.srcIcon .ico {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.briefSources .on .srcIcon::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px #10233a;
+}
+.briefSources .off .srcIcon {
+  background: var(--fill-1);
+  box-shadow: inset 0 0 0 1px var(--fill-2);
+}
+.briefSources .off .srcIcon .ico {
+  color: var(--mute);
+}
+.srcState {
+  color: #9fb3c6;
+}
+.srcAction {
+  color: var(--app);
+}
+.briefSources button > .ico:last-child {
+  width: 1rem;
+  height: 1rem;
+  color: #8fa8bd;
+  opacity: 0.7;
+}
+.briefSources button:hover > .ico:last-child {
+  opacity: 1;
 }
 .calmDay {
-  margin-block: 2rem 1rem;
+  margin-block: 1.5rem 0.5rem;
+}
+.calmDay .emptyBadge {
+  margin-bottom: 0.75rem;
 }
 .calmDay p {
   margin-bottom: 1rem;
@@ -1921,10 +2143,12 @@ body:not([data-scene]) #surface {
 }
 .planTimeCard {
   margin-top: 1.28rem;
-  background: linear-gradient(130deg, #154b53da, #102536da);
+  background:
+    radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--app) 13%, transparent), transparent 62%),
+    linear-gradient(130deg, #193453d6, #0a1b2cd9);
 }
 .planTimeCard h2 {
-  margin: 0.34rem 0;
+  margin: 0.4rem 0 0.3rem;
 }
 /* Brief's action button follows the Jarvis accent (was lime by accident: .dashboard button.primary won). */
 .repo-option {
@@ -1966,4 +2190,15 @@ body:not([data-scene]) #surface {
   body:has(#tabUpdate:not([hidden])):not(.singleApp) #clock {
     display: none;
   }
+}
+
+@media (max-width: 890px) {
+  .dayReadout {
+    display: none;
+  }
+}
+
+/* Overdue work in the Jarvis Priorities tile. */
+.hudrow.late small {
+  color: var(--warn);
 }

@@ -46,7 +46,13 @@ function creatorStats(root) {
       make(
         'div',
         { class: 'studioPanel' },
-        '<h3>' + label + '</h3><strong>' + value + '</strong><span>' + detail + '</span>'
+        '<h3>' +
+          label +
+          '</h3>' +
+          (value === '—' ? '<strong class="novalue">No data</strong>' : '<strong>' + value + '</strong>') +
+          '<span>' +
+          detail +
+          '</span>'
       )
     );
   const rows = $('#insightRows', root);

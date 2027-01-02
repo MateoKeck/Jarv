@@ -166,32 +166,47 @@ function drawPostDeck(root, query) {
         p.kind +
         '</small><strong>' +
         esc(Creator.label(p)) +
-        '</strong>' +
+        '</strong><span class="postChips">' +
         Creator.platforms
-          .map(
-            (k) =>
-              '<em>' +
-              Creator.brand[k] +
-              ' · ' +
-              (p[k].posted ? 'Posted' : p[k].when ? (p[k].when <= Date.now() ? 'Due' : 'Planned') : 'Draft') +
-              '</em>'
-          )
+          .map((k) => {
+            const state = p[k].posted
+              ? 'Posted'
+              : p[k].when
+                ? p[k].when <= Date.now()
+                  ? 'Due'
+                  : 'Planned'
+                : 'Draft';
+            // One status chip per platform, tinted by state (posted, due, planned, draft).
+            return (
+              '<em class="chip-' + state.toLowerCase() + '">' + Creator.brand[k] + ' · ' + state + '</em>'
+            );
+          })
           .join('') +
-        '</span>'
+        '</span></span>'
     );
     card.onclick = () => compose(p);
     const poster = projectPoster(p);
     if (poster) $('.coverArt', card).replaceChildren(make('img', { src: poster, alt: '' }));
     deck.append(card);
   }
-  if (!shown.length)
-    deck.append(
-      make(
-        'p',
-        { class: 'helptext' },
-        S.posts.length ? 'No matching projects.' : 'Your reel and photo drafts will appear here.'
-      )
+  if (!shown.length && S.posts.length) deck.append(make('p', { class: 'helptext' }, 'No matching projects.'));
+  else if (!shown.length) {
+    const empty = make(
+      'div',
+      { class: 'deckEmpty' },
+      '<span class="emptyBadge">' +
+        ico('creator') +
+        '</span><div><h3>No projects yet</h3><p>Start a reel or a photo post. Drafts, captions and posting plans stay on this device.</p></div>' +
+        '<div class="buttonrow"><button class="primary" data-new="reel">' +
+        ico('plus') +
+        'New reel</button><button class="secondary" data-new="photo">' +
+        ico('plus') +
+        'New photo</button></div>'
     );
+    on('[data-new="reel"]', () => createDraft('reel'), empty);
+    on('[data-new="photo"]', () => createDraft('photo'), empty);
+    deck.append(empty);
+  }
 }
 function planFromDay(day) {
   if (!S.posts.length) {

@@ -17,6 +17,8 @@ function signedMove(value, unit) {
 function moveClass(n) {
   return n > 0 ? 'rise' : n < 0 ? 'fall' : 'steady';
 }
+// Display only: empty readings render as a calm caption instead of a bold dash.
+const noQuote = (text = 'No data') => '<span class="novalue">' + text + '</span>';
 function marketValue(s, n) {
   if (!Number.isFinite(n)) return '—';
   if (s === 'spread') return signedMove(n, 'bp');
@@ -108,24 +110,29 @@ function renderMarkets() {
       s === 'spread'
         ? Market.spread(tape, 'US2Y', 'US10Y', marketHorizon)
         : Market.move(tape, s, marketHorizon);
+    const series = s === 'spread' ? [] : tape[s]?.points || [];
     const b = make(
       'button',
-      { class: 'summaryQuote', 'data-mkey': 'quote' + s },
+      { class: 'summaryQuote' + (m ? '' : ' empty'), 'data-mkey': 'quote' + s },
       '<b>' +
         esc(title) +
-        '</b><strong>' +
-        marketValue(s, m?.last) +
-        '</strong><span class="quoteDetail">' +
+        '</b>' +
+        (m ? '<span class="tapeSpark ' + moveClass(m.delta) + '">' + microLine(series) + '</span>' : '') +
+        (m && Number.isFinite(m.last) ? '<strong>' + marketValue(s, m.last) + '</strong>' : noQuote()) +
+        '<span class="quoteDetail">' +
         (m
-          ? '<span class="' +
-            moveClass(m.delta) +
-            '">' +
-            signedMove(m.delta, rate ? 'bp' : '%') +
-            '</span> · ' +
-            marketDay(m.end)
+          ? (Number.isFinite(m.delta)
+              ? '<span class="' +
+                moveClass(m.delta) +
+                '">' +
+                signedMove(m.delta, rate ? 'bp' : '%') +
+                '</span> · '
+              : 'First reading · ') + marketDay(m.end)
           : s === 'spread'
-            ? 'Needs aligned yields'
-            : 'No readings') +
+            ? 'Needs US2Y and US10Y on one date'
+            : s +
+              ' · ' +
+              { yield: 'Par yield', crypto: 'UTC close', equity: 'Daily close' }[Market.kind(s)]) +
         '</span>'
     );
     if (m?.start) b.title = m.via + ' · Change since ' + marketDay(m.start);
@@ -181,29 +188,40 @@ function watchPage(root, state) {
     );
     drawInstrument(chart, tape, s);
   };
+  // The name reads better than a repeated date. A date appears only when a row lags the newest reading.
+  const newest = shown
+    .map((s) => tape[s]?.points.at(-1)?.[0])
+    .filter(Boolean)
+    .sort()
+    .at(-1);
   for (const s of shown) {
     const m = Market.move(tape, s, marketHorizon),
       series = tape[s]?.points || [];
+    const stale = m && m.end < newest;
     const row = make(
       'button',
-      { class: 'tickerRow', 'data-symbol': s },
+      { class: 'tickerRow' + (m ? '' : ' empty'), 'data-symbol': s },
       '<span><b>' +
         s +
-        '</b><small>' +
-        (m ? marketDay(m.end) : 'No data') +
+        '</b><small class="' +
+        (stale ? 'stale' : '') +
+        '">' +
+        (stale ? 'As of ' + marketDay(m.end) : esc(Market.label(s))) +
         '</small></span>' +
         '<span class="symLine ' +
         moveClass(m?.delta) +
         '">' +
         microLine(series) +
         '</span>' +
-        '<span><b>' +
-        marketValue(s, m?.last) +
-        '</b><small class="' +
-        moveClass(m?.delta) +
-        '">' +
-        signedMove(m?.delta, '%') +
-        '</small></span>'
+        (m
+          ? '<span><b>' +
+            marketValue(s, m.last) +
+            '</b><small class="' +
+            moveClass(m.delta) +
+            '">' +
+            (Number.isFinite(m.delta) ? signedMove(m.delta, '%') : 'First reading') +
+            '</small></span>'
+          : '<span>' + noQuote() + '</span>')
     );
     if (m?.start) row.title = m.via + ' · Change since ' + marketDay(m.start);
     row.onclick = () => {
@@ -215,20 +233,36 @@ function watchPage(root, state) {
   select(marketSymbol);
 }
 function marketEmpty(root, title, text, action = marketSources, button = 'Add data') {
+  // A desk with no readings also offers the simulation, so the layout can be explored first.
+  const tour = !marketDemo && action === marketSources;
   const empty = make(
     'div',
     { class: 'quotesEmpty' },
-    ico('market') +
+    '<span class="emptyBadge">' +
+      ico('market') +
+      '</span>' +
       '<h3>' +
       esc(title) +
       '</h3><p>' +
       esc(text) +
       '</p>' +
-      '<button class="secondary">' +
+      '<div class="buttonrow"><button class="' +
+      (tour ? 'primary' : 'secondary') +
+      '" data-empty="add">' +
       esc(button) +
-      '</button>'
+      '</button>' +
+      (tour ? '<button class="secondary" data-empty="sim">View simulation</button>' : '') +
+      '</div>'
   );
-  on('button', action, empty);
+  on('[data-empty="add"]', action, empty);
+  on(
+    '[data-empty="sim"]',
+    () => {
+      marketDemo = true;
+      renderMarkets();
+    },
+    empty
+  );
   root.append(empty);
 }
 function microLine(series) {
@@ -258,9 +292,8 @@ function drawInstrument(card, tape, s) {
         s +
         '</h2><span>' +
         Market.label(s) +
-        '</span><span class="stretch"></span><b>' +
-        (m?.via || 'Unavailable') +
-        '</b>'
+        '</span><span class="stretch"></span>' +
+        (m ? '<b class="sourceTag">' + esc(m.via) + '</b>' : '')
     )
   );
   if (!m)
@@ -277,11 +310,10 @@ function drawInstrument(card, tape, s) {
       '<strong>' +
         marketValue(s, m.last) +
         '</strong>' +
-        '<b class="' +
-        moveClass(m.delta) +
-        '">' +
-        signedMove(m.delta, rate ? 'bp' : '%') +
-        '</b><span>' +
+        (Number.isFinite(m.delta)
+          ? '<b class="' + moveClass(m.delta) + '">' + signedMove(m.delta, rate ? 'bp' : '%') + '</b>'
+          : '') +
+        '<span>' +
         why +
         '</span>'
     )
@@ -413,17 +445,19 @@ function curvePage(root, state) {
       same = !!m && m.end === latest;
     const item = make(
       'button',
-      { class: 'termRow tickerRow', 'data-term': s },
+      { class: 'termRow tickerRow' + (same ? '' : ' empty'), 'data-term': s },
       '<b>' +
         Market.label(s) +
-        '</b><span>' +
-        marketValue(s, same ? m.last : null) +
-        '</span>' +
-        '<span class="' +
-        moveClass(same ? m.delta : null) +
-        '">' +
-        signedMove(same ? m.delta : null, 'bp') +
-        '</span>'
+        '</b>' +
+        (same
+          ? '<span>' +
+            marketValue(s, m.last) +
+            '</span><span class="' +
+            moveClass(m.delta) +
+            '">' +
+            (Number.isFinite(m.delta) ? signedMove(m.delta, 'bp') : 'First reading') +
+            '</span>'
+          : '<span class="termEmpty">' + noQuote(m ? 'Not on ' + marketDay(latest) : 'No data') + '</span>')
     );
     points.push([s.slice(2), same ? m.last : undefined]);
     if (same) sources.add(m.via);
@@ -449,9 +483,8 @@ function curvePage(root, state) {
     make(
       'div',
       { class: 'instrumentPrice' },
-      '<strong>' +
-        marketValue('spread', pairs ? spread.last : null) +
-        '</strong><span>10Y − 2Y · ' +
+      (pairs ? '<strong>' + marketValue('spread', spread.last) + '</strong>' : noQuote('No spread')) +
+        '<span>10Y − 2Y · ' +
         (pairs && spread.start
           ? signedMove(spread.delta, 'bp') + ' since ' + marketDay(spread.start)
           : 'Change unavailable') +

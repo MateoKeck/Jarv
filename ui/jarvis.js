@@ -407,7 +407,9 @@ function updateDeck() {
       ? items
           .map(
             ([t, p], i) =>
-              '<button class="hudrow twoLine" data-t="' +
+              '<button class="hudrow twoLine' +
+              (t.due && t.due < dayKey() ? ' late' : '') +
+              '" data-t="' +
               i +
               '"><span class="trunc">' +
               esc(t.title) +

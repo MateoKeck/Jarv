@@ -68,17 +68,40 @@ body[data-scene='markets'] {
   box-shadow: 0 1rem 2rem #0001;
 }
 .summaryQuote {
+  position: relative;
   display: grid;
+  grid-template-rows: auto minmax(2.1rem, auto) auto;
+  align-content: start;
+  align-items: center;
   gap: 0.42rem;
-  justify-content: start;
+  justify-content: stretch;
+  justify-items: start;
   text-align: left;
   padding: 1.06rem 1.28rem;
   white-space: normal;
   line-height: 1.22;
 }
-.summaryQuote:hover,
-.tickerRow:hover {
-  background: #2d434d;
+/* Tile sparkline: last 20 readings, tinted by the latest move. */
+.tapeSpark {
+  position: absolute;
+  top: 1.1rem;
+  right: 1.2rem;
+  width: 4.5rem;
+  line-height: 0;
+  opacity: 0.9;
+}
+.tapeSpark svg {
+  width: 100%;
+  height: 1.35rem;
+}
+.summaryQuote.empty .quoteDetail {
+  color: var(--mute);
+}
+.summaryQuote:hover:not(:disabled) {
+  background: linear-gradient(132deg, #213a46e6, #142231eb);
+}
+.tickerRow:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.05);
 }
 .summaryQuote b {
   font-size: var(--t-sm);
@@ -89,6 +112,9 @@ body[data-scene='markets'] {
 .summaryQuote strong {
   font: 400 clamp(1.375rem, 2.3vw, var(--t-2xl)) / 1.15 var(--head);
   letter-spacing: -0.03em;
+}
+.steady {
+  color: var(--mute);
 }
 .quoteDetail,
 .instrumentPrice span,
@@ -125,20 +151,43 @@ body[data-scene='markets'] {
   display: grid;
   grid-template-columns: minmax(0, 1.54fr) minmax(21.8rem, 1fr);
   gap: 1.12rem;
-  align-items: start;
+  align-items: stretch;
 }
+/* Panels share a height; an empty state centers in the space instead of floating in half a card. */
 .marketChart {
   padding: clamp(1.05rem, 2.1vw, 1.8rem);
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.marketChart > .quotesEmpty {
+  flex: 1;
+}
+/* Panel titles share the height of a header with a button, so side-by-side panels align. */
+.marketChart > h2:first-child {
+  min-height: 2.25rem;
+  display: flex;
+  align-items: center;
+}
+.marketChart > .deskBar + div,
+.marketChart > h2 + div {
+  flex: 1;
 }
 .instrumentHeading,
 .instrumentPrice {
   justify-content: flex-start;
 }
-.instrumentHeading span,
-.instrumentHeading b {
+.instrumentHeading span {
   color: #b0c3cc;
   font-size: 0.9rem;
+}
+.sourceTag {
+  font-size: var(--t-xs);
+  color: var(--soft);
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--fill-1);
+  border: 1px solid var(--fill-2);
 }
 .instrumentPrice {
   margin: 0.72rem 0 0.3rem;
@@ -184,18 +233,25 @@ body[data-scene='markets'] {
   display: grid;
   text-align: center;
   justify-items: center;
-  gap: 1rem;
+  gap: 0.5rem;
   align-content: center;
   min-height: 15rem;
+  padding: 1rem 0;
 }
-.quotesEmpty .ico {
-  color: #8de7d2;
-  width: 2.5rem;
-  height: 2.5rem;
+.quotesEmpty h3 {
+  margin-top: 0.35rem;
+  font-size: var(--t-lg);
+  letter-spacing: -0.015em;
 }
 .quotesEmpty p {
-  color: var(--soft);
+  color: var(--mute);
+  font-size: var(--t-md);
+  line-height: 1.5;
   max-width: 24rem;
+}
+.quotesEmpty .buttonrow {
+  justify-content: center;
+  margin-top: 0.5rem;
 }
 .symbols {
   padding: 1.05rem;
@@ -225,6 +281,24 @@ body[data-scene='markets'] {
   color: #a3b6be;
   font-size: var(--t-xs);
   margin-top: 0.125rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 9.5rem;
+}
+.tickerRow small.stale {
+  color: var(--warn);
+}
+.tickerRow.empty .novalue,
+.termEmpty .novalue {
+  font-size: var(--t-sm);
+}
+.tickerRow.empty {
+  align-items: center;
+}
+.termEmpty {
+  grid-column: span 2;
+  text-align: right;
 }
 .tickerRow span:first-child {
   text-align: left;
@@ -238,8 +312,12 @@ body[data-scene='markets'] {
   justify-self: center;
 }
 .tickerRow[aria-pressed='true'] {
-  background: #71dcc424;
-  border-color: #71dcc460;
+  background: color-mix(in srgb, var(--app) 13%, transparent);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app) 30%, transparent);
+}
+.tickerRow[aria-pressed='true'] + .tickerRow {
+  border-top-color: transparent;
 }
 .termRow {
   grid-template-columns: 1fr auto minmax(5rem, auto);
@@ -251,8 +329,10 @@ body[data-scene='markets'] {
   font-size: 0.91rem;
 }
 .disclosures {
-  margin: 1.2rem 0;
-  max-width: 72rem;
+  margin: 1.4rem 0;
+  max-width: 64rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
 }
 @media (max-width: 912px) {
   .tapeGrid {
@@ -270,6 +350,9 @@ body[data-scene='markets'] {
 @media (max-width: 550px) {
   .summaryQuote {
     padding: 0.82rem;
+  }
+  .tapeSpark {
+    display: none;
   }
   .summaryQuote strong {
     font-size: clamp(1.01rem, 4.75vw, 1.26rem);

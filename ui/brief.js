@@ -341,13 +341,29 @@ function drawBrief() {
     drawBrief();
     attempt(() => checkBrief());
   };
+  // Display only: a source is "off" when it reports Unavailable or Hidden.
+  const offline = ({ detail }) => /^(Unavailable|Hidden)\b/.test(detail);
+  const live = sources.filter((x) => !offline(x)).length;
+  const summary =
+    (ranked.length
+      ? ranked.length + (ranked.length === 1 ? ' priority' : ' priorities')
+      : hidden
+        ? 'All suggestions skipped'
+        : 'Nothing urgent') +
+    ' · ' +
+    live +
+    ' of ' +
+    sources.length +
+    ' sources connected';
   root.innerHTML =
     '<div class="briefHeading"><div><p class="dayline">' +
     ico('sun') +
     displayDay(dayKey(), { weekday: 'long', month: 'long', day: 'numeric' }) +
     '</p><h1>' +
     (demo ? 'Example day' : 'Daily brief') +
-    '</h1></div>' +
+    '</h1><p class="briefSummary">' +
+    esc(summary) +
+    '</p></div>' +
     '<div class="buttonrow"><button class="' +
     (demo ? 'example' : 'secondary') +
     '" data-keep="sample">' +
@@ -416,18 +432,37 @@ function drawBrief() {
   }
   if (!ranked.length) {
     list.innerHTML =
-      '<li class="calmDay"><h3>' +
+      '<li class="calmDay"><span class="emptyBadge">' +
+      ico('check') +
+      '</span><h3>' +
       (hidden ? 'Suggestions skipped' : 'No priorities from your available sources') +
       '</h3><p>Add a task or connect a source to start building your brief.</p>' +
       (demo ? '' : '<button class="secondary" data-keep="add">' + ico('plus') + 'Add a task</button>') +
       '</li>';
     hook('add', () => taskDialog());
   }
-  for (const { icon, label, detail, action } of sources) {
+  for (const source of sources) {
+    const { icon, label, detail, action } = source,
+      off = offline(source);
+    // "Unavailable · Connect Calendar" reads as status + next step, not as an error.
+    const [state, ...next] = detail.split(' · ');
+    const text = off
+      ? '<span class="srcState">' +
+        esc(state === 'Unavailable' ? 'Not connected' : state) +
+        '</span>' +
+        (next.length ? ' · <span class="srcAction">' + esc(next.join(' · ')) + '</span>' : '')
+      : esc(detail);
     const b = make(
       'button',
-      { 'data-keep': 'source' + label },
-      ico(icon) + '<span><b>' + esc(label) + '</b><span>' + esc(detail) + '</span></span>'
+      { 'data-keep': 'source' + label, class: off ? 'off' : 'on' },
+      '<i class="srcIcon">' +
+        ico(icon) +
+        '</i><span><b>' +
+        esc(label) +
+        '</b><span>' +
+        text +
+        '</span></span>' +
+        ico('next')
     );
     b.onclick = () => attempt(action);
     $('.briefSources', root).append(b);
