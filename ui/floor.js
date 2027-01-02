@@ -3,7 +3,7 @@
 // It reads sessionMap and never sends anything by itself. Paste puts text in the
 // terminal input, and only the Press Return button sends a Return key.
 const floorDrafts = new Map();
-const floorTilt = 50;
+const floorTilt = 52;
 let floorPick = '',
   floorFilter = 'all',
   floorCam = { x: 0, y: 0 },
@@ -149,20 +149,20 @@ function buildPlane(plane, layout) {
       '<div class="plant" style="left:' +
       (i % 2 ? -34 : layout.width + 34) +
       'px;top:' +
-      (y - 150) +
+      (y - 105) +
       'px"><span class="stand"></span></div>';
   });
   for (const r of layout.rows) {
     const xs = r.desks.map((d) => d.x);
-    const left = Math.min(...xs) - 112,
-      right = Math.max(...xs) + 112;
+    const left = Math.min(...xs) - 100,
+      right = Math.max(...xs) + 100;
     html +=
       '<div class="rug hue' +
       r.hue +
       '" style="left:' +
       left +
       'px;top:' +
-      (r.y - 196) +
+      (r.y - 140) +
       'px;width:' +
       (right - left) +
       'px"></div>' +
@@ -190,7 +190,7 @@ function buildPlane(plane, layout) {
             '<span class="monitor"><span class="screen"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>' +
             '<span class="tabletop"><i class="lamp"></i></span>' +
             '<span class="worker"><span class="head"></span><span class="torso"></span><span class="arm l"></span><span class="arm r"></span></span>' +
-            '<span class="chair"></span>' +
+            '<span class="chair"></span><span class="flag" aria-hidden="true">!</span>' +
             '<span class="plate">' +
             ico(d.k) +
             '<span><b>' +
@@ -257,7 +257,8 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     ['working', c.working, 'working'],
     ['starting', c.starting, 'starting'],
     ['quiet', c.quiet, 'quiet'],
-    ['ended', c.ended + c.failed, 'ended'],
+    ['failed', c.failed, 'failed'],
+    ['ended', c.ended, 'ended'],
     ['idle', c.idle, 'not running'],
   ].filter(([key, n]) => n || key === 'working' || key === 'idle');
   const counts = parts
@@ -292,8 +293,7 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
 function setIn(el, text) {
   if (el && el.textContent !== text) el.textContent = text;
 }
-// Measure the projected floor once per size and shape, then scale it to fit
-// above the boss's desk. Walking with the scroll wheel reaches any clipped rows.
+// Frame the desks, not the floor: the boards and wall bleed past the view.
 function fitRoom(app) {
   const view = $('.floorView', app),
     room = $('.room', app),
@@ -304,40 +304,47 @@ function fitRoom(app) {
     key = plane.dataset.shape + '@' + w + 'x' + h;
   if (app.dataset.fit === key) return;
   app.dataset.fit = key;
-  const bottom = Math.round(h * 0.05);
+  const bottom = 14,
+    sky = Math.max(28, Math.round(h * 0.09)); // wall kept above the back row
   room.style.bottom = bottom + 'px';
   const before = plane.style.transform;
   plane.style.transition = room.style.transition = 'none';
   plane.style.transform = 'rotateX(' + floorTilt + 'deg)';
-  room.style.transform = 'none';
-  // Perspective makes the projected size nonlinear in the scale, so refine twice.
   const v = view.getBoundingClientRect(),
-    wall = $('.wall', plane);
+    mid = v.left + w / 2,
+    boxes = $$('.desk .tabletop, .sign b', plane);
   let scale = 1;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; boxes.length && i < 5; i++) {
     room.style.transform = 'scale(' + scale + ')';
-    const r = plane.getBoundingClientRect(),
-      top = Math.min(r.top, wall.getBoundingClientRect().top);
+    const rs = boxes.map((b) => b.getBoundingClientRect()),
+      half = Math.max(...rs.map((r) => Math.max(mid - r.left, r.right - mid))),
+      top = Math.min(...rs.map((r) => r.top));
     scale = clamp(
-      scale *
-        Math.min(
-          (v.width * 0.96) / Math.max(1, r.width),
-          (v.bottom - bottom - v.height * 0.02 - v.top) / Math.max(1, r.bottom - top)
-        ),
-      0.3,
-      1.4
+      scale * Math.min((w * 0.47) / Math.max(1, half), (h - bottom - sky) / Math.max(1, v.bottom - bottom - top)),
+      0.45,
+      1.5
     );
   }
   app.dataset.scale = scale.toFixed(3);
+  app.classList.toggle('dense', scale < 0.72);
+  room.style.transform = 'scale(' + scale + ')';
+  // --px: floor pixels per screen pixel at this desk or sign.
+  for (const el of $$('.desk, .sign', plane)) {
+    const stand = $('.stand', el);
+    el.style.setProperty('--px', (stand.offsetWidth / Math.max(1, stand.getBoundingClientRect().width)).toFixed(3));
+  }
   plane.style.transform = before;
   zoomRoom(app);
   void plane.offsetWidth;
   plane.style.transition = room.style.transition = '';
 }
-// A selected desk comes closer. The fitted scale stays the same.
+// A selected desk always lands at the same size, whatever the fitted scale.
 function zoomRoom(app) {
-  const room = $('.room', app);
-  room.style.transform = 'scale(' + (Number(app.dataset.scale || 1) * (floorPick ? 1.3 : 1)).toFixed(3) + ')';
+  const room = $('.room', app),
+    fit = Number(app.dataset.scale || 1),
+    scale = floorPick ? Math.max(fit, 1.4) : fit;
+  room.style.transform = 'scale(' + scale.toFixed(3) + ')';
+  room.style.setProperty('--zoom', (scale / fit).toFixed(3));
 }
 function placeCamera(app) {
   const plane = $('.plane', app);

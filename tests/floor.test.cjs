@@ -255,6 +255,8 @@ test('pasted newlines and terminal replies are not a Return', () => {
 test('flag labels state facts and mark the desk', () => {
   for (const reason of ['quiet', 'silent', 'failed', 'done'])
     assert.doesNotMatch(Floor.why({ reason, at: now, code: 1 }, now + 90000), /approv|waiting|finished|thinking/i);
+  assert.equal(Floor.why({ reason: 'failed', at: now, code: 2 }, now, true), 'Exit 2');
+  assert.equal(Floor.why({ reason: 'done', at: now }, now, true), 'Review ended');
   const key = projects[0].id + ':codex';
   const layout = Floor.plan(projects, lookupFrom({ [key]: { live: true, last: now - 90000 } }), {
     now,

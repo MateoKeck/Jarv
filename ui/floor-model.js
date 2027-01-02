@@ -6,12 +6,12 @@ function makeFloor() {
   const always = ['claude', 'codex'];
   // Matches the "Output now" window in All sessions.
   const quietAfter = 2700;
-  const spacing = 214;
-  const rowDepth = 368;
-  const margin = 48;
-  const aisle = 96;
-  const front = 96;
-  const back = 30;
+  const spacing = 204;
+  const rowDepth = 350;
+  const margin = 40;
+  const aisle = 64;
+  const front = 70;
+  const back = 150;
 
   function since(ms) {
     const s = Math.max(0, Math.floor(ms / 1000));
@@ -130,8 +130,8 @@ function makeFloor() {
   }
   function why(flag, now = Date.now(), brief = false) {
     const time = since(Math.max(0, now - (flag.since || flag.at)));
-    if (flag.reason === 'failed') return 'Ended · exit ' + flag.code;
-    if (flag.reason === 'done') return 'Review ended · exit 0';
+    if (flag.reason === 'failed') return (brief ? 'Exit ' : 'Ended · exit ') + flag.code;
+    if (flag.reason === 'done') return brief ? 'Review ended' : 'Review ended · exit 0';
     if (brief) return (flag.reason === 'silent' ? 'Silent · ' : 'Stopped · ') + time;
     return (flag.reason === 'silent' ? 'No output · ' : 'Output stopped · ') + time + ' ago';
   }
@@ -149,17 +149,20 @@ function makeFloor() {
     }
     const n = pods.length;
     const cols = n <= 1 ? 1 : n <= 4 ? 2 : 3;
-    const podWidth = Math.max(2, ...pods.map((r) => r.kinds.length)) * spacing + aisle;
-    const width = cols * podWidth + margin * 2;
+    // Each group takes only the width of its own desks. Lines are centered.
+    const size = (r) => Math.max(2, r.kinds.length) * spacing;
+    const across = (line) =>
+      pods.slice(line * cols, (line + 1) * cols).reduce((sum, r) => sum + size(r) + aisle, -aisle);
     const lines = Math.max(1, Math.ceil(n / cols));
-    const depth = front + back + lines * rowDepth;
+    const width = Math.max(size({ kinds: always }), ...Array.from({ length: lines }, (_, i) => across(i))) + margin * 2;
+    const depth = front + back + (lines - 1) * rowDepth;
     return {
       width,
       depth,
       rows: pods.map((r, i) => {
-        const line = Math.floor(i / cols),
-          inLine = Math.min(cols, n - line * cols);
-        const center = width / 2 + ((i % cols) - (inLine - 1) / 2) * podWidth;
+        const line = Math.floor(i / cols);
+        const before = pods.slice(line * cols, i).reduce((sum, v) => sum + size(v) + aisle, 0);
+        const center = (width - across(line)) / 2 + before + size(r) / 2;
         const y = depth - front - line * rowDepth;
         const desks = r.kinds.map((k, j) => {
           const s = lookup(r.id, k),
