@@ -685,6 +685,28 @@ function matchWorkspace(said, names) {
   });
   return near.length === 1 ? near[0] : '';
 }
+// "And Friday?" or "what about Codex?" after a calendar or agent question. last is the command
+// before this one. Returns null when the words don't fit it, so nothing is guessed.
+function followUp(text, last, names = [], today = dayKey()) {
+  const m = text.trim().match(/^(?:and|what about|how about|and what about)(?: (?:on|for|in))? (.+?)[.!?]*$/i);
+  if (!m || !last) return null;
+  const rest = m[1];
+  if (last.kind === 'agenda' && !last.next) {
+    const c = parseCommand('am i free ' + rest, today);
+    if (c.kind !== 'agenda') return null;
+    const named = /today|tomorrow|tonight|day\b/i.test(rest),
+      day = named ? c.day : last.day || c.day;
+    if (!last.free) return c.time || c.part ? null : { ...last, day };
+    return { ...last, day, time: c.time || (c.part ? '' : last.time), part: c.part || (c.time ? '' : last.part) };
+  }
+  if (last.kind === 'agents' && (last.scope === 'one' || last.scope === 'all')) {
+    const c = parseCommand('what is ' + rest + ' doing', today);
+    if (c.kind === 'agents') return { ...c, place: c.place || '' };
+    const place = last.scope === 'one' && matchWorkspace(rest, names);
+    return place ? { ...last, place } : null;
+  }
+  return null;
+}
 function parseCommand(text, today = dayKey()) {
   const t = text
     .trim()
@@ -898,6 +920,7 @@ if (typeof module !== 'undefined' && module.exports)
     Floor,
     targetProgress,
     extractTask,
+    followUp,
     parseCommand,
     addressed,
     matchWorkspace,

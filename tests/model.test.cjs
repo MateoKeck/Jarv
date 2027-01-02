@@ -457,3 +457,21 @@ test('relative days with a part of the day stay honest', () => {
   assert.deepEqual(q('rest Friday in the evening at 8'), { title: 'rest', due: '2027-01-01', time: '20:00' });
   assert.equal(m.parseCommand('start Codex in Jarv please', today).place, 'Jarv');
 });
+
+test('follow-ups reuse the last question and never guess', () => {
+  const day = '2099-06-01',
+    f = (t, last) => m.followUp(t, last, ['Jarv', 'AINA'], day),
+    free = m.parseCommand('am I free tomorrow at 3 pm', day);
+  assert.deepEqual(f('and Friday?', free), { ...free, day: '2099-06-05' });
+  assert.equal(f('what about 5 pm?', free), null);
+  assert.equal(f('and at 5 pm?', free).time, '17:00');
+  assert.equal(f('and at 5 pm?', free).day, '2099-06-02');
+  assert.equal(f('and tomorrow evening?', free).part, 'evening');
+  const plan = m.parseCommand("what's on my calendar tomorrow", day);
+  assert.equal(f('and Friday?', plan).day, '2099-06-05');
+  const agent = m.parseCommand('what is Codex doing in Jarv', day);
+  assert.equal(f('and Claude?', agent).agent, 'claude');
+  assert.equal(f('what about AINA?', agent).place, 'AINA');
+  assert.equal(f('and the weather?', agent), null);
+  assert.equal(f('and Friday?', null), null);
+});

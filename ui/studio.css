@@ -654,7 +654,8 @@ a.cta:hover {
 .tool-btn span:last-child:not(.label) {
   margin-left: auto;
   color: var(--mute);
-  font: 0.76rem var(--mono);
+  font: 0.76rem var(--ui);
+  font-variant-numeric: tabular-nums;
 }
 .nested button:not(.live) span:last-child {
   margin-right: 0.67rem;
@@ -717,11 +718,12 @@ a.cta:hover {
   display: flex;
 }
 #timeLeft {
-  font-family: var(--mono);
+  font-family: var(--ui);
   font-variant-numeric: tabular-nums;
   margin-left: auto;
   color: var(--soft);
   font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
 }
 #playTimer {
   border-radius: 50%;
@@ -972,13 +974,14 @@ a.cta:hover {
   justify-content: center;
   align-items: center;
   font-size: var(--fs-sm);
-  font-family: var(--mono);
+  font-family: var(--ui);
   line-height: 1.25;
   color: var(--soft);
   gap: 0.46rem;
   min-width: 0;
   white-space: nowrap;
   letter-spacing: -0.009em;
+  font-variant-numeric: tabular-nums;
 }
 .window-title .ico {
   width: 0.98rem;
@@ -1097,18 +1100,19 @@ a.cta:hover {
   filter: drop-shadow(0 2px #401f1e38);
 }
 .signature strong {
-  font: 700 1.32rem/1.25 var(--mono);
+  font: 700 1.32rem/1.25 var(--head);
   letter-spacing: -0.055em;
   display: block;
 }
 .signature .agentMeta {
-  font: 0.82rem/1.55 var(--mono);
+  font: 0.82rem/1.55 var(--ui);
   letter-spacing: -0.02em;
   margin-top: 0.18rem;
   color: var(--mute);
   display: flex;
   align-items: center;
   gap: 0.57rem;
+  font-variant-numeric: tabular-nums;
 }
 .agentMeta i {
   font-style: normal;
@@ -1191,10 +1195,11 @@ a.cta:hover {
   letter-spacing: -0.018em;
 }
 .waiting .tip {
-  font-family: var(--mono);
+  font-family: var(--ui);
   font-size: var(--fs-md);
   line-height: 1.5;
   margin: 0.48rem 0 1.2rem;
+  font-variant-numeric: tabular-nums;
 }
 .typing::after {
   content: '';
@@ -1218,13 +1223,14 @@ a.cta:hover {
   border-top: 1px solid var(--line);
 }
 .state {
-  font: 0.81rem var(--mono);
+  font: 0.81rem var(--ui);
   letter-spacing: -0.016em;
   gap: 0.54rem;
   display: flex;
   align-items: center;
   color: var(--mute);
   margin-right: auto;
+  font-variant-numeric: tabular-nums;
 }
 .state .ico {
   width: 1.02rem;

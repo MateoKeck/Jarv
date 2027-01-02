@@ -111,6 +111,13 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 - **Health:** target rings no longer show the day of the month inside, which looked like a score.
 - **Creator:** more room between the labels, tabs and buttons in the editor.
 
+## Round 12
+
+- **One interface font:** window titles, status, counts and timers used the code font, whose curled "f" made "Agent floor" look like a typo. Code font is now only for code, terminals, folder paths and keys.
+- **Follow-ups:** after a calendar, free-time or agent answer, "and Friday?", "and at 5 pm?", "and Claude?" or "what about AINA?" reuse the last question. "Open it" presses the Open button on the answer. If the words don't fit, Jarvis treats them as a new question.
+- **"Show" in the prompt bar** was called "Focus", the same word as the timer beside it.
+- **Floor hint** goes away once you've opened a desk.
+
 ## For Mateo to decide
 
 - Which pull request to merge, #80 or #81.
@@ -120,9 +127,8 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 
 ## Next
 
-1. Jarvis: answer follow-ups such as "and tomorrow?" after a calendar or agent question.
-2. Review of round 11.
-3. Full regression pass and final screenshots.
+1. Independent review of rounds 11 and 12.
+2. Full regression pass and final screenshots.
 
 ## Needs a real Mac
 

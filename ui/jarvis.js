@@ -687,6 +687,7 @@ function answerVoiceTask(card, word) {
   ]);
 }
 function eraseReply() {
+  lastAsk = { command: null, at: 0 };
   voiceDraft = null;
   ++currentRun;
   thinking = false;
@@ -847,11 +848,22 @@ function confirmCheck(q, key) {
     b.append(btn);
   });
 }
+// The question before this one, for follow-ups such as "and Friday?". Kept in memory for ten minutes.
+let lastAsk = { command: null, at: 0 };
 async function askJarvis(input, fromVoice = false, depth = 0) {
   if (!input.trim()) return;
   if (input.length > 4000) throw Error('Keep a Jarvis request under 4,000 characters.');
   const q = input.trim(),
-    c = parseCommand(q.replaceAll('’', "'"));
+    plain = q.replaceAll('’', "'");
+  // "Open it" presses the Open button under the answer on screen.
+  if (/^(?:open|show)(?: me)? (?:it|that|them)[.!?]*$/i.test(plain) && /^Open /.test(lastReply?.button?.[0] || '')) {
+    silence();
+    return lastReply.button[1]();
+  }
+  let c = parseCommand(plain);
+  if (c.kind === 'ask' && Date.now() - lastAsk.at < 600000)
+    c = followUp(plain, lastAsk.command, S.projects.map((p) => p.name)) || c;
+  lastAsk = ['agenda', 'agents'].includes(c.kind) ? { command: c, at: Date.now() } : { command: null, at: 0 };
   if (S.area !== 'jarvis' || assistantPage !== 'command') goArea('jarvis', 'command');
   const id = beginRun(q);
   const answer = (v, b, priv = false, spoken = '') => showReply(q, v, fromVoice && !priv, b, '', spoken);

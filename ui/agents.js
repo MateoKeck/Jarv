@@ -242,7 +242,7 @@ function drawComposer() {
   } else if (!active) {
     [action, symbol] = [choices.length > 1 ? 'Start pair' : 'Start', 'play'];
   } else {
-    [action, symbol] = hasText ? ['Paste', 'both'] : ['Focus', 'maximize'];
+    [action, symbol] = hasText ? ['Paste', 'both'] : ['Show', 'maximize'];
   }
   buttonLabel($('#go'), symbol, action);
   captureUI();

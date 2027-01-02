@@ -9,6 +9,8 @@ let floorShort = false;
 const floorTilt = 52;
 let floorPick = '',
   floorFilter = 'all',
+  // The hint goes once you have opened a desk.
+  floorUsed = false,
   floorCam = { x: 0, y: 0 },
   floorLaunch = null,
   floorArm = null,
@@ -311,7 +313,7 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   if (startAll.textContent !== want) buttonLabel(startAll, mac ? (both ? 'split' : 'play') : 'laptop', want);
   setIn(
     $('.floorHint', app),
-    floorPick
+    floorPick || floorUsed
       ? ''
       : mac
         ? 'Select a desk to see its output and give it instructions. Scroll to walk the floor.'
@@ -428,6 +430,7 @@ function placeCamera(app) {
 function floorSelect(key, { edit = true } = {}) {
   stopCaptureFor();
   floorPick = key;
+  if (key) floorUsed = true;
   floorCam = key && floorLayout ? Floor.focus(floorLayout, key) : { x: 0, y: 0 };
   syncFloor();
   if (key && edit) $('.inspector textarea', getPane(proj(), 'floor'))?.focus({ preventScroll: true });
