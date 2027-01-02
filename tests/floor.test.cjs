@@ -324,6 +324,15 @@ test('alerts sent to the Mac never include terminal text', () => {
   assert.doesNotMatch(src, /screenText|lastLine|\.prompt\.|term\.buffer/);
 });
 
+test('a second Press Return within 0.7 s is the same press, so a double click sends one Return', () => {
+  assert.equal(Floor.again(undefined, now), false);
+  assert.equal(Floor.again(0, now), false);
+  assert.equal(Floor.again(now - 150, now), true);
+  assert.equal(Floor.again(now - 699, now), true);
+  assert.equal(Floor.again(now - 700, now), false);
+  assert.equal(Floor.again(now - 5000, now), false);
+});
+
 test('Return is offered after a paste only while nothing has changed', () => {
   const ok = { key: 'p:codex', current: 'p:codex', pastedAt: now, released: true, working: false, live: true, last: now + 200, shown: true };
   assert.equal(Floor.armed(ok), true);

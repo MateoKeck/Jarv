@@ -668,8 +668,9 @@ function bindInspector(box, p, k) {
   // A held key repeats. Each Return sent needs its own press.
   // Space would click the button too, and only Return should press Return.
   const ret = $('.pressReturn', box);
+  // ⌘, Ctrl, ⌥ or Shift with Return does nothing here either.
   ret.onkeydown = ret.onkeyup = (e) => {
-    if (e.repeat || e.key === ' ') e.preventDefault();
+    if (e.repeat || e.key === ' ' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey))) e.preventDefault();
   };
   on(
     '.floorGo',
@@ -812,7 +813,25 @@ window.addEventListener(
   },
   true
 );
-window.addEventListener('blur', () => ((floorHeld = false), (floorArm = null), (returnFrom = null), (escapeFrom = null)));
+window.addEventListener('blur', () => {
+  floorHeld = false;
+  floorArm = null;
+  returnFrom = null;
+  escapeFrom = null;
+  // Output can change while Jarv is in the background. Coming back must not find Return one key away.
+  floorLeave('You left Jarv. Read the output again, then press Return.');
+});
+// Press Return never keeps the keyboard once attention goes elsewhere: another app, the drawer or a
+// dialog, which would give focus back to it on closing. The recent output takes it, where Return types nothing.
+function floorLeave(note = 'Read the output again, then press Return.') {
+  const b = document.activeElement;
+  if (!b?.matches('.pressReturn')) return;
+  const box = b.closest('.inspector'),
+    tail = $('.inspTail', box);
+  tail.tabIndex = -1;
+  tail.focus({ preventScroll: true });
+  setIn($('.instructHelp', box), note);
+}
 function floorArmed() {
   if (!floorArm) return false;
   const { p, k } = floorDesk(floorArm.key),
@@ -855,13 +874,8 @@ function disarmReturn(box) {
     toast(note, 7000);
     return;
   }
-  const held = document.activeElement === $('.pressReturn', box);
   floorArm = null;
-  if (!held) return;
-  const tail = $('.inspTail', box);
-  tail.tabIndex = -1;
-  tail.focus({ preventScroll: true });
-  setIn($('.instructHelp', box), 'New output since you pasted. Read it, then press Return.');
+  if (document.activeElement === $('.pressReturn', box)) floorLeave('New output since you pasted. Read it, then press Return.');
 }
 async function floorReturn(p, k) {
   floorArm = null;
@@ -870,6 +884,9 @@ async function floorReturn(p, k) {
   if (box && document.activeElement === $('.pressReturn', box)) $('textarea', box)?.focus({ preventScroll: true });
   const s = session(p, k);
   if (!s?.live) throw Error('This terminal has ended.');
+  // A double click is one press. A second one within 0.7 s is dropped.
+  if (Floor.again(s.returned, Date.now())) return;
+  s.returned = Date.now();
   const pasted = s.pasted;
   await api('input', { id: s.id, text: '\r' });
   // Text pasted while this was on its way still waits for its own Return.

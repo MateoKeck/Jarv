@@ -639,8 +639,10 @@ function toggleSidebar() {
     save();
     if (S.fold && $('#side').contains(document.activeElement)) document.activeElement.blur();
   }
-  // The drawer covers the windows, so typing leaves them too. A button keeps its place.
-  if (document.body.classList.contains('drawer') && document.activeElement?.matches('input, textarea')) document.activeElement.blur();
+  // The drawer covers the windows, so the keyboard leaves them too, buttons included: Press Return under
+  // the drawer would send Return to a terminal no one can see. A button outside the windows keeps its place.
+  if (document.body.classList.contains('drawer') && document.activeElement?.matches('input, textarea, #canvasSpace *'))
+    document.activeElement.blur();
   settleFocus();
 }
 function switchWorkspace(id) {

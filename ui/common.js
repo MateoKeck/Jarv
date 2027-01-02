@@ -368,7 +368,11 @@ function sheet(title, html, buttons = []) {
     e.stopPropagation();
     go?.click();
   };
-  if (!box.open) box.showModal();
+  // A dialog gives focus back to where it was when it closes. That must not be Press Return.
+  if (!box.open) {
+    floorLeave();
+    box.showModal();
+  }
   // Without a field, the dialog itself takes focus, so Return never fires a button by surprise.
   box.tabIndex = -1;
   ($('[autofocus]', box) || box).focus({ preventScroll: true });

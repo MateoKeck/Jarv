@@ -158,6 +158,10 @@ function makeFloor() {
   function armed({ key, current, pastedAt, released, working, live, last, shown }) {
     return key === current && live && released && !working && !!shown && last >= pastedAt && last <= pastedAt + 1500;
   }
+  // A second Press Return this soon after the last is the same press, such as a double click.
+  function again(last, now) {
+    return now - (last || 0) < 700;
+  }
   // Claude Code and Codex fold long text into a line such as [Pasted text #1 +12 lines].
   // Only a copy that wasn't there before the paste counts.
   function echoed(text, screen, before = '') {
@@ -374,7 +378,7 @@ function makeFloor() {
   }
 
   return {
-    submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch, armed, echoed,
+    submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch, armed, again, echoed,
     order, deskState, mode, plan, tally, focus, lastLine, words, said, asking, picks, simulated, since };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeFloor;
