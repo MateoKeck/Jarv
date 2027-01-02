@@ -72,14 +72,26 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 - **Contrast** measured again in 14 views, day and night, plus menus and dialogs. Everything measured passes 4.5:1, or 3:1 for large text, except a disabled menu item.
 - **Cleanup:** removed about 90 overridden style rules from floor.css. Computed styles of every floor element are identical before and after.
 
+## Round 8
+
+- **PR #80 or #81:** compared side by side in `Compare-80-81.md`. Recommendation: merge #80.
+- **Ideas from #81**, written separately here: an alert when text was pasted and Return never pressed, no held Return carried into a terminal, handing one agent's output to the other from its desk, live status in each terminal window, agents to check first in All sessions, and "What did I miss?".
+- **Notices wait for you.** An in-app card that appears while you're away stays until twelve seconds after you're back.
+- **Fixed on the floor:** the speech bubble was half hidden behind its monitor, and selecting a desk could leave the row behind it as an empty rug. The camera now keeps that row in view, or fades it out whole.
+- **Fixed:** closing a sidebar menu after the sidebar redrew lost keyboard focus.
+
 ## For Mateo to decide
 
+- Which pull request to merge, #80 or #81.
 - Opening several tools (Notes, Tasks, Prompts) stacks a window for each and hides the agents. Proposal: a new tool replaces the front one unless you moved it.
+
+- **Two branches do this same job.** PR #81 (`feature/agent-floor-polish`) comes from another Claude Code session and changes most of the same UI files. Only one should be merged as is. This session has not touched #81.
 
 ## Next
 
 1. The next most useful daily-use improvement, chosen by a fresh look at a full working day.
-2. Review of rounds 6 and 7 for new bugs.
+2. Review of rounds 6 to 8 for new bugs.
+3. Start and stop an agent by voice, always through its dialog.
 
 ## Needs a real Mac
 

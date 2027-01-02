@@ -47,8 +47,8 @@ function makeFloor() {
 
   // Attention: an agent needs a look when something new happened that nobody saw.
   // A turn is a timestamp, so each turn raises at most one flag.
-  const settleAfter = 12000, silentAfter = 60000, longRun = 8000;
-  const rank = { failed: 0, quiet: 1, silent: 2, done: 3 };
+  const settleAfter = 12000, silentAfter = 60000, longRun = 8000, unsentAfter = 30000;
+  const rank = { failed: 0, unsent: 1, quiet: 2, silent: 3, done: 4 };
 
   // Terminal input that ends a turn. Pasted text and Option-Return are newlines.
   function submits(data) {
@@ -71,6 +71,8 @@ function makeFloor() {
       return s.k === 'coderabbit' ? { reason: 'done', turn: s.stopped, code: 0 } : null;
     }
     if (s.k === 'coderabbit') return null;
+    // Text pasted by Jarv that nobody has sent, edited or looked at since.
+    if (s.pasted && now - s.pasted >= unsentAfter) return { reason: 'unsent', turn: s.pasted };
     const asked = s.asked || 0;
     if (!s.last) return agent && now - s.started >= silentAfter ? { reason: 'silent', turn: s.started - 0.5 } : null;
     if (agent && asked >= s.last) return now - asked >= silentAfter ? { reason: 'silent', turn: asked - 0.5 } : null;
@@ -90,14 +92,14 @@ function makeFloor() {
       if (flag && ((s.touched || 0) > flag.at || (s.asked || 0) > flag.at ||
           (s.live && s.burst > flag.at && s.last - from >= longRun) ||
           (flag.reason === 'silent' && s.last > flag.at) ||
-          (!s.live && ['quiet', 'silent'].includes(flag.reason)) ||
+          (!s.live && ['quiet', 'silent', 'unsent'].includes(flag.reason)) ||
           (viewing === s.key && dwelled))) flag = null;
       // Watching it fall quiet counts as seen, so leaving early raises nothing later.
       const e = event(s, viewing === s.key ? now + settleAfter - quietAfter : now);
       if (e && e.turn > turn) {
         turn = e.turn;
         if (viewing !== s.key) {
-          flag = { ...e, key: s.key, at: now, since: Math.max(s.last || 0, s.asked || 0, s.started || 0) };
+          flag = { ...e, key: s.key, at: now, since: e.reason === 'unsent' ? s.pasted : Math.max(s.last || 0, s.asked || 0, s.started || 0) };
           raised.push(flag);
         }
       }
@@ -147,6 +149,7 @@ function makeFloor() {
     const time = since(Math.max(0, now - (flag.since || flag.at)));
     if (flag.reason === 'failed') return (brief ? 'Exit ' : 'Ended · exit ') + flag.code;
     if (flag.reason === 'done') return brief ? 'Review ended' : 'Review ended · exit 0';
+    if (flag.reason === 'unsent') return brief ? 'Not sent' : 'Pasted ' + time + ' ago · Return not pressed';
     if (brief) return (flag.reason === 'silent' ? 'Silent · ' : 'Stopped · ') + time;
     return (flag.reason === 'silent' ? 'No output · ' : 'Output stopped · ') + time + ' ago';
   }

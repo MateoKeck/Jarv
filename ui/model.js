@@ -647,7 +647,7 @@ function parseCommand(text, today = dayKey()) {
     return { ...action('agents'), scope: 'needs' };
   if (
     say(
-      "(?:what are|what're|how are) (?:my|the) agents(?: doing| up to)?|are (?:my|the) agents (?:done|finished|running|working)|where are my agents|who(?:'s| is) working|agent status|active agents|check on (?:my|the) agents"
+      "(?:what are|what're|how are) (?:my|the) agents(?: doing| up to)?|are (?:my|the) agents (?:done|finished|running|working)|what did i miss|what happened (?:overnight|while i was (?:away|out|gone))|what did (?:my|the) agents do(?: overnight| while i was (?:away|out|gone))?|where are my agents|who(?:'s| is) working|agent status|active agents|check on (?:my|the) agents"
     ).test(t)
   )
     return { ...action('agents'), scope: 'all' };

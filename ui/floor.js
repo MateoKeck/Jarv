@@ -165,6 +165,8 @@ function buildPlane(plane, layout) {
     html +=
       '<div class="rug hue' +
       r.hue +
+      '" data-y="' +
+      r.y +
       '" style="left:' +
       left +
       'px;top:' +
@@ -172,7 +174,9 @@ function buildPlane(plane, layout) {
       'px;width:' +
       (right - left) +
       'px"></div>' +
-      '<div class="sign" style="left:' +
+      '<div class="sign" data-y="' +
+      r.y +
+      '" style="left:' +
       (left + right) / 2 +
       'px;top:' +
       r.y +
@@ -188,6 +192,8 @@ function buildPlane(plane, layout) {
             d.k +
             '" data-key="' +
             d.key +
+            '" data-y="' +
+            d.y +
             '" style="left:' +
             d.x +
             'px;top:' +
@@ -236,6 +242,7 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     // Desks moved, so aim at the picked one again.
     if (floorPick && plane.dataset.shape !== shape) floorCam = Floor.focus(layout, floorPick);
     buildPlane(plane, layout);
+    app.dataset.framed = '';
     plane.dataset.shape = shape;
   }
   const crowded = layout.rows.length > 4 && !floorPick,
@@ -251,7 +258,8 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
       d.state +
       (d.attn ? (d.attn.reason === 'failed' ? ' attn bad' : ' attn') : '') +
       (d.key === floorPick ? ' picked' : '') +
-      (floorPick && d.key !== floorPick ? ' dim' : '');
+      (floorPick && d.key !== floorPick ? ' dim' : '') +
+      (b.classList.contains('away') ? ' away' : '');
     if (b.className !== cls) b.className = cls;
     const label = (mac ? '' : 'Sample · ') + d.label;
     b.setAttribute(
@@ -355,18 +363,52 @@ function fitRoom(app) {
   void plane.offsetWidth;
   plane.style.transition = room.style.transition = '';
 }
-// A selected desk always lands at the same size, whatever the fitted scale.
+// A selected desk comes close, but not so close that the row behind it crosses the top edge.
 function zoomRoom(app) {
   const room = $('.room', app),
     fit = Number(app.dataset.scale || 1),
-    scale = floorPick ? Math.max(fit, 1.4) : fit;
+    scale = floorPick ? Number(app.dataset.near) || Math.max(fit, 1.4) : fit;
   room.style.transform = 'scale(' + scale.toFixed(3) + ')';
   room.style.setProperty('--zoom', (scale / fit).toFixed(3));
 }
+// Chromium stops drawing a desk that crosses the top edge and leaves its rug bare.
+// Pick the closest view where no row does. Any row that still crosses fades out whole.
+function frameDesk(app, camera) {
+  const plane = $('.plane', app),
+    room = $('.room', app),
+    view = $('.floorView', app),
+    fit = Number(app.dataset.scale || 1),
+    key = [floorPick, camera, plane.dataset.shape, view.clientWidth, view.clientHeight, fit].join();
+  if (app.dataset.framed === key || !view.clientWidth) return;
+  app.dataset.framed = key;
+  const before = [room.style.transform, plane.style.transform],
+    stands = new Map($$('.desk', plane).map((d) => [d.dataset.y, $('.stand', d)])),
+    top = view.getBoundingClientRect().top,
+    high = Math.max(fit, 1.4);
+  let best = null;
+  plane.style.transition = room.style.transition = 'none';
+  plane.style.transform = camera;
+  for (let scale = floorPick ? high : fit; ; scale -= 0.08) {
+    room.style.transform = 'scale(' + scale + ')';
+    const cut = [...stands].filter(([, s]) => {
+      const r = s.getBoundingClientRect();
+      return r.top < top && r.bottom > top - 70;
+    });
+    if (!best || cut.length < best.cut.length) best = { scale, cut };
+    if (!floorPick || !best.cut.length || scale - 0.08 < Math.max(fit, 1)) break;
+  }
+  app.dataset.near = floorPick ? best.scale.toFixed(3) : '';
+  const away = best.cut.map(([y]) => y);
+  for (const el of $$('.desk, .sign, .rug', plane)) el.classList.toggle('away', away.includes(el.dataset.y));
+  [room.style.transform, plane.style.transform] = before;
+  void plane.offsetWidth;
+  plane.style.transition = room.style.transition = '';
+}
 function placeCamera(app) {
-  const plane = $('.plane', app);
-  plane.style.transform =
-    'rotateX(' + floorTilt + 'deg) translate3d(' + floorCam.x + 'px,' + floorCam.y + 'px,0)';
+  const plane = $('.plane', app),
+    camera = 'rotateX(' + floorTilt + 'deg) translate3d(' + floorCam.x + 'px,' + floorCam.y + 'px,0)';
+  frameDesk(app, camera);
+  plane.style.transform = camera;
   zoomRoom(app);
   $('.floorReset', app).hidden = !floorPick && !floorCam.x && !floorCam.y;
 }
@@ -496,6 +538,7 @@ function inspectorMarkup(p, k) {
     '<div class="inspGoal" hidden><h3>Launch prompt</h3><pre class="lines"></pre></div>' +
     '<h3 class="inspTitle">' +
     (mac ? 'Recent output' : 'Sample output') +
+    (rabbit || agents.includes(k) ? iconbtn('swap', 'Hand this output to the other agent', 'handOff') : '') +
     iconbtn('copy', 'Copy recent output', 'copyTail') +
     '</h3><pre class="inspTail lines"></pre>' +
     (rabbit
@@ -521,6 +564,7 @@ function bindInspector(box, p, k) {
     area = $('textarea', box);
   on('.inspClose', () => (floorSelect(''), floorFocus(key)), box);
   on('.copyTail', () => copy(floorTail(p, k, 60) || ' '), box);
+  on('.handOff', () => handoffDialog(p, k), box);
   on('.openTerm', () => floorOpen(key), box);
   if (!area) return;
   area.value = floorDrafts.get(key) || '';
@@ -643,7 +687,7 @@ function floorPaste(p, k, area) {
   // No Return key is sent here, even when the text spans lines.
   const working = Floor.deskState(s).state === 'working',
     key = floorKey(p, k);
-  s.term.paste(text);
+  pasteInto(s, text);
   floorArm = { key, pastedAt: Date.now(), working, released: !floorHeld };
   floorSent.set(key, [...(floorSent.get(key) || []).filter((v) => v !== text), text].slice(-20));
   armReturn();
@@ -654,7 +698,17 @@ function floorPaste(p, k, area) {
 // Moves focus to Press Return only after the pasting key is released, so holding
 // the keys can never paste and run. A busy agent is never armed.
 let floorHeld = false;
-window.addEventListener('keydown', (e) => e.key === 'Enter' && (floorHeld = true), true);
+// Where the Return now held down was first pressed. Terminals ignore repeats from elsewhere.
+let returnFrom = null;
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.key !== 'Enter') return;
+    floorHeld = true;
+    if (!e.repeat) returnFrom = e.target;
+  },
+  true
+);
 window.addEventListener(
   'keyup',
   (e) => {
@@ -694,6 +748,7 @@ async function floorReturn(p, k) {
   const s = session(p, k);
   if (!s?.live) throw Error('This terminal has ended.');
   await api('input', { id: s.id, text: '\r' });
+  s.pasted = 0;
   s.asked = s.touched = Date.now();
   toast('Pressed Return in ' + names[k] + ' · ' + p.name);
 }

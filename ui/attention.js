@@ -135,9 +135,9 @@ function agentAlertSettings() {
   );
 }
 function sessionFacts(s) {
-  const { id, k, live, started, last, exit, stopped, burst, asked, touched, resized, stopAsked } = s;
+  const { id, k, live, started, last, exit, stopped, burst, asked, touched, resized, pasted, stopAsked } = s;
   return {
-    id, k, live, started, last, exit, stopped, burst, touched, resized, stopAsked,
+    id, k, live, started, last, exit, stopped, burst, touched, resized, pasted, stopAsked,
     // An approved launch prompt counts as the first request.
     asked: asked || (s.prompt ? started : 0),
   };
@@ -184,7 +184,15 @@ function agentNotice() {
   on('.showAgent', () => (hide(), jumpNext()), card);
   on('.hideCard', hide, card);
   clearTimeout(cardTimer);
-  const later = () => (cardTimer = setTimeout(hide, 12000));
+  // A card waits for you to come back, then stays its twelve seconds.
+  const later = () => {
+    clearTimeout(cardTimer);
+    cardTimer = setTimeout(() => {
+      if (!card.isConnected) return;
+      if (document.hidden || !appActive || Date.now() - lastInput > 12000) later();
+      else hide();
+    }, 12000);
+  };
   card.onpointerenter = () => clearTimeout(cardTimer);
   card.onpointerleave = later;
   later();

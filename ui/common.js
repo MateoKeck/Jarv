@@ -232,7 +232,11 @@ function settleFocus() {
 function closeMenu(refocus = false) {
   if (menuButton) {
     menuButton.setAttribute('aria-expanded', 'false');
-    if (refocus) menuButton.focus({ preventScroll: true });
+    // A redraw may have replaced the button while its menu was open.
+    const same = menuButton.isConnected
+      ? menuButton
+      : focusable(document).find((e) => focusName(e) === focusName(menuButton) && e.getClientRects().length);
+    if (refocus) same?.focus({ preventScroll: true });
   }
   menuButton = null;
   $('#menuLayer').hidden = true;

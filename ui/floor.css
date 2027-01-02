@@ -802,7 +802,10 @@
 .rug { height: 192px; }
 /* Labels keep a minimum size on screen. */
 .desk, .sign { --lx: calc(var(--px, 1) / var(--zoom, 1)); }
-.stand { left: -110px; width: 220px; height: 250px; }
+.stand { left: -110px; width: 220px; height: 182px; }
+/* Fade the parts, not the desk. Opacity on the desk would flatten its 3D box and break measuring. */
+.away { pointer-events: none; }
+.rug.away, .away > .stand, .desk.away::before { opacity: 0 !important; }
 .stand > :is(.monitor, .tabletop, .worker, .chair, .flag) { margin-left: 18px; }
 .plant .stand { left: -46px; width: 92px; height: 148px; }
 .plate {
@@ -817,7 +820,7 @@
 .plate small { font-size: calc(11.2px * var(--lx)); }
 .sign .stand { left: -130px; width: 260px; height: auto; font-size: calc(13px * var(--lx)); }
 .sign .chip { width: calc(18px * var(--lx)); height: calc(18px * var(--lx)); }
-.bubble { bottom: 138px; max-width: 200px; font-size: calc(11.2px * var(--lx)); }
+.bubble { z-index: 2; bottom: 138px; max-width: 200px; font-size: calc(11.2px * var(--lx)); }
 /* One color per state. Amber and bright red mean a look is needed. */
 .desk { --state: #8d8b93; }
 .desk.working { --state: #6fe3a1; }
@@ -932,3 +935,5 @@
     animation: none !important;
   }
 }
+
+.inspTitle .handOff { margin-left: auto; }

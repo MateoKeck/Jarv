@@ -260,7 +260,7 @@ test('pasted newlines and terminal replies are not a Return', () => {
 });
 
 test('flag labels state facts and mark the desk', () => {
-  for (const reason of ['quiet', 'silent', 'failed', 'done'])
+  for (const reason of ['quiet', 'silent', 'failed', 'done', 'unsent'])
     assert.doesNotMatch(Floor.why({ reason, at: now, code: 1 }, now + 90000), /approv|waiting|finished|thinking/i);
   assert.equal(Floor.why({ reason: 'failed', at: now, code: 2 }, now, true), 'Exit 2');
   assert.equal(Floor.why({ reason: 'done', at: now }, now, true), 'Review ended');
@@ -332,4 +332,20 @@ test('Return is offered after a paste only while nothing has changed', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/floor.js'), 'utf8');
   const paste = src.slice(src.indexOf('function floorPaste'), src.indexOf('// Moves focus to Press Return'));
   assert.doesNotMatch(paste, /api\(|\\r/);
+});
+
+test('text pasted and never sent is flagged once, until someone sends, types or looks', () => {
+  const row = (x) => ({ key: 'p:codex', id: '1', k: 'codex', live: true, started: now - 90000, last: now - 29000, burst: now - 29500, pasted: now - 29500, touched: now - 29600, ...x });
+  const go = (prev, x, t, o = {}) => Floor.attend(prev, [row(x)], { now: t, ...o });
+  let r = go({}, {}, now);
+  assert.equal(r.raised.length, 0);
+  r = go(r.next, {}, now + 1000);
+  assert.equal(r.raised[0].reason, 'unsent');
+  assert.match(Floor.why(r.raised[0], now + 1000), /Return not pressed/);
+  assert.equal(go(r.next, {}, now + 2000).raised.length, 0);
+  const sent = go(r.next, { pasted: 0, asked: now + 1500, touched: now + 1500 }, now + 2000);
+  assert.deepEqual(sent.cleared, ['p:codex']);
+  const seen = go(r.next, {}, now + 3000, { viewing: 'p:codex', dwelled: true });
+  assert.deepEqual(seen.cleared, ['p:codex']);
+  assert.equal(go(seen.next, {}, now + 9000).raised.length, 0);
 });

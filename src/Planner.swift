@@ -113,6 +113,7 @@ final class Planner {
             content.title = "\(agent.label) in \(name)"
             switch try items[0].string("reason", limit: 10) {
             case "quiet": content.body = "Output stopped. Open it to check."
+            case "unsent": content.body = "Pasted text is waiting. Return was not pressed."
             case "silent": content.body = "No output for a minute."
             case "done": content.body = "The review ended."
             case "failed": content.body = "Ended with exit code \(items[0]["code"] as? Int ?? 1)."
