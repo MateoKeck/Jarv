@@ -294,6 +294,15 @@ More of the real Claude Code and Codex, this time at the width of a Jarv window 
 - **Backup and restore** in Try-this-build.md finish the copy before anything moves.
 - **CodeRabbit:** eight more comments, all fixed. **Nineteenth independent review:** four findings, all fixed.
 
+## Round 31
+
+Walked through a whole day with the keyboard, using the recordings: brief, start two agents, Markets, alert, answer, floor, hand over, log a workout, wrap up. It needed very little.
+
+- **Return saves** in any dialog with a one-line field, as in other Mac apps. "I did a 45 minute workout" then Return is now all it takes. Starting, stopping and deleting still need their own press.
+- **Recent output** on the floor leaves out the picture Codex draws when it opens.
+- **Claude Code's plan approval** was recorded and is recognized. This is what Jarv's review mode shows when a plan is ready. Its first choice is "Yes, and use auto mode", so look before pressing Return.
+- **Twentieth independent review:** two findings, both fixed ("and tmrw?" used the wrong day, and "two and a half minutes" lost its time).
+
 ## Builds
 
 Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
@@ -304,7 +313,7 @@ Each push to this pull request runs one Mac build. The repo is public, so these 
 
 ## Next
 
-1. Independent review of round 30.
+1. Independent review of round 31.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac

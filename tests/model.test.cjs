@@ -458,12 +458,22 @@ test('relative days with a part of the day stay honest', () => {
   assert.equal(m.parseCommand('start Codex in Jarv please', today).place, 'Jarv');
 });
 
+test('half minutes become whole ones, so a reminder keeps its time', () => {
+  const c = m.parseCommand('remind me to check the oven in two and a half minutes', today),
+    t = m.extractTask(c.body, today, new Date(2026, 11, 28, 10, 0));
+  assert.deepEqual([t.title, t.due, t.time], ['check the oven', today, '10:03']);
+  assert.equal(m.parseCommand('find 45 and a half minutes for gym', today).minutes, 46);
+  assert.equal(m.parseCommand('set a timer for two and a half minutes', today).body, '3');
+});
 test('follow-ups reuse the last question and never guess', () => {
   const day = '2099-06-01',
     f = (t, last) => m.followUp(t, last, ['Jarv', 'AINA'], day),
     free = m.parseCommand('am I free tomorrow at 3 pm', day);
   assert.deepEqual(f('and Friday?', free), { ...free, day: '2099-06-05' });
   assert.equal(f('what about 5 pm?', free).time, '17:00');
+  assert.equal(f('and tmrw?', { ...free, day: '2099-06-05' }).day, '2099-06-02');
+  assert.equal(f('and tmr?', m.parseCommand("what's on my calendar today", day)).day, '2099-06-02');
+  assert.equal(f('and tonite?', { ...free, day: '2099-06-05' }).day, day);
   assert.equal(f('and at 5 pm?', free).time, '17:00');
   assert.equal(f('and at 5 pm?', free).day, '2099-06-02');
   assert.equal(f('and tomorrow evening?', free).part, 'evening');

@@ -797,7 +797,8 @@ function matchWorkspace(said, names) {
 function followUp(text, last, names = [], today = dayKey()) {
   const m = text.trim().match(/^(?:and|what about|how about|and what about)(?: (?:on|for|in))? (.+?)[.!?]*$/i);
   if (!m || !last) return null;
-  const rest = m[1];
+  // Short forms too, or "tmrw" would count from the day already being discussed.
+  const rest = m[1].replace(/\b(?:tmrw|tmr|tmw)\b/gi, 'tomorrow').replace(/\btonite\b/gi, 'tonight');
   if (last.kind === 'agenda' && !last.next) {
     // Without a day in the words, read the time on the day already being discussed.
     const named = /today|tomorrow|tonight|day\b|this (?:morning|afternoon|evening)/i.test(rest),
@@ -845,7 +846,7 @@ function plainStart(text) {
     .replace(/^(?:have|get) (claude(?: code)?|codex) (?!to\b|(?:code|and|changes?|tokens?|sessions?|commits?|tests?|agents?|usage|limits?|pricing|updates?|credits?|access|ready|responded|replied|been|got|made|at|done|finished|stuck|started|going|running|back|up|in|on|for)\b)/i, 'have $1 to ');
 }
 const countWord = '(?:\\d{1,3}|an?|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)';
-// "an hour and a half" and "twenty five minutes" in minutes. 0 when it isn't a length.
+// "an hour and a half" and "twenty five minutes" in whole minutes. 0 when it isn't a length.
 function spokenMinutes(text) {
   const s = text.toLowerCase().trim();
   if (/^(?:a )?half (?:an |a )?hour$/.test(s)) return 30;
@@ -854,7 +855,7 @@ function spokenMinutes(text) {
   const hours = m[3][0] === 'h',
     extra = m[4] === 'a half' ? 30 : m[4] ? delayCount(m[4]) : 0;
   if (!hours && m[4]) return 0;
-  return (delayCount(m[1]) + (m[2] ? 0.5 : 0)) * (hours ? 60 : 1) + extra;
+  return Math.round((delayCount(m[1]) + (m[2] ? 0.5 : 0)) * (hours ? 60 : 1) + extra);
 }
 // The end of a dictated task, written the way extractTask reads it: "at like six thirty tonight"
 // becomes "tonight at 6:30". Words that aren't clearly a time stay where they are.

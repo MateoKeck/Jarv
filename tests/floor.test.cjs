@@ -431,7 +431,7 @@ test('every approval question in Codex’s public source is recognized', () => {
 // Real screens, so a change in how these apps draw shows up here when the recordings are renewed.
 const real = Object.fromEntries(Object.entries(require('./agent-screens.json').screens).map(([k, v]) => [k, v.join('\n')]));
 test('recorded menus of Claude Code and Codex are never answered by a pasted Return', () => {
-  for (const k of ['codexTrust', 'codexApproval', 'codexSignIn', 'claudeTheme', 'claudeTrust', 'claudeApproval', 'claudeQuestion', 'claudeEditNarrow', 'codexApprovalNarrow'])
+  for (const k of ['codexTrust', 'codexApproval', 'codexSignIn', 'claudeTheme', 'claudeTrust', 'claudeApproval', 'claudeQuestion', 'claudeEditNarrow', 'codexApprovalNarrow', 'claudePlan'])
     assert.ok(Floor.asking('', real[k]), k);
   for (const k of ['codexHome', 'codexShort', 'codexDone', 'claudeHome', 'claudeShort', 'claudeTall', 'claudeDone'])
     assert.ok(!Floor.asking('', real[k]), k);
@@ -450,6 +450,7 @@ test('the last line is what the agent said, not its prompt box or hints', () => 
   assert.equal(last('codexDone'), '• Done. All 12 tests pass.');
   assert.equal(last('claudeApproval'), 'Do you want to proceed?');
   assert.equal(last('claudeQuestion'), 'Which color?');
+  assert.equal(last('claudePlan'), 'Would you like to proceed?');
   assert.match(last('claudeEditNarrow'), /^Do you want to create new\d+\.txt\?$/);
   assert.equal(last('codexApprovalNarrow'), '$ touch made-by-test.txt');
   assert.equal(last('codexApproval'), '$ touch made-by-test.txt');

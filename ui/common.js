@@ -359,10 +359,14 @@ function sheet(title, html, buttons = []) {
   // Command Return confirms. Anything destructive, or that starts an agent or a review, needs its own press.
   box.onkeydown = (e) => {
     // A field that already used this press may have opened the dialog now showing.
-    if (e.key !== 'Enter' || !e.metaKey || e.repeat || composing(e) || e.defaultPrevented) return;
+    if (e.key !== 'Enter' || e.repeat || composing(e) || e.defaultPrevented) return;
+    const go = $('.sheetButtons .primary:not(.danger, .deliberate)', box),
+      // Return in a one-line field confirms too, as in any Mac dialog. In a filter it does nothing.
+      line = !e.shiftKey && !e.altKey && !e.ctrlKey && e.target.matches('input:is([type=text], [type=number], [type=date], [type=time], :not([type]))') && go?.textContent !== 'Done';
+    if (!e.metaKey && !line) return;
     e.preventDefault();
     e.stopPropagation();
-    $('.sheetButtons .primary:not(.danger, .deliberate)', box)?.click();
+    go?.click();
   };
   if (!box.open) box.showModal();
   // Without a field, the dialog itself takes focus, so Return never fires a button by surprise.

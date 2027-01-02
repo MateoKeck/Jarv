@@ -64,7 +64,8 @@ function sampleLines(p, k) {
 function floorTail(p, k, max = 12) {
   if (!mac) return sampleLines(p, k).join('\n');
   const s = session(p, k);
-  return s ? screenText(s, max) : '';
+  // Codex opens with a picture drawn in braille dots. It isn't output.
+  return s ? screenText(s, max).replace(/[ \t]*[\u2800-\u28ff][\u2800-\u28ff \t]*/g, '').replace(/\n(?:[ \t]*\n)+/g, '\n').replace(/^\n/, '') : '';
 }
 function floorBubble(p, d) {
   if (!mac) {
