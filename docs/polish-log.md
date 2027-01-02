@@ -153,6 +153,21 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 - **Seventh independent review**, of round 16. Ten findings, all fixed. The most serious: "create a task to finish my study plan" opened the study planner instead of adding the task, changing the exam name could put one exam's topics in another's plan, and a plan with two weeks left dropped back to 10 hours a week.
 - **TikTok:** it also allows 5 hashtags, so the caption note covers both apps.
 
+## Round 18
+
+Two creative-director critiques, one of the floor and one of Coding Station, then an eighth independent review.
+
+- **The floor:** each workspace name sits on its own rug, where before it looked like the title of the rug behind. Each agent is counted once in the header. Choosing a desk on a small floor keeps every other desk and alert in view. Output gets more room in the panel, and a failed agent has one start button, not two. Rugs are quieter, so color says what an agent is doing.
+- **One state per agent:** terminals, sidebar, All sessions and the floor now use the same words. Before, a terminal could say "Running" in green while the floor called the same agent quiet. Dots turn gray when an agent is quiet and amber when it needs you.
+- **Pasting:** the prompt bar says what it does ("Paste into both agents, then press Return in each"). After a paste, each terminal says "Pasted · press Return" until you do, and the button reads "Paste again" so the same text doesn't go in twice by accident.
+- **Which terminal has the keyboard:** it gets a colored outline, and windows behind go gray. Title bars show the agent's own icon and name.
+- **Alerts** no longer cover the layout buttons.
+- **Fixed from the review:** nine findings. The most serious: reopening a study plan late in the week could fill in 35 or 70 hours instead of 10, and a chart with a single level could label $0.50 as "$1".
+
+## Builds
+
+Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
+
 ## For Mateo to decide
 
 - A Mac asleep through a focus session still gets credit for it, because the timer runs on the clock. Keep that?
@@ -165,7 +180,7 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 
 ## Next
 
-1. Independent review of round 17.
+1. Independent review of round 18.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac

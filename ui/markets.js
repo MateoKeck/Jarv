@@ -319,12 +319,14 @@ function drawInstrument(card, tape, s) {
 // A third value in a row is the earlier reading it is compared with.
 function pricePlot(parent, labels, symbol, curve, before = '') {
   const values = labels.map((r) => r[1]).filter(Number.isFinite),
-    all = values.concat(labels.map((r) => r[2]).filter(Number.isFinite));
+    all = values.concat(before ? labels.map((r) => r[2]).filter(Number.isFinite) : []);
   if (values.length < 2)
     return parent.append(make('p', { class: 'helptext' }, 'At least two readings are needed for a chart.'));
   const min = Math.min(...all),
     max = Math.max(...all),
-    gap = Math.max((max - min) * 0.08, Math.abs(max) * 0.001, 0.000001);
+    rate = Market.kind(symbol) === 'yield',
+    // Yields are quoted to 0.01, so a flat line near zero doesn't need finer levels.
+    gap = Math.max((max - min) * 0.08, Math.abs(max) * 0.001, rate ? 0.005 : 0.000001);
   const left = 3,
     width = 594,
     top = 6,
@@ -336,10 +338,10 @@ function pricePlot(parent, labels, symbol, curve, before = '') {
     labels.map((row, i) => (Number.isFinite(row[n]) ? (Number.isFinite(labels[i - 1]?.[n]) ? 'L' : 'M') + point(i, row[n]) : '')).join('');
   const d = path(1),
     old = before ? path(2) : '',
-    rate = Market.kind(symbol) === 'yield',
-    levels = Market.ticks(min - gap, max + gap).filter((v) => y(v) > top + 4 && y(v) < top + height - 4),
-    step = levels.length > 1 ? levels[1] - levels[0] : 1,
-    digits = Math.max(rate ? 2 : 0, Math.ceil(-Math.log10(step) - 1e-9));
+    levels = Market.ticks(min - gap, max + gap).filter((v) => y(v) > top + 4 && y(v) < top + height - 4);
+  // Enough decimals to write every level exactly, even when there is only one.
+  let digits = rate ? 2 : 0;
+  while (digits < 8 && levels.some((v) => Math.abs(Number(v.toFixed(digits)) - v) > 1e-10)) digits++;
   const level = (v) => (rate ? numberText(v, digits) + '%' : '$' + numberText(v, digits));
   const first = labels.find((r) => Number.isFinite(r[1])),
     end = labels.findLast((r) => Number.isFinite(r[1])),
@@ -348,7 +350,8 @@ function pricePlot(parent, labels, symbol, curve, before = '') {
     ? labels
         .map((row, i) =>
           Number.isFinite(row[1])
-            ? '<circle cx="' + x(i) + '" cy="' + y(row[1]) + '" r="3.2" fill="#aef0de"/>'
+            ? (old && Number.isFinite(row[2]) ? '<circle cx="' + x(i) + '" cy="' + y(row[2]) + '" r="2.4" fill="#b9b4ec"/>' : '') +
+              '<circle cx="' + x(i) + '" cy="' + y(row[1]) + '" r="3.2" fill="#aef0de"/>'
             : ''
         )
         .join('')
@@ -392,6 +395,8 @@ function pricePlot(parent, labels, symbol, curve, before = '') {
       marketValue(symbol, Math.max(...values)) +
       '</span></div>'
   );
+  // Widen the level column for long prices, so they never cover the line.
+  plot.style.setProperty('--levels', Math.max(3.6, ...levels.map((v) => level(v).length * 0.5 + 0.3)) + 'rem');
   parent.append(plot);
   const input = $('input', plot),
     dot = $('circle.selectedDot', plot),

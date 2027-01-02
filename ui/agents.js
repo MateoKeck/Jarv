@@ -210,6 +210,9 @@ function composerHeight() {
   q.style.height = 'auto';
   q.style.height = q.scrollHeight + 'px';
 }
+// What went into which sessions last, so a second paste of the same text says so. Kept in memory only.
+let lastPaste = '';
+const pasteKey = (p, keys) => keys.map((k) => session(p, k)?.id).join() + '\n' + p.draft.trim();
 function drawComposer() {
   const p = proj(),
     target = p.target,
@@ -225,13 +228,19 @@ function drawComposer() {
     names[target] +
     '</span>' +
     ico('down');
+  const active = choices.every((k) => running(p, k));
   $('#prompt').placeholder = mac
-    ? 'Ask ' + (target === 'both' ? 'both agents' : names[target]) + '…'
+    ? small()
+      ? 'Write a prompt…'
+      : active
+        ? target === 'both'
+          ? 'Paste into both agents, then press Return in each…'
+          : 'Paste into ' + names[target] + ', then press Return there…'
+        : 'Write a first prompt for ' + (target === 'both' ? 'both agents' : names[target]) + '…'
     : small()
       ? 'Draft a prompt…'
       : 'Draft a prompt for ' + (target === 'both' ? 'both agents' : names[target]) + '…';
   $('#pinDraft').hidden = !mac || !hasText;
-  const active = choices.every((k) => running(p, k));
   let action, symbol;
   if (!mac) {
     [action, symbol] = hasText
@@ -242,9 +251,14 @@ function drawComposer() {
   } else if (!active) {
     [action, symbol] = [choices.length > 1 ? 'Start pair' : 'Start', 'play'];
   } else {
-    [action, symbol] = hasText ? ['Paste', 'both'] : ['Show', 'maximize'];
+    [action, symbol] = !hasText ? ['Show', 'maximize'] : lastPaste === pasteKey(p, choices) ? ['Paste again', 'both'] : ['Paste', 'both'];
   }
-  buttonLabel($('#go'), symbol, action);
+  const go = $('#go');
+  buttonLabel(go, symbol, action);
+  // With nothing to paste, the button only brings the terminals forward.
+  go.classList.toggle('primary', action !== 'Show');
+  go.classList.toggle('secondary', action === 'Show');
+  go.title = action.startsWith('Paste') ? 'Paste into ' + choices.map((k) => names[k]).join(' and ') + '. Does not press Return.' : action;
   captureUI();
   composerHeight();
 }
@@ -296,6 +310,9 @@ function composerSubmit() {
   // No return key is sent to a running agent, even when the pasted text spans lines.
   keys.forEach((k) => pasteInto(session(p, k), text));
   session(p, keys[0]).term.focus();
+  lastPaste = pasteKey(p, keys);
+  drawComposer();
+  updateActivity();
   toast('Pasted. Check the prompt and press Return in each ready terminal.', 5500);
 }
 function agentMenu(p, k) {
@@ -577,7 +594,7 @@ function liveFoot(p, k) {
     : 'Ended' + (s.exit === undefined ? '' : ' · ' + s.exit);
   foot.innerHTML =
     '<span class="state" title="Initial mode. The CLI can change its permissions during a session.">' +
-    (s.live ? '<span class="dot"></span>' : '') +
+    (s.live ? '<span class="dot" data-dot="' + p.id + ':' + k + '"></span>' : '') +
     esc(status) +
     (s.live ? ' · <span data-status="' + s.id + '"></span>' : '') +
     '</span>' +
@@ -856,24 +873,40 @@ function terminalEvent(e) {
 function activityText(s) {
   const flag = watch[s.p.id + ':' + s.k]?.flag;
   if (flag) return Floor.why(flag, Date.now(), true);
-  if (!s.live) return 'Ended' + (s.exit == null ? '' : ' · ' + s.exit);
-  return !s.last
-    ? 'Starting'
-    : (Date.now() - s.last < 2700 ? 'Output now' : 'Running') +
-        ' · ' +
-        (Date.now() - s.started < 3600000
-          ? formatLeft(Math.max(0, Math.floor((Date.now() - s.started) / 1000)))
-          : Floor.since(Date.now() - s.started));
+  // The same words as the desk on the floor, so one agent never has two states.
+  return s.live && s.pasted ? 'Pasted · press Return' : Floor.deskState(s).short;
+}
+const dotState = (s) => {
+  const key = s.p.id + ':' + s.k;
+  return watch[key]?.flag || (s.live && s.pasted) ? 'due' : s.live && Floor.deskState(s).state === 'working' ? '' : 'quiet';
+};
+// A workspace shows its most urgent agent.
+function placeDot(p) {
+  const all = [...sessionMap.values()].filter((s) => s.p === p && (s.live || watch[s.p.id + ':' + s.k]?.flag)).map(dotState);
+  return all.includes('due') ? 'due' : all.includes('') ? '' : 'quiet';
+}
+function paintDots() {
+  const set = (el, state) => {
+    el.classList.toggle('due', state === 'due');
+    el.classList.toggle('quiet', state === 'quiet');
+  };
+  for (const s of sessionMap.values()) $$('[data-dot="' + s.p.id + ':' + s.k + '"]').forEach((el) => set(el, dotState(s)));
+  for (const p of S.projects) $$('[data-place="' + p.id + '"]').forEach((el) => set(el, placeDot(p)));
 }
 function updateActivity() {
   watchAgents();
   for (const s of sessionMap.values()) {
-    $$('[data-status="' + s.id + '"]').forEach((el) => (el.textContent = activityText(s)));
+    $$('[data-status="' + s.id + '"]').forEach((el) => {
+      const text = activityText(s);
+      if (el.textContent !== text) el.textContent = text;
+      el.title = s.live ? 'Running for ' + Floor.since(Date.now() - s.started) : '';
+    });
     if (S.area === 'station') {
       const e = $('[data-peek="' + s.id + '"]', getPane(proj(), 'activity') || document);
       if (e?.getBoundingClientRect().width) e.textContent = screenText(s, 2).slice(-350);
     }
   }
+  paintDots();
   if (proj()?.visible.includes('floor')) syncFloor();
 }
 function agentReport(c = {}) {
@@ -922,25 +955,33 @@ function sessionView(el) {
         '</p></div>') +
     '<div class="activity-grid"></div></div><div class="toolfoot"><span class="state">' +
     all.filter((s) => s.live).length +
-    ' running</span><button class="mutelink">' +
+    ' running' +
+    (due.length ? ' · ' + due.length + ' to check' : '') +
+    '</span><button class="mutelink">' +
     (mac ? 'Start agents' : 'Get the Mac app') +
     '</button></div>';
   for (const s of all) {
     const item = make(
       'button',
-      { class: 'activity-tile island', 'data-focus': s.id },
+      { class: 'activity-tile island' + (due.includes(s.p.id + ':' + s.k) ? ' due' : ''), 'data-focus': s.id },
       '<span class="formrow">' +
         ico(s.k) +
         '<b>' +
         names[s.k] +
-        '</b><span class="subtext trunc">' +
-        esc(s.p.name) +
-        '</span></span>' +
+        '</b><span class="tileState"><span class="dot" data-dot="' +
+        s.p.id +
+        ':' +
+        s.k +
+        '"></span><small data-status="' +
+        s.id +
+        '"></small></span></span>' +
         '<pre data-peek="' +
         s.id +
-        '"></pre><small data-status="' +
-        s.id +
-        '"></small>'
+        '"></pre><small class="subtext">' +
+        esc(s.p.name) +
+        ' · ' +
+        Floor.mode(s.k, s) +
+        ' at launch</small>'
     );
     item.onclick = () => {
       switchWorkspace(s.p.id);

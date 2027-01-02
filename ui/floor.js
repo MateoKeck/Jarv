@@ -183,7 +183,7 @@ function buildPlane(plane, layout) {
       '" style="left:' +
       (left + right) / 2 +
       'px;top:' +
-      r.y +
+      (r.y + (floorShort ? 84 : 56)) +
       'px"><span class="stand">' +
       chip(r.hue) +
       '<b class="trunc">' +
@@ -233,6 +233,7 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   const view = $('.floorView', app);
   // Width decides too, or spread desks would shrink to fit.
   floorShort = view.clientHeight > 0 && view.clientHeight < 330 && view.clientWidth > view.clientHeight * 2.2;
+  app.classList.toggle('short', floorShort);
   const layout = floorPlan();
   floorLayout = layout;
   const desks = layout.rows.flatMap((r) => r.desks);
@@ -244,7 +245,10 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     shape = floorShape(layout);
   if (force || plane.dataset.shape !== shape) {
     // Desks moved, so aim at the picked one again.
-    if (floorPick && plane.dataset.shape !== shape) floorCam = Floor.focus(layout, floorPick);
+    if (floorPick && plane.dataset.shape !== shape) {
+      floorCam = Floor.focus(layout, floorPick);
+      floorAim = true;
+    }
     buildPlane(plane, layout);
     app.dataset.framed = '';
     plane.dataset.shape = shape;
@@ -294,7 +298,8 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   const check = $('.floorCheck', app),
     due = Floor.waiting(watch).length;
   check.hidden = !due;
-  setIn(check, due + ' to check');
+  const failed = Floor.waiting(watch).filter((f) => f.reason === 'failed').length;
+  setIn(check, due + ' to check' + (failed ? ' · ' + failed + ' failed' : ''));
   const box = $('.floorCounts', app);
   if (box.innerHTML !== counts) box.innerHTML = counts;
   $$('[data-filter]', app).forEach((b) =>
@@ -338,7 +343,7 @@ function fitRoom(app) {
     key = plane.dataset.shape + '@' + w + 'x' + h;
   if (app.dataset.fit === key) return;
   app.dataset.fit = key;
-  const bottom = 14,
+  const bottom = 34, // clears the hint
     sky = Math.max(28, Math.round(h * 0.09)); // wall kept above the back row
   room.style.bottom = bottom + 'px';
   const before = plane.style.transform;
@@ -346,7 +351,7 @@ function fitRoom(app) {
   plane.style.transform = 'rotateX(' + floorTilt + 'deg)';
   const v = view.getBoundingClientRect(),
     mid = v.left + w / 2,
-    boxes = $$('.desk .tabletop, .sign b', plane);
+    boxes = $$('.desk .monitor, .desk .tabletop', plane);
   let scale = 1;
   for (let i = 0; boxes.length && i < 5; i++) {
     room.style.transform = 'scale(' + scale + ')';
@@ -377,10 +382,15 @@ function fitRoom(app) {
   plane.style.transition = room.style.transition = '';
 }
 // A selected desk comes close, but not so close that the row behind it crosses the top edge.
+// A chosen desk comes closer, but the desks around it stay in view.
+// A small floor that is already readable doesn't move in at all, so every desk stays visible.
+const wholeFloor = (fit) => fit >= 0.72 && new Set(floorLayout?.rows.map((r) => r.y)).size <= 2;
+const closeUp = (fit) => (wholeFloor(fit) ? fit : Math.max(fit, clamp(fit * 1.3, 0.8, 1.4)));
+let floorAim = false;
 function zoomRoom(app) {
   const room = $('.room', app),
     fit = Number(app.dataset.scale || 1),
-    scale = floorPick ? Number(app.dataset.near) || Math.max(fit, 1.4) : fit;
+    scale = floorPick ? Number(app.dataset.near) || closeUp(fit) : fit;
   room.style.transform = 'scale(' + scale.toFixed(3) + ')';
   room.style.setProperty('--zoom', (scale / fit).toFixed(3));
 }
@@ -397,7 +407,7 @@ function frameDesk(app, camera) {
   const before = [room.style.transform, plane.style.transform],
     stands = new Map($$('.desk', plane).map((d) => [d.dataset.y, $('.stand', d)])),
     top = view.getBoundingClientRect().top,
-    high = Math.max(fit, 1.4);
+    high = closeUp(fit);
   const mine = $('.desk.picked', plane)?.dataset.y;
   let best = null;
   plane.style.transition = room.style.transition = 'none';
@@ -411,7 +421,7 @@ function frameDesk(app, camera) {
     // Losing the chosen row is far worse than fading another one.
     const cost = cut.length + (cut.some(([y]) => y === mine) ? 100 : 0);
     if (!best || cost < best.cost) best = { scale, cut, cost };
-    const floor = best.cost < 100 ? Math.max(fit, 1) : Math.min(fit, 1);
+    const floor = best.cost < 100 ? Math.min(high, Math.max(fit, 0.8)) : Math.min(fit, 0.8);
     if (!floorPick || !best.cost || scale - 0.08 < floor) break;
   }
   app.dataset.near = floorPick ? best.scale.toFixed(3) : '';
@@ -422,6 +432,9 @@ function frameDesk(app, camera) {
   plane.style.transition = room.style.transition = '';
 }
 function placeCamera(app) {
+  // Once after each choice. Scrolling can still walk anywhere.
+  if (floorAim && wholeFloor(Number(app.dataset.scale || 1))) floorCam.y = 0;
+  floorAim = false;
   const plane = $('.plane', app),
     camera = 'rotateX(' + floorTilt + 'deg) translate3d(' + floorCam.x + 'px,' + floorCam.y + 'px,0)';
   frameDesk(app, camera);
@@ -434,6 +447,7 @@ function floorSelect(key, { edit = true } = {}) {
   floorPick = key;
   if (key) floorUsed = true;
   floorCam = key && floorLayout ? Floor.focus(floorLayout, key) : { x: 0, y: 0 };
+  floorAim = true;
   syncFloor();
   if (key && edit) $('.inspector textarea', getPane(proj(), 'floor'))?.focus({ preventScroll: true });
 }
@@ -485,6 +499,7 @@ function drawInspector(app) {
   const box = $('.inspector', app);
   const { p, k } = floorPick ? floorDesk(floorPick) : {};
   app.classList.toggle('inspecting', !!p);
+  deskChosen();
   if (!p) {
     if (box.dataset.key) {
       box.dataset.key = '';
@@ -522,7 +537,7 @@ function drawInspector(app) {
   goal.hidden = !s?.prompt;
   if (s?.prompt) setIn($('pre', goal), s.prompt);
   const tail = $('.inspTail', box);
-  const text = floorTail(p, k) || (mac ? 'No output yet.' : '');
+  const text = floorTail(p, k) || (!mac ? '' : s && !s.live ? 'This session left no output.' : 'No output yet.');
   if (tail.textContent !== text) {
     // Follow new output unless the person scrolled up to read.
     const end = tail.dataset.stick || tail.scrollTop + tail.clientHeight >= tail.scrollHeight - 4;
@@ -643,7 +658,8 @@ function drawActions(box, p, k, live) {
             ? 'Start a login shell in this workspace folder, then paste commands.'
             : 'Review the folder and role before starting. You can run this instruction at launch.';
   }
-  end.hidden = live === 'sim' || (live === 'none' && !!go);
+  // The button beside it already starts a new session.
+  end.hidden = live === 'sim' || (live !== 'live' && !!go);
   if (live === 'live') {
     buttonLabel(end, 'stop', 'Stop session');
     end.onclick = () => attempt(() => stopDialog(p, k));

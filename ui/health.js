@@ -412,7 +412,7 @@ function drawTrend(box, history, limits) {
   // Each label reads as a whole number, or whole half hours for sleep. A level too near the target gives way to it.
   const levels = Market.ticks(lo, yTop)
     .filter((v) => y(v) > 8 && y(v) < 129 && (k !== 'sleep' || Number.isInteger(v * 2)))
-    .filter((v) => k !== 'workouts' || Number.isInteger(v));
+    .filter((v) => !['steps', 'minutes', 'energy', 'workouts'].includes(k) || Number.isInteger(v));
   let polygon = '',
     group = '',
     line = '',
@@ -455,7 +455,7 @@ function drawTrend(box, history, limits) {
     m.color +
     '" stroke="#181e24" stroke-width="2"/></svg><div class="plotLevels" aria-hidden="true">' +
     levels
-      .map((v) => '<span style="top:' + ((100 * y(v)) / 138).toFixed(2) + '%"' + (target && Math.abs(y(v) - y(target)) < 14 ? ' hidden' : '') + '>' + measurement(k, v, true) + '</span>')
+      .map((v) => '<span style="top:' + ((100 * y(v)) / 138).toFixed(2) + '%"' + (target && y(v) - y(target) > -14 && y(v) - y(target) < 29 ? ' hidden' : '') + '>' + measurement(k, v, true) + '</span>')
       .join('') +
     (target ? '<span class="targetLevel" style="top:' + ((100 * y(target)) / 138).toFixed(2) + '%">' + measurement(k, target, true) + '<small>target</small></span>' : '') +
     '</div></div>' +

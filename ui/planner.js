@@ -383,8 +383,11 @@ function studyDialog(goal = null, name = '') {
     }
     from.examReview = String(Math.min(12, review));
     // The first and last weeks can be short. With no full week between them, scale up from the days each has.
-    const sums = Object.entries(weeks),
-      full = sums.length > 2;
+    // This week's tasks may date from before today, so scale them only when no later week is left.
+    const all = Object.entries(weeks),
+      full = all.length > 2,
+      later = all.filter(([due]) => due > weekDays(today)[6]),
+      sums = !full && later.length ? later : all;
     if (sums.length)
       from.examHours = String(
         clamp(Math.max(...sums.map(([due, h]) => (full ? h : Math.round((h * 14) / studyDays(due)) / 2))), 1, 80)

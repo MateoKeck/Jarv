@@ -176,6 +176,7 @@
 .plotAxis.tenors { position: relative; display: block; height: 1.3rem; }
 .tenors span { position: absolute; transform: translateX(-50%); }
 .tenors span:first-child { transform: none; }
+@media (max-width: 470px) { .tenors span:nth-child(odd) { display: none; } }
 .oldLine { display: inline-block; width: 1.5rem; margin-right: 0.5rem; vertical-align: 0.25em; border-top: 2px dashed #b9b4ec; }
 .tickerRow:not(.termRow) { grid-template-columns: minmax(0, 1fr) minmax(0, 5rem) minmax(4.6rem, auto); }
 .plotAxis {

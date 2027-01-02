@@ -2300,6 +2300,7 @@ select option {
   color: #ffee93;
 }
 /* An agent that needs a look. Amber is used for nothing else in the sidebar. */
+.dot.quiet { background: #a9a5ad; box-shadow: none; }
 .dot.due {
   background: #ffc766;
   box-shadow: 0 0 7px #ffc76688;
@@ -2311,7 +2312,7 @@ select option {
 #agentNotices {
   position: absolute;
   z-index: 40;
-  top: calc(var(--menu) + 0.75rem);
+  top: calc(var(--menu) + var(--inset) + 3.4rem); /* below the layout controls */
   right: var(--inset);
   width: min(21rem, calc(100vw - 2rem));
 }
@@ -2340,3 +2341,14 @@ body:not(.night) .win:not(.toolbox, .running) { background-color: rgba(var(--mat
 .altspace:focus { outline: none; }
 .select:focus-visible { outline: 2px solid #ffd9a9; outline-offset: 2px; }
 #composer:has(#prompt:focus-visible) { outline: 2px solid #ffd9a9; outline-offset: 2px; }
+
+/* One status column down the sidebar. */
+.workspace-row .pick .dot { margin-left: auto; }
+.nested button > .dot { margin-left: auto; }
+.nested button > .dot + span:last-child { min-width: 1.3rem; margin: 0 0.4rem 0 0.2rem; text-align: right; }
+.tool-btn span.count.due:last-child:not(.label) { color: #ffd489; font-weight: 700; }
+/* The window in front, and the terminal that has the keyboard. */
+.win:not(.front) .traffic:not(:hover, :focus-within) button { --color: #77727c; }
+.win:not(.front) .window-title { color: var(--mute); }
+.win.front .window-title { color: var(--text); font-weight: 600; }
+.win.hasKeys { border-color: var(--accent); box-shadow: var(--rim), 0 0 0 1px var(--accent), var(--shadow); }

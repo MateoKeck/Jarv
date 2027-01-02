@@ -54,9 +54,9 @@ function studyTopics(text) {
 }
 // "A new study plan" and "study plan for tomorrow" don't name an exam.
 const studyName = (text) =>
-  /^(?:new|next|better|good|simple|detailed|daily|weekly|monthly|today|tomorrow|(?:this |next )?(?:week|month))$/i.test(text)
-    ? ''
-    : text.replace(/ (?:exam|test)$/i, '');
+  text
+    .replace(/^(?:(?:new|next|first|better|good|quick|simple|full|personal|detailed|daily|weekly|monthly|today|tomorrow|(?:this )?(?:week|month)|(?:\d+|one|two|three|four|five|six|eight|ten|twelve)[ -](?:day|week|month))(?: |$))+/i, '')
+    .replace(/ (?:exam|test)$/i, '');
 // Spread study hours over the weeks before an exam, in half hours. The exam day isn't a study day.
 // A short first or last week gets its share. Returns one entry per week and topic.
 function studyPlan({ today, exam, hours, review = 0, topics = [] }) {
@@ -971,7 +971,7 @@ function parseCommand(text, today = dayKey()) {
   // Last, so "create a task to finish my study plan" stays a task. A name holds no colon or joining word.
   if (
     (m = t.match(
-      say('(?:make|build|create|set up) (?:me )?(?:a |my )((?:(?!(?:to|about|for|of|on|my|the|from|with)\\b)[^\\s:,]+ ){1,8}?)study (?:plan|schedule)')
+      say('(?:make|build|create|set up) (?:me )?(?:an? |my )((?:(?!(?:to|about|for|of|on|my|the|from|with)\\b)[^\\s:,]+ ){1,8}?)study (?:plan|schedule)')
     ))
   )
     return action('study', studyName(m[1].trim()));

@@ -2055,3 +2055,7 @@ body:not([data-scene]) #surface {
     display: none;
   }
 }
+
+.tileState { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; white-space: nowrap; }
+.activity-tile.due { border-color: #ffc76699; background-color: #ffc76614; }
+.activity-tile:focus-visible { outline-color: #ffffffb3; outline-offset: -2px; }

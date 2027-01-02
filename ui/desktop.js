@@ -168,11 +168,9 @@ function drawNav() {
         '<span class="trunc">' +
         esc(x.name) +
         '</span>' +
-        (x !== p && Floor.waiting(watch).some((f) => f.key.startsWith(x.id + ':'))
-          ? '<span class="dot due" title="An agent here needs a look"></span>'
-          : x !== p && projectBusy(x)
-            ? '<span class="dot" title="Running session"></span>'
-            : '') +
+        (x !== p && (projectBusy(x) || Floor.waiting(watch).some((f) => f.key.startsWith(x.id + ':')))
+          ? '<span class="dot ' + placeDot(x) + '" data-place="' + x.id + '"></span>'
+          : '') +
         '</button>' +
         iconbtn('more', 'Options for ' + x.name)
     );
@@ -197,11 +195,10 @@ function drawNav() {
           '<span>' +
           names[k] +
           '</span>' +
-          (watch[p.id + ':' + k]?.flag
-            ? '<span class="dot due" title="' + esc(Floor.why(watch[p.id + ':' + k].flag)) + '"></span>'
-            : live
-            ? '<span class="dot" title="Running"></span>'
-            : '<span>' + (!visible ? '+' : k === 'claude' ? '⌥1' : k === 'codex' ? '⌥2' : '') + '</span>')
+          (live || watch[p.id + ':' + k]?.flag ? '<span class="dot ' + dotState(session(p, k)) + '" data-dot="' + p.id + ':' + k + '"></span>' : '') +
+          '<span>' +
+          (!visible && !live ? '+' : k === 'claude' ? '⌥1' : k === 'codex' ? '⌥2' : '') +
+          '</span>'
       );
       b.onclick = () => reveal(k);
       nest.append(b);
@@ -236,7 +233,7 @@ function drawNav() {
 }
 function titleLabel(p, k) {
   return agents.includes(k)
-    ? titleSlug(p) + '  —  ' + k
+    ? names[k] + '  —  ' + titleSlug(p)
     : k === 'activity' || k === 'floor'
       ? names[k]
       : p.name + '  —  ' + names[k];
@@ -266,7 +263,7 @@ function ensurePane(p, k) {
         )
         .join('') +
       '</div><div class="window-title">' +
-      ico(agents.includes(k) ? 'folder' : k) +
+      ico(k) +
       '<span class="trunc"></span></div>' +
       iconbtn('more', 'More options for ' + names[k]) +
       '</div>' +
@@ -276,7 +273,12 @@ function ensurePane(p, k) {
   );
   const header = $('.titlebar', el);
   el.addEventListener('pointerdown', () => bringForward(p, k), true);
-  el.addEventListener('focusin', () => bringForward(p, k));
+  // Plain classes. A :has() rule here makes every line of output restyle the page.
+  el.addEventListener('focusin', (e) => {
+    bringForward(p, k);
+    el.classList.toggle('hasKeys', e.target.matches('.xterm-helper-textarea'));
+  });
+  el.addEventListener('focusout', () => el.classList.remove('hasKeys'));
   on('.traffic button:first-child', () => closePane(p, k), el);
   on('.traffic button:nth-child(2)', () => hidePane(p, k, true), el);
   on('.traffic button:last-child', () => zoom(k), el);
@@ -514,7 +516,13 @@ function layout(animate = false) {
     b.setAttribute('aria-pressed', String(current === b.dataset.layout));
   });
 }
+// The shared prompt bar steps back while a desk on the floor is chosen.
+function deskChosen() {
+  const on = front(proj()) === 'floor' && !!getPane(proj(), 'floor')?.querySelector('.floorApp.inspecting');
+  document.body.classList.toggle('deskChosen', on);
+}
 function stack() {
+  deskChosen();
   const p = proj();
   p.visible.forEach((k, i) => {
     const el = getPane(p, k);

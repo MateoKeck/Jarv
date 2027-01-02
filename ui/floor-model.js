@@ -248,9 +248,10 @@ function makeFloor() {
     };
   }
 
+  // Desks to check are counted by the button beside these, so each desk counts once.
   function tally(layout) {
     const counts = { working: 0, starting: 0, quiet: 0, idle: 0, ended: 0, failed: 0 };
-    for (const row of layout.rows) for (const d of row.desks) counts[d.state]++;
+    for (const row of layout.rows) for (const d of row.desks) if (!d.attn) counts[d.state]++;
     return counts;
   }
 
@@ -292,6 +293,6 @@ function makeFloor() {
 
   return {
     submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch, armed,
-    order, deskState, plan, tally, focus, lastLine, simulated, since };
+    order, deskState, mode, plan, tally, focus, lastLine, simulated, since };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeFloor;
