@@ -292,7 +292,8 @@ function microLine(series) {
     '"/></svg>'
   );
 }
-function drawInstrument(card, tape, s) {
+// The detail panel and its dialog. `compare` overlays a second equity (rebased) when both share a source.
+function drawInstrument(card, tape, s, compare = '') {
   card.replaceChildren();
   const m = Market.move(tape, s, marketHorizon),
     rate = Market.kind(s) === 'yield',
@@ -324,41 +325,103 @@ function drawInstrument(card, tape, s) {
         marketValue(s, m.last) +
         '</strong>' +
         (Number.isFinite(m.delta)
-          ? '<b class="' + moveClass(m.delta) + '">' + signedMove(m.delta, rate ? 'bp' : '%') + '</b>'
+          ? '<b class="moveChip ' +
+            moveClass(m.delta) +
+            '">' +
+            signedMove(m.delta, rate ? 'bp' : '%') +
+            '</b>'
           : '') +
         '<span>' +
         why +
         '</span>'
     )
   );
+  const vsSpy =
+    Market.kind(s) === 'equity' && s !== 'SPY'
+      ? excess === null
+        ? '<span>SPY comparison unavailable</span>'
+        : '<span class="' + moveClass(excess) + '">' + signedMove(excess, 'pp') + '</span> vs. SPY'
+      : '';
   const out = make(
     'p',
     { class: 'snapshotDate' },
-    marketDay(m.end) +
+    'As of ' +
+      marketDay(m.end) +
       (Market.kind(s) === 'crypto' ? ' · UTC close' : '') +
-      (Market.kind(s) === 'equity' && s !== 'SPY'
-        ? ' · ' + (excess === null ? 'SPY comparison unavailable' : signedMove(excess, 'pp') + ' vs. SPY')
-        : '')
+      (vsSpy ? ' · ' + vsSpy : '')
   );
   if (Market.kind(s) === 'equity')
     out.title = 'Percentage-point difference vs. SPY over the same dates and data source.';
   card.append(out);
   const rows = tape[s].points;
+  // A second line, rebased to the first shared date, shows relative performance without a second axis.
+  let extra = {};
+  const other = tape[compare];
+  if (compare && compare !== s && Market.kind(s) === 'equity' && other?.via === tape[s].via) {
+    const theirs = new Map(other.points),
+      base = rows.find(([day]) => theirs.has(day));
+    if (base)
+      extra = {
+        overlay: rows.map(([day]) =>
+          theirs.has(day) ? (theirs.get(day) * base[1]) / theirs.get(base[0]) : NaN
+        ),
+        overlayName: compare + ' rebased to ' + marketDay(base[0]),
+      };
+  }
   pricePlot(
     card,
     rows.map(([day, n]) => [marketDay(day), n]),
     s,
-    false
+    false,
+    extra
   );
 }
-
+// Opens an instrument in a wider dialog so the chart keeps its proportions.
+function instrumentSheet(title, tape, s, compare = '') {
+  const body = sheet(title, '', [done]);
+  $('#sheet').classList.add('instrumentSheet');
+  drawInstrument(body, tape, s, compare);
+}
+// Axis ticks land on round values (1, 2, 2.5 or 5 times a power of ten) so labels read cleanly.
+function niceTicks(lo, hi, count = 4) {
+  const raw = (hi - lo) / count,
+    mag = 10 ** Math.floor(Math.log10(raw)),
+    f = raw / mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
+  const ticks = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi + step * 1e-9; t += step) ticks.push(+t.toPrecision(12));
+  const text = String(+step.toPrecision(3));
+  return { ticks, digits: text.includes('e') ? 5 : (text.split('.')[1] || '').length };
+}
+function tickText(symbol, n, digits) {
+  if (Market.kind(symbol) === 'yield') return numberText(n, Math.max(2, digits)) + '%';
+  return '$' + numberText(n, digits);
+}
 // Use evenly spaced observations. The curve uses tenors as categorical labels.
-function pricePlot(parent, labels, symbol, curve) {
+// extra.overlay: values aligned with labels, drawn dashed (a rebased benchmark or the prior curve).
+function pricePlot(parent, labels, symbol, curve, extra = {}) {
   const values = labels.map((r) => r[1]).filter(Number.isFinite);
-  if (values.length < 2)
-    return parent.append(make('p', { class: 'helptext' }, 'At least two readings are needed for a chart.'));
-  const min = Math.min(...values),
-    max = Math.max(...values),
+  // Too little to draw: a chart-sized placeholder that says why and offers the next step.
+  if (values.length < 2) {
+    const empty = make(
+      'div',
+      { class: 'plotEmpty' },
+      '<p>' +
+        (curve
+          ? 'At least two maturities on this date are needed for a curve.'
+          : 'At least two readings are needed for a chart.') +
+        '</p>' +
+        (marketDemo ? '' : '<button class="secondary">Paste readings</button>')
+    );
+    on('button', manualPrices, empty);
+    return parent.append(empty);
+  }
+  const overlay = extra.overlay || [],
+    drawn = values.concat(overlay.filter(Number.isFinite));
+  const lowest = Math.min(...values),
+    highest = Math.max(...values);
+  const min = Math.min(...drawn),
+    max = Math.max(...drawn),
     gap = Math.max((max - min) * 0.08, Math.abs(max) * 0.001, 0.000001);
   const left = 3,
     width = 594,
@@ -367,10 +430,14 @@ function pricePlot(parent, labels, symbol, curve) {
   const x = (i) => left + (width * i) / (labels.length - 1);
   const y = (v) => top + height * ((max + gap - v) / (max - min + 2 * gap));
   const point = (i, v) => x(i).toFixed(2) + ' ' + y(v).toFixed(2);
-  let d = '';
-  labels.forEach((row, i) => {
-    if (Number.isFinite(row[1])) d += (Number.isFinite(labels[i - 1]?.[1]) ? 'L' : 'M') + point(i, row[1]);
-  });
+  const trace = (list) => {
+    let path = '';
+    list.forEach((v, i) => {
+      if (Number.isFinite(v)) path += (Number.isFinite(list[i - 1]) ? 'L' : 'M') + point(i, v);
+    });
+    return path;
+  };
+  const d = trace(labels.map((r) => r[1]));
   const marks = curve
     ? labels
         .map((row, i) =>
@@ -380,35 +447,94 @@ function pricePlot(parent, labels, symbol, curve) {
         )
         .join('')
     : '';
+  // Gridlines at round values inside the plotted band (the band's edges stay clear).
+  const scale = niceTicks(min - gap, max + gap),
+    grid = scale.ticks.map((t) => [t, y(t)]).filter(([, py]) => py >= top + 4 && py <= top + height - 2);
+  const first = labels.find((r) => Number.isFinite(r[1])),
+    last = labels.findLast((r) => Number.isFinite(r[1]));
+  const windowMove =
+    Market.kind(symbol) === 'yield' ? 100 * (last[1] - first[1]) : 100 * (last[1] / first[1] - 1);
   const plot = make(
     'div',
-    { class: 'pricePlot' },
-    '<output></output><svg aria-hidden="true" viewBox="0 0 600 205" preserveAspectRatio="none">' +
+    { class: 'pricePlot' + (curve ? ' curvePlot' : '') },
+    '<output></output><div class="plotFrame"><svg aria-hidden="true" viewBox="0 0 600 205" preserveAspectRatio="none">' +
       '<defs><linearGradient id="fillQuote" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#79e2cc" stop-opacity=".30"/><stop offset="1" stop-color="#79e2cc" stop-opacity=".01"/></linearGradient></defs>' +
-      '<path d="M0 32H600M0 86H600M0 140H600M0 194H600" stroke="#cee4fd28" stroke-dasharray="3 4"/>' +
+      '<path d="' +
+      grid.map(([, g]) => 'M0 ' + g.toFixed(2) + 'H600').join('') +
+      '" stroke="#cee4fd28" stroke-dasharray="3 4"/>' +
       (!curve ? '<path fill="url(#fillQuote)" d="' + d + ' L597 198 L3 198Z"/>' : '') +
+      (overlay.length
+        ? '<path class="overlayLine" d="' +
+          trace(overlay) +
+          '" stroke-width="1.6" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" fill="none"/>' +
+          // On the curve, prior points also get open markers, so a gap in tenors still shows them.
+          (curve
+            ? overlay
+                .map((v, i) =>
+                  Number.isFinite(v)
+                    ? '<circle class="overlayMark" cx="' + x(i) + '" cy="' + y(v) + '" r="2.6"/>'
+                    : ''
+                )
+                .join('')
+            : '')
+        : '') +
       '<path d="' +
       d +
       '" stroke="#8de7d2" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" fill="none"/>' +
       marks +
       '<path class="priceCursor" stroke="#ffffff85" stroke-dasharray="4 3"/>' +
       '<circle class="selectedDot" fill="#fff" stroke="#31bea8" stroke-width="2" r="4"/></svg>' +
+      '<div class="plotTicks" aria-hidden="true">' +
+      grid
+        .map(
+          ([t, g]) =>
+            '<span style="top:' +
+            ((100 * g) / 205).toFixed(2) +
+            '%">' +
+            tickText(symbol, t, scale.digits) +
+            '</span>'
+        )
+        .join('') +
+      '</div></div>' +
       '<input type="range" min="0" step="1" aria-label="Inspect ' +
       (curve ? 'maturity' : symbol + ' prices') +
       '">' +
-      '<div class="plotAxis"><span>' +
-      esc(labels[0][0]) +
-      '</span><span>' +
-      esc(labels.at(-1)[0]) +
-      '</span></div>' +
-      '<div class="plotRange"><span>' +
-      (curve ? 'Tenors · Equal spacing' : values.length + ' observations') +
-      '</span>' +
-      '<span>Low ' +
-      marketValue(symbol, min) +
-      ' · High ' +
-      marketValue(symbol, max) +
-      '</span></div>'
+      (curve
+        ? '<div class="plotAxis tenorAxis">' +
+          labels
+            .map(
+              (r, i) => '<span style="left:' + ((100 * x(i)) / 600).toFixed(2) + '%">' + esc(r[0]) + '</span>'
+            )
+            .join('') +
+          '</div>'
+        : '<div class="plotAxis"><span>' +
+          esc(labels[0][0]) +
+          '</span><span>' +
+          esc(labels.at(-1)[0]) +
+          '</span></div>') +
+      (overlay.length
+        ? '<div class="plotLegend"><span class="keyMain">' +
+          esc(curve ? 'Latest' : symbol) +
+          '</span><span class="keyOverlay">' +
+          esc(extra.overlayName || '') +
+          '</span></div>'
+        : '') +
+      (curve
+        ? ''
+        : '<dl class="plotStats"><div><dt>Since ' +
+          esc(first[0]) +
+          '</dt><dd class="' +
+          moveClass(windowMove) +
+          '">' +
+          signedMove(windowMove, Market.kind(symbol) === 'yield' ? 'bp' : '%') +
+          '</dd></div>' +
+          '<div><dt>Low</dt><dd>' +
+          marketValue(symbol, lowest) +
+          '</dd></div><div><dt>High</dt><dd>' +
+          marketValue(symbol, highest) +
+          '</dd></div><div><dt>Readings</dt><dd>' +
+          values.length +
+          '</dd></div></dl>')
   );
   parent.append(plot);
   const input = $('input', plot),
@@ -419,7 +545,19 @@ function pricePlot(parent, labels, symbol, curve) {
   function pointAt(i) {
     const [label, n] = labels[i];
     input.value = String(i);
-    out.textContent = label + ' · ' + (Number.isFinite(n) ? marketValue(symbol, n) : 'Unavailable');
+    // Hover text adds the move from the previous reading (or from the prior curve on the curve).
+    const before = curve ? overlay[i] : labels[i - 1]?.[1];
+    const step =
+      Number.isFinite(n) && Number.isFinite(before)
+        ? Market.kind(symbol) === 'yield'
+          ? signedMove(100 * (n - before), 'bp')
+          : signedMove(100 * (n / before - 1), '%')
+        : '';
+    out.textContent =
+      label +
+      ' · ' +
+      (Number.isFinite(n) ? marketValue(symbol, n) : 'Unavailable') +
+      (step ? ' · ' + step + (curve ? ' vs. prior' : '') : '');
     input.setAttribute('aria-valuetext', out.textContent);
     cursor.setAttribute('d', 'M' + x(i) + ' 6V198');
     dot.style.display = Number.isFinite(n) ? '' : 'none';
@@ -440,6 +578,8 @@ function pricePlot(parent, labels, symbol, curve) {
   };
   pointAt(curve ? Market.rates.indexOf('US10Y') : labels.length - 1);
 }
+// Bills mature within a year, notes in 2 to 10 years, bonds in 20 or 30.
+const tenorKind = (s) => (/M$|^US1Y$/.test(s) ? 'Bill' : /^US(20|30)Y$/.test(s) ? 'Bond' : 'Note');
 function curvePage(root, state) {
   const tape = state.tape;
   const dates = Market.rates
@@ -452,37 +592,58 @@ function curvePage(root, state) {
   const chart = $('.marketChart', root),
     list = $('.symbolRows', root);
   const points = [],
+    moves = [],
     sources = new Set();
   for (const s of Market.rates) {
     const m = Market.move(tape, s, marketHorizon),
       same = !!m && m.end === latest;
+    moves.push(same ? m : null);
+    points.push([s.slice(2), same ? m.last : undefined]);
+    if (same) sources.add(m.via);
+  }
+  // Bars share one scale so the rows read as the curve's shift, tenor by tenor.
+  const widest = Math.max(0.1, ...moves.map((m) => Math.abs(m?.delta || 0)));
+  Market.rates.forEach((s, i) => {
+    const m = moves[i];
     const item = make(
       'button',
-      { class: 'termRow tickerRow' + (same ? '' : ' empty'), 'data-term': s },
-      '<b>' +
-        Market.label(s) +
-        '</b>' +
-        (same
-          ? '<span>' +
+      { class: 'termRow tickerRow' + (m ? '' : ' empty'), 'data-term': s },
+      '<span class="tenor"><b>' +
+        s.slice(2) +
+        '</b><small>' +
+        tenorKind(s) +
+        '</small></span>' +
+        (m
+          ? '<i class="shiftBar ' +
+            moveClass(m.delta) +
+            '" aria-hidden="true" style="--bar:' +
+            (Number.isFinite(m.delta) ? (50 * Math.abs(m.delta)) / widest : 0).toFixed(1) +
+            '%"></i><span class="termYield">' +
             marketValue(s, m.last) +
             '</span><span class="' +
             moveClass(m.delta) +
             '">' +
             (Number.isFinite(m.delta) ? signedMove(m.delta, 'bp') : noChange(tape, s)) +
             '</span>'
-          : '<span class="termEmpty">' + noQuote(m ? 'Not on ' + marketDay(latest) : 'No data') + '</span>')
+          : '<span class="termEmpty">' +
+            noQuote(tape[s] ? 'Not on ' + marketDay(latest) : 'No data') +
+            '</span>')
     );
-    points.push([s.slice(2), same ? m.last : undefined]);
-    if (same) sources.add(m.via);
-    item.title = same
-      ? m.via + (m.start ? ' · Change since ' + marketDay(m.start) : '')
-      : 'Unavailable at this date';
-    item.onclick = () => {
-      const body = sheet('Treasury ' + s.slice(2), '', [done]);
-      drawInstrument(body, tape, s);
-    };
+    item.title =
+      'Treasury ' +
+      s.slice(2) +
+      ' · ' +
+      (m ? m.via + (m.start ? ' · Change since ' + marketDay(m.start) : '') : 'Unavailable at this date');
+    item.onclick = () => instrumentSheet('Treasury ' + s.slice(2), tape, s);
     list.append(item);
-  }
+  });
+  list.after(
+    make(
+      'p',
+      { class: 'tenorKey' },
+      '<span><b>Bills</b> 1 year or less</span><span><b>Notes</b> 2 to 10 years</span><span><b>Bonds</b> 20 and 30 years</span>'
+    )
+  );
   if (!latest)
     return marketEmpty(
       chart,
@@ -490,17 +651,20 @@ function curvePage(root, state) {
       'Enter yields in percentage points. A value of 4.10 means 4.10%.'
     );
   const spread = Market.spread(tape, 'US2Y', 'US10Y', marketHorizon);
-  chart.append(make('p', { class: 'snapshotDate' }, marketDay(latest) + ' · ' + [...sources].join(' / ')));
+  chart.append(
+    make('p', { class: 'snapshotDate' }, 'As of ' + marketDay(latest) + ' · ' + [...sources].join(' / '))
+  );
   const pairs = spread && spread.end === latest;
   chart.append(
     make(
       'div',
       { class: 'instrumentPrice' },
       (pairs ? '<strong>' + marketValue('spread', spread.last) + '</strong>' : noQuote('No spread')) +
-        '<span>10Y − 2Y · ' +
         (pairs && spread.start
-          ? signedMove(spread.delta, 'bp') + ' since ' + marketDay(spread.start)
-          : 'Change unavailable') +
+          ? '<b class="moveChip ' + moveClass(spread.delta) + '">' + signedMove(spread.delta, 'bp') + '</b>'
+          : '') +
+        '<span>10Y − 2Y · ' +
+        (pairs && spread.start ? 'since ' + marketDay(spread.start) : 'Change unavailable') +
         '</span>'
     )
   );
@@ -512,7 +676,64 @@ function curvePage(root, state) {
         'Sources differ. Open each maturity to inspect it. The curve is hidden.'
       )
     );
-  else pricePlot(chart, points, 'US10Y', true);
+  else {
+    // The prior curve (dashed) uses one shared earlier date, so the shift is like for like.
+    const starts = moves.map((m) => m?.start).filter(Boolean);
+    const prior = starts.sort(
+      (a, b) => starts.filter((d) => d === b).length - starts.filter((d) => d === a).length
+    )[0];
+    const before = Market.rates.map((s, i) =>
+      moves[i]?.start === prior ? tape[s].points.at(-(1 + marketHorizon))[1] : NaN
+    );
+    pricePlot(
+      chart,
+      points,
+      'US10Y',
+      true,
+      prior && before.filter(Number.isFinite).length > 1
+        ? { overlay: before, overlayName: marketDay(prior) }
+        : {}
+    );
+  }
+  // Term spreads a rates desk quotes, each only when both legs share the latest date and source.
+  const legs = [
+    ['US3M', 'US10Y', '10Y − 3M'],
+    ['US5Y', 'US30Y', '30Y − 5Y'],
+  ];
+  const ten = Market.move(tape, 'US10Y', marketHorizon);
+  const cells = [
+    ten?.end === latest
+      ? [
+          '10Y yield',
+          marketValue('US10Y', ten.last),
+          Number.isFinite(ten.delta) ? signedMove(ten.delta, 'bp') : '',
+          ten.delta,
+        ]
+      : ['10Y yield', '', '', 0],
+    ...legs.map(([a, b, name]) => {
+      const p = Market.spread(tape, a, b, marketHorizon);
+      return p && p.end === latest
+        ? [name, marketValue('spread', p.last), p.start ? signedMove(p.delta, 'bp') : '', p.delta]
+        : [name, '', '', 0];
+    }),
+  ];
+  chart.append(
+    make(
+      'dl',
+      { class: 'plotStats termStats' },
+      cells
+        .map(
+          ([name, value, change, delta]) =>
+            '<div><dt>' +
+            name +
+            '</dt><dd>' +
+            (value || noQuote()) +
+            (change ? ' <small class="' + moveClass(delta) + '">' + change + '</small>' : '') +
+            '</dd></div>'
+        )
+        .join('')
+    )
+  );
   chart.append(
     make(
       'p',
@@ -531,7 +752,8 @@ function manageTickers() {
   const current = S.markets;
   const b = sheet(
     'Edit my watchlist',
-    '<label class="field"><span>US stock and ETF symbols, one per line or separated by commas</span><textarea id="tickers" class="edit" rows="5" maxlength="500" spellcheck="false"></textarea></label>' +
+    '<label class="field"><span>US stock and ETF symbols, one per line or separated by commas</span><textarea id="tickers" class="edit mono" rows="5" maxlength="500" spellcheck="false"></textarea></label>' +
+      '<div class="tickerPreview" aria-live="polite"><header><b></b><small></small></header><div class="chipRow"></div></div>' +
       '<p class="subtext">Choose up to 32 symbols, including SPY as the benchmark. For crypto use BTC-USD, ETH-USD or SOL-USD. Treasury yields are always available under Yield curve.</p>',
     [
       cancel,
@@ -575,16 +797,58 @@ function manageTickers() {
       ],
     ]
   );
-  $('#tickers', b).value = current.watch.join(', ');
+  const box = $('#tickers', b);
+  box.value = current.watch.join(', ');
+  // Preview what Review list will see: SPY first, duplicates dropped, invalid symbols flagged.
+  const preview = () => {
+    const typed = box.value
+      .toUpperCase()
+      .split(/[,\s]+/)
+      .filter(Boolean);
+    const list = [...new Set(['SPY', ...typed])];
+    const bad = list.filter((s) => !Market.tradable(s)).length;
+    $('.tickerPreview b', b).textContent = list.length + ' of 32';
+    $('.tickerPreview small', b).textContent =
+      (bad ? bad + (bad === 1 ? ' symbol to fix' : ' symbols to fix') : 'Ready to review') +
+      (list.length > 32 ? ' · ' + (list.length - 32) + ' over the limit' : '');
+    $('.tickerPreview small', b).className = bad || list.length > 32 ? 'warn' : '';
+    $('.tickerPreview .chipRow', b).innerHTML = list
+      .map((s) => {
+        const ok = Market.tradable(s),
+          added = ok && !current.watch.includes(s);
+        return (
+          '<em class="symChip' +
+          (ok ? (added ? ' added' : '') : ' bad') +
+          '" title="' +
+          esc(ok ? Market.label(s) + (added ? ' · New' : '') : 'Not a US ticker or supported crypto pair') +
+          '">' +
+          esc(s) +
+          '</em>'
+        );
+      })
+      .join('');
+    const gone = current.watch.filter((s) => !list.includes(s));
+    if (gone.length)
+      $('.tickerPreview .chipRow', b).insertAdjacentHTML(
+        'beforeend',
+        gone
+          .map((s) => '<em class="symChip removed" title="Removed with its saved prices">' + esc(s) + '</em>')
+          .join('')
+      );
+  };
+  box.oninput = preview;
+  preview();
 }
 function manualPrices() {
   const body = sheet(
     'Paste daily readings',
     '<p>Use unadjusted closing prices in US dollars. Enter par yields as a percent, such as 4.11. Use a date on each line.</p>' +
-      '<label class="field"><span>Symbol, date, value</span><textarea id="tapeInput" class="edit mono" rows="7" maxlength="200000" spellcheck="false" autofocus placeholder="SPY,YYYY-MM-DD,price&#10;US10Y,YYYY-MM-DD,yield"></textarea></label>' +
-      '<p class="subtext">Commas and tabs work. Use symbols from your watchlist or ' +
-      Market.rates.join(', ') +
-      '. Keeps up to 120 readings per symbol.</p>',
+      '<label class="field"><span>Symbol, date, value<small class="pasteCount"></small></span><textarea id="tapeInput" class="edit mono" rows="7" maxlength="200000" spellcheck="false" autofocus placeholder="SPY,YYYY-MM-DD,price&#10;US10Y,YYYY-MM-DD,yield"></textarea></label>' +
+      '<div class="pasteExample"><span>Example</span><code>SPY,2026-12-31,590.12</code><code>US10Y,2026-12-31,4.37</code></div>' +
+      '<p class="subtext">Commas and tabs work. Keeps up to 120 readings per symbol. Use symbols from your watchlist or a Treasury maturity:</p>' +
+      '<div class="chipRow">' +
+      Market.rates.map((r) => '<em class="symChip">' + r + '</em>').join('') +
+      '</div>',
     [
       cancel,
       [
@@ -617,18 +881,65 @@ function manualPrices() {
       ],
     ]
   );
+  const input = $('#tapeInput', body),
+    count = $('.pasteCount', body);
+  input.oninput = () => {
+    const lines = input.value.split(/\r?\n/).filter((l) => l.trim());
+    const names = new Set(lines.map((l) => l.split(/[,\t]/)[0].trim().toUpperCase()).filter(Boolean));
+    names.delete('SYMBOL');
+    names.delete('TICKER');
+    count.textContent = lines.length
+      ? lines.length.toLocaleString('en-US') +
+        (lines.length === 1 ? ' line · ' : ' lines · ') +
+        names.size +
+        (names.size === 1 ? ' symbol' : ' symbols')
+      : '';
+  };
 }
 function marketSources() {
+  const tape = S.markets.tape,
+    held = Object.keys(tape);
+  // Desk status at a glance: how many instruments have readings, from which sources, and how fresh.
+  const bySource = {};
+  for (const s of held) bySource[tape[s].via] = (bySource[tape[s].via] || 0) + 1;
+  const newest = held
+    .map((s) => tape[s].points.at(-1)[0])
+    .sort()
+    .at(-1);
+  const watched = S.markets.watch.filter((s) => tape[s]).length,
+    rates = Market.rates.filter((s) => tape[s]).length;
   const b = sheet(
     'Market data',
-    '<div class="island"><h3>My readings</h3><p class="helptext">Paste closing prices or percentage yields from a spreadsheet. Use a single source per symbol and check any large moves for corporate actions.</p>' +
+    '<div class="deskStatus"><div><b>' +
+      watched +
+      '<small> of ' +
+      S.markets.watch.length +
+      '</small></b><span>Watchlist with readings</span></div><div><b>' +
+      rates +
+      '<small> of 10</small></b><span>Treasury maturities</span></div><div><b>' +
+      (newest ? marketDay(newest).replace(/, \d{4}$/, '') : noQuote()) +
+      '</b><span>Newest reading</span></div></div>' +
+      (held.length
+        ? '<div class="chipRow sourceChips">' +
+          Object.entries(bySource)
+            .map(([via, n]) => '<em class="sourceTag">' + esc(via) + ' · ' + n + '</em>')
+            .join('') +
+          '</div>'
+        : '') +
+      '<div class="island"><h3>' +
+      ico('pencil') +
+      'My readings</h3><p class="helptext">Paste closing prices or percentage yields from a spreadsheet. Use a single source per symbol and check any large moves for corporate actions.</p>' +
       '<div class="buttonrow"><button id="pasteQuotes" class="primary">Paste readings</button><button id="myList" class="secondary">Edit list</button></div></div>' +
-      '<div class="island"><h3>Get daily data</h3><p class="helptext">On the Mac, request US Treasury par yields and Coinbase daily closes. Add your own Alpha Vantage key for US equities and ETFs. Nothing refreshes in the background.</p>' +
+      '<div class="island"><h3>' +
+      ico('download') +
+      'Get daily data</h3><p class="helptext">On the Mac, request US Treasury par yields and Coinbase daily closes. Add your own Alpha Vantage key for US equities and ETFs. Nothing refreshes in the background.</p>' +
       (mac
-        ? '<button id="feedSetup" class="primary">Choose sources</button>'
+        ? '<div class="buttonrow"><button id="feedSetup" class="primary">Choose sources</button></div>'
         : '<p class="subtext">Find the Mac download under Web preview.</p>') +
-      '</div><div class="buttonrow"><button class="secondary" id="outTape">Export my desk</button><button class="secondary" id="inTape">Restore desk</button></div>' +
-      '<p class="subtext">Simulations stay separate. Backups include your watchlist, readings, catalysts and call prep. Use sources you are licensed to access, store and share.</p>',
+      '</div><div class="island"><h3>' +
+      ico('shield') +
+      'Backup</h3><p class="helptext">Backups include your watchlist, readings, catalysts and call prep. Simulations stay separate.</p><div class="buttonrow"><button class="secondary" id="outTape">Export my desk</button><button class="secondary" id="inTape">Restore desk</button></div></div>' +
+      '<p class="subtext">Use sources you are licensed to access, store and share.</p>',
     [done]
   );
   on('#pasteQuotes', manualPrices, b);

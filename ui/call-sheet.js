@@ -105,6 +105,72 @@ function openSavedMarket(symbol) {
   if (symbol) marketSymbol = symbol;
   goArea('markets');
 }
+// Talking points at a glance: the same dated numbers the draft quotes, as chips above the notes.
+function callGlance(state, ranked) {
+  const tape = state.tape,
+    chips = [];
+  const chip = (name, value, cls = '', title = '') =>
+    '<span class="glanceChip"' +
+    (title ? ' title="' + esc(title) + '"' : '') +
+    '><small>' +
+    esc(name) +
+    '</small><b class="' +
+    cls +
+    '">' +
+    value +
+    '</b></span>';
+  const spy = Market.move(tape, 'SPY', marketHorizon);
+  if (spy?.start) chips.push(chip('SPY', signedMove(spy.delta, '%'), moveClass(spy.delta), spy.via));
+  const ten = Market.move(tape, 'US10Y', marketHorizon);
+  if (ten)
+    chips.push(
+      chip(
+        '10Y',
+        marketValue('US10Y', ten.last) +
+          (ten.start
+            ? ' <i class="' + moveClass(ten.delta) + '">' + signedMove(ten.delta, 'bp') + '</i>'
+            : ''),
+        '',
+        ten.via + ' · ' + marketDay(ten.end)
+      )
+    );
+  const slope = Market.spread(tape, 'US2Y', 'US10Y', marketHorizon);
+  if (slope)
+    chips.push(chip('10Y − 2Y', signedMove(slope.last, 'bp'), '', slope.via + ' · ' + marketDay(slope.end)));
+  if (ranked.length > 1) {
+    chips.push(
+      chip('Leader vs SPY', esc(ranked[0].s) + ' ' + signedMove(ranked[0].pp, 'pp'), moveClass(ranked[0].pp))
+    );
+    chips.push(
+      chip(
+        'Laggard vs SPY',
+        esc(ranked.at(-1).s) + ' ' + signedMove(ranked.at(-1).pp, 'pp'),
+        moveClass(ranked.at(-1).pp)
+      )
+    );
+  }
+  return chips.length
+    ? '<div class="callGlance" aria-label="Talking points">' + chips.join('') + '</div>'
+    : '';
+}
+// Why a ticker is missing from the comparison: no readings, other dates, or another source.
+function notCompared(state, ranked) {
+  const spy = Market.move(state.tape, 'SPY', marketHorizon);
+  const shown = new Set(ranked.map((p) => p.s));
+  return state.watch
+    .filter((s) => Market.kind(s) === 'equity' && s !== 'SPY' && !shown.has(s))
+    .map((s) => {
+      const p = Market.move(state.tape, s, marketHorizon);
+      const why = !p
+        ? 'no readings'
+        : !p.start
+          ? 'one reading'
+          : spy && p.via !== spy.via
+            ? 'other source (' + p.via + ')'
+            : 'as of ' + marketDay(p.end);
+      return [s, why];
+    });
+}
 function callPage(root, state) {
   const ranked = Market.relative(state, marketHorizon);
   const simulated = marketDemo;
@@ -116,27 +182,43 @@ function callPage(root, state) {
     ? marketDay(spy.start) + ' → ' + marketDay(spy.end) + ' · ' + spy.via
     : 'SPY change unavailable';
   root.innerHTML =
-    '<section class="marketChart panel callDraft"><header class="deskBar"><h2>Call sheet</h2><button id="practiceCall" class="primary">Practice a call</button></header>' +
+    '<section class="marketChart panel callDraft"><header class="deskBar"><h2>Call sheet</h2><button id="practiceCall" class="primary">' +
+    ico('timer') +
+    'Practice a call</button></header>' +
+    callGlance(state, ranked) +
     '<label class="field"><span>' +
     (simulated ? 'Sample · Read only' : 'Local notes · Dates stay fixed until you rebuild') +
     '</span>' +
     '<textarea id="deskNotes" class="edit" maxlength="12000" rows="11" placeholder="What moved? What might explain it? What question will you ask?"></textarea></label>' +
-    '<div class="buttonrow"><button id="newRecap" class="secondary">Build from readings</button><button class="secondary" id="copyRecap">Copy notes</button></div><p class="subtext">Check dates, sources and corporate actions before use. Keep confidential client details out of personal backups.</p></section>' +
-    '<aside class="panel marketChart"><h2>Relative to SPY</h2><p class="subtext">' +
+    '<div class="buttonrow"><button id="newRecap" class="secondary">' +
+    ico('reset') +
+    'Build from readings</button><button class="secondary" id="copyRecap">' +
+    ico('copy') +
+    'Copy notes</button><span class="stretch"></span><small class="noteCount" aria-live="off"></small></div><p class="subtext">Check dates, sources and corporate actions before use. Keep confidential client details out of personal backups.</p></section>' +
+    '<aside class="panel marketChart relativePanel"><h2>Relative to SPY</h2><p class="subtext">' +
     esc(desc) +
     '</p>' +
-    '<p class="helptext">' +
+    '<p class="relativeKey"><span>' +
     ranked.length +
     ' of ' +
     n +
-    ' tickers share both SPY dates and its source. Differences are in percentage points.</p>' +
+    ' tickers aligned with SPY</span><span>pp = percentage points</span></p>' +
     '<div class="relativeRows"></div></aside>';
-  const notes = $('#deskNotes', root);
+  const notes = $('#deskNotes', root),
+    count = $('.noteCount', root);
   notes.readOnly = simulated;
   notes.value = simulated ? draft : state.sheet;
+  const tally = () =>
+    (count.textContent = notes.value.length
+      ? notes.value.length.toLocaleString('en-US') + ' / 12,000'
+      : simulated
+        ? ''
+        : 'Empty');
+  tally();
   const commit = () => {
     state.sheet = notes.value;
     save();
+    tally();
   };
   if (!simulated) notes.oninput = commit;
   on('#practiceCall', () => practiceCall(state, simulated, marketHorizon), root);
@@ -172,17 +254,24 @@ function callPage(root, state) {
   const rows = $('.relativeRows', root);
   const upper = Math.max(0.01, ...ranked.map((p) => Math.abs(p.pp)));
   for (const { s, pp } of ranked) {
+    const own = Market.move(state.tape, s, marketHorizon);
     const row = make(
       'button',
-      { class: 'relativeQuote ' + moveClass(pp) },
-      '<b>' + esc(s) + '</b><i aria-hidden="true"></i><b>' + signedMove(pp, 'pp') + '</b>'
+      {
+        class: 'relativeQuote ' + moveClass(pp),
+        title: s + ' ' + signedMove(own.delta, '%') + ' · SPY ' + signedMove(spy.delta, '%'),
+      },
+      '<b>' +
+        esc(s) +
+        '<small>' +
+        signedMove(own.delta, '%') +
+        '</small></b><i aria-hidden="true"></i><b>' +
+        signedMove(pp, 'pp') +
+        '</b>'
     );
     const bar = $('i', row);
     bar.style.setProperty('--bar', (50 * Math.abs(pp)) / upper + '%');
-    row.onclick = () => {
-      const body = sheet(s + ' vs SPY', '', [done]);
-      drawInstrument(body, state.tape, s);
-    };
+    row.onclick = () => instrumentSheet(s + ' vs SPY', state.tape, s, 'SPY');
     rows.append(row);
   }
   if (!ranked.length)
@@ -191,6 +280,16 @@ function callPage(root, state) {
         'p',
         { class: 'subtext' },
         'Add SPY and stock closes over the same dates. Try one interval if you have fewer than six readings.'
+      )
+    );
+  const missing = notCompared(state, ranked);
+  if (missing.length && ranked.length)
+    rows.after(
+      make(
+        'p',
+        { class: 'notCompared' },
+        '<b>Not compared</b> ' +
+          missing.map(([s, why]) => esc(s) + ' <span>' + esc(why) + '</span>').join(' · ')
       )
     );
 }

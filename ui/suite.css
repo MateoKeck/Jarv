@@ -1532,6 +1532,350 @@ h3 + .text-small {
 .healthNote .ico {
   margin-right: 0.6rem;
 }
+/* Health deep views (round 4): trend reference lines, records, log, targets, import. */
+.trendPlot {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.barChart .bar {
+  opacity: 0.92;
+}
+.barChart .bar.under {
+  fill: color-mix(in srgb, var(--tone) 42%, #6f7a88);
+  opacity: 0.7;
+}
+.nowNote {
+  margin-left: 0.6rem;
+  align-self: center;
+  font-style: normal;
+  font-size: var(--t-xs);
+  font-weight: 700;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  color: var(--soft);
+  background: var(--fill-1);
+  font-variant-numeric: tabular-nums;
+}
+.nowNote:empty {
+  display: none;
+}
+.nowNote.met {
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+}
+.avgLine {
+  stroke: rgb(255 255 255 / 0.38);
+  stroke-dasharray: 2 4;
+  stroke-width: 1;
+}
+.goalLine {
+  stroke-dasharray: 6 4;
+  stroke-width: 1.2;
+  opacity: 0.85;
+}
+.refLabel {
+  position: absolute;
+  transform: translateY(-115%);
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: rgb(16 22 33 / 0.78);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.refLabel.goal {
+  right: 0;
+  color: var(--tone);
+}
+.refLabel.avg {
+  left: 0;
+  color: var(--soft);
+  font-weight: 400;
+}
+.trend .statsFoot span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+/* Records: range, summary tiles, then a table with a bar per day. */
+#sheet.recordSheet {
+  width: min(36rem, calc(100vw - 26px));
+}
+.recordHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: var(--t-sm);
+  color: var(--mute);
+}
+.recordStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.recordStats > div,
+.importStats > div {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--r-md);
+  background: var(--sunk);
+  border: 1px solid var(--fill-2);
+  min-width: 0;
+}
+.recordStats span,
+.importStats span {
+  font-size: var(--t-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mute);
+}
+.recordStats b,
+.importStats b {
+  font: 400 var(--t-lg) / 1.25 var(--head);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.recordStats b small {
+  display: block;
+  font: 400 var(--t-xs) var(--ui);
+  color: var(--mute);
+  letter-spacing: 0;
+}
+.recordStats .novalue {
+  font-size: var(--t-md);
+}
+.recordTable {
+  font-variant-numeric: tabular-nums;
+}
+.recordTable thead th {
+  position: sticky;
+  top: -0.25rem;
+  z-index: 1;
+  background: rgb(var(--material));
+  font-size: var(--t-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.recordTable .num {
+  text-align: right;
+  padding-right: 0.9rem;
+  white-space: nowrap;
+}
+.recordTable td.num small {
+  color: var(--mute);
+  font-size: var(--t-xs);
+}
+.recordTable td {
+  padding-block: 0.45rem;
+}
+.recordTable tr.missing td:first-child {
+  color: var(--mute);
+}
+.recordTable .barCell {
+  width: 38%;
+  position: relative;
+  white-space: nowrap;
+}
+.recordTable .barCell i {
+  display: inline-block;
+  vertical-align: middle;
+  height: 0.5rem;
+  border-radius: 3px;
+  background: var(--tone, var(--app));
+  opacity: 0.85;
+}
+.recordTable .barCell i.under {
+  opacity: 0.4;
+}
+.recordTable .barCell .ico {
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-left: 0.35rem;
+  vertical-align: middle;
+  color: var(--tone, var(--app));
+}
+.srcPill {
+  font-size: var(--t-2xs);
+  color: var(--soft);
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: var(--fill-1);
+  border: 1px solid var(--fill-2);
+  white-space: nowrap;
+}
+.recordTable .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* Log a day: date with its weekday, then fields grouped like a training log. */
+.logDate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+}
+.logDayName {
+  padding-bottom: 0.6rem;
+  font-size: var(--t-md);
+  color: var(--soft);
+  white-space: nowrap;
+}
+.logGroup {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.sheetBody .logGroup + .logGroup {
+  margin-top: 1rem;
+}
+.logGroup legend {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0 0.5rem;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--mute);
+}
+.logGroup legend .ico {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--app);
+}
+.logGroup .field > span:first-child::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--tone);
+  flex: none;
+}
+#sheet.logSheet {
+  width: min(38rem, calc(100vw - 26px));
+}
+.logFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.67rem;
+}
+.logGroup:nth-of-type(2) .logFields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fieldNote {
+  display: flex;
+  gap: 0.5rem;
+  min-height: 1.05rem;
+  margin-top: 0.25rem;
+  font-size: var(--t-2xs);
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.sleepRead {
+  color: var(--soft);
+}
+@media (max-width: 600px) {
+  .logGroup:nth-of-type(2) .logFields {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* Targets: each field shows how the last 30 days compare with the value being typed. */
+.sheetBody .goalRow + .goalRow {
+  margin-top: 0.9rem;
+}
+.goalRow .field > span:first-child::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.sheetBody .goalHint {
+  margin-top: 0.35rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.goalHint b {
+  color: var(--tone);
+  font-weight: 700;
+}
+/* Import: what arrives, at a glance. */
+.importStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.6fr;
+  gap: 0.5rem;
+}
+.metricChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.metricChips em {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-style: normal;
+  font-size: var(--t-xs);
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent);
+}
+.metricChips .ico {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+/* Connect: how fresh the imported data is. */
+.sheetBody .healthFresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  font-size: var(--t-sm);
+  color: var(--soft);
+}
+.healthFresh i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--mute);
+}
+.healthFresh.fresh i {
+  background: var(--ok);
+}
+.healthFresh.stale i {
+  background: var(--warn);
+}
+.healthFresh span {
+  color: var(--mute);
+}
+.healthFresh span::before {
+  content: '·';
+  margin-right: 0.55rem;
+}
+@media (max-width: 600px) {
+  .recordStats,
+  .importStats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .recordTable .barCell {
+    width: 24%;
+  }
+}
 table {
   width: 100%;
   text-align: left;

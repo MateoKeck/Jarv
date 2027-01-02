@@ -43,9 +43,11 @@ function practiceCall(state, simulated, horizon) {
   if (!usable.length) {
     sheet(
       'Practice a call',
-      '<p>Add at least ' +
+      '<div class="pitchEmpty"><span class="emptyBadge">' +
+        ico('timer') +
+        '</span><p>Add at least ' +
         (horizon + 1) +
-        ' readings for a stock or ETF to use this interval. You can also practice with fictional observations.</p>',
+        ' readings for a stock or ETF to use this interval. You can also practice with fictional observations.</p></div>',
       [cancel, ['Use simulation', () => practiceCall(Market.example(), true, horizon), 'primary']]
     );
     return;
@@ -54,8 +56,14 @@ function practiceCall(state, simulated, horizon) {
     '60-second call',
     '<div class="callChoices"><label class="field"><span>Stock or ETF</span><select class="select" id="pitchName"></select></label>' +
       '<label class="field"><span>Add comparison</span><select class="select" id="pitchPeer"></select></label></div>' +
-      (simulated ? '<p class="warn"><b>Simulation · Fictional prices</b></p>' : '') +
+      (simulated ? '<p class="simFlag">Simulation · Fictional prices</p>' : '') +
       '<p id="pitchDates" class="subtext"></p><div class="pitchMoves"></div><p id="pitchBasis" class="subtext"></p>' +
+      '<ol class="pitchSteps" aria-hidden="true">' +
+      callSteps
+        .slice(0, 3)
+        .map((step, i) => '<li><i></i><span>' + (i + 1) + ' · ' + step[0] + '</span></li>')
+        .join('') +
+      '</ol>' +
       '<div class="pitchCue"><div role="timer" aria-label="Time remaining"></div>' +
       '<div role="status"><h3></h3><p></p></div></div>' +
       '<div class="buttonrow"><button id="pitchStart" class="primary">Start practice</button><button id="pitchReset" class="secondary">Reset</button></div>' +
@@ -73,10 +81,19 @@ function practiceCall(state, simulated, horizon) {
     remaining = 60000,
     deadline,
     step;
+  const stepBars = $$('.pitchSteps li', b);
   function paint() {
     const seconds = Math.ceil(remaining / 1000);
     clock.textContent = seconds === 60 ? '1:00' : '0:' + String(seconds).padStart(2, '0');
     clock.style.setProperty('--angle', seconds * 6 + 'deg');
+    // The last ten seconds turn amber; zero reads as finished.
+    clock.dataset.phase = !seconds ? 'done' : seconds <= 10 ? 'late' : timer !== null ? 'live' : '';
+    const elapsed = 60 - remaining / 1000;
+    stepBars.forEach((li, i) => {
+      const fill = clamp((elapsed - i * 20) / 20, 0, 1);
+      li.style.setProperty('--fill', (fill * 100).toFixed(1) + '%');
+      li.classList.toggle('now', Math.min(2, Math.floor(elapsed / 20)) === i && remaining > 0);
+    });
     const next = Math.floor((60 - seconds) / 20);
     if (next !== step) {
       step = next;
@@ -89,6 +106,7 @@ function practiceCall(state, simulated, horizon) {
     clearInterval(timer);
     timer = null;
     start.textContent = !remaining ? 'Try again' : remaining < 60000 ? 'Resume' : 'Start practice';
+    paint();
   }
   function reset() {
     remaining = 60000;
@@ -111,6 +129,7 @@ function practiceCall(state, simulated, horizon) {
     deadline = performance.now() + remaining;
     start.textContent = 'Pause';
     timer = setInterval(tick, 250);
+    paint();
   };
   $('#pitchReset', b).onclick = reset;
   function display() {
@@ -121,15 +140,17 @@ function practiceCall(state, simulated, horizon) {
     const box = $('.pitchMoves', b);
     box.replaceChildren();
     for (const { label, value, unit } of facts.rows) {
-      const cell = make('div');
+      const cell = make('div', { class: value === null ? 'noMatch' : '' });
       cell.append(
         make('b', {}, esc(label)),
-        make('span', { class: moveClass(value) }, esc(signedMove(value, unit)))
+        value === null
+          ? make('span', { class: 'novalue' }, 'No match')
+          : make('span', { class: moveClass(value) }, esc(signedMove(value, unit)))
       );
       box.append(cell);
     }
     $('#pitchBasis', b).textContent =
-      (facts.rows.some((r) => r.value === null) ? 'A dash means no matching dates and source. ' : '') +
+      (facts.rows.some((r) => r.value === null) ? 'No match means the dates or source differ. ' : '') +
       'Raw price changes exclude dividends and split adjustments. Differences are in percentage points (pp).';
   }
   function compare(preferred) {

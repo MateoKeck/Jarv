@@ -34,34 +34,59 @@ function parYields(xml, month) {
 if (typeof module !== 'undefined' && module.exports) module.exports = { coinCloses };
 
 let fetchingFeeds = false;
+// A Treasury request is keyed by month (202612); people read "Dec 2026 yields".
+function feedName(symbol, kind) {
+  return kind === 'yield' && /^\d{6}$/.test(symbol)
+    ? new Date(+symbol.slice(0, 4), +symbol.slice(4) - 1, 15).toLocaleDateString('en-US', {
+        month: 'short',
+        year: 'numeric',
+      }) + ' yields'
+    : symbol;
+}
 async function selectFeeds(parent) {
   if (fetchingFeeds) throw Error('The current provider request is still finishing.');
   let key = await api('marketKey', { action: 'status' });
   if (!parent.isConnected || !$('#sheet').open) return;
   const current = S.markets;
+  // Each choice shows its newest saved date, so stale symbols are easy to pick.
+  const saved = (s) => {
+    const last = current.tape[s]?.points.at(-1)?.[0];
+    return last ? marketDay(last).replace(/, \d{4}$/, '') : 'No data';
+  };
   const choices = (kind) =>
     '<div class="feedChecks">' +
     current.watch
       .filter((s) => Market.kind(s) === kind)
       .map(
         (s) =>
-          '<label><input type="checkbox" data-feed="' +
+          '<label class="feedPick"><input type="checkbox" data-feed="' +
           s +
           '"' +
           (kind === 'crypto' ? ' checked' : '') +
-          '> ' +
+          '><span><b>' +
           s +
-          '</label>'
+          '</b><small>' +
+          saved(s) +
+          '</small></span></label>'
       )
       .join('') +
     '</div>';
+  const parDay = Market.rates
+    .map((s) => current.tape[s]?.points.at(-1)?.[0])
+    .filter(Boolean)
+    .sort()
+    .at(-1);
   const b = sheet(
     'Request daily data',
-    '<div class="island"><label><input data-feed="par" type="checkbox" checked> US Treasury · This month and last</label></div>' +
+    '<div class="island feedSource"><label class="choiceRow"><input data-feed="par" type="checkbox" checked><span><b>US Treasury par yields</b><small>This month and last · 10 maturities · ' +
+      (parDay ? 'Saved through ' + marketDay(parDay) : 'No saved yields') +
+      '</small></span></label></div>' +
       (current.watch.some((s) => Market.kind(s) === 'crypto')
-        ? '<div class="island"><h3>Coinbase · Closed UTC days</h3>' + choices('crypto') + '</div>'
+        ? '<div class="island feedSource"><h3>Coinbase <small>Closed UTC days</small></h3>' +
+          choices('crypto') +
+          '</div>'
         : '') +
-      '<div class="island"><h3>Alpha Vantage · Raw US closes</h3><p class="helptext">Each selected symbol uses one request. Check your plan and limits first.</p><div class="buttonrow"><button class="secondary" id="keySet"></button><button class="secondary" id="keyClear">Clear key</button></div>' +
+      '<div class="island feedSource" id="equityFeeds"><h3>Alpha Vantage <small>Raw US closes</small><span class="stretch"></span><button class="mutelink" id="pickAll">Select all</button></h3><p class="helptext">Each selected symbol uses one request. Check your plan and limits first.</p><div class="buttonrow"><button class="secondary" id="keySet"></button><button class="secondary" id="keyClear">Clear key</button></div>' +
       choices('equity') +
       '</div><p class="subtext">Jarv sends selected symbols to their providers. Review the returned dates before saving.</p>',
     [
@@ -89,6 +114,21 @@ async function selectFeeds(parent) {
   };
   on('#keySet', () => setKey('set'), b);
   on('#keyClear', () => setKey('clear'), b);
+  // Select all toggles the equity boxes together; each request still counts toward the plan.
+  const equities = $$('#equityFeeds [data-feed]', b),
+    pickAll = $('#pickAll', b);
+  const sync = () => (pickAll.textContent = equities.every((c) => c.checked) ? 'Select none' : 'Select all');
+  equities.forEach((c) => (c.onchange = sync));
+  on(
+    '#pickAll',
+    () => {
+      const next = !equities.every((c) => c.checked);
+      equities.forEach((c) => (c.checked = next));
+      sync();
+    },
+    b
+  );
+  pickAll.hidden = !equities.length;
   paint();
 }
 
@@ -101,7 +141,7 @@ async function fetchFeeds(selected, current) {
   );
   const b = sheet(
     'Fetching selected data',
-    '<p role="status"></p><p class="subtext">Closing this window stops remaining requests and discards results. A started request may count toward your quota.</p>',
+    '<p role="status"></p><div class="fetchBar" aria-hidden="true"><i></i></div><p class="subtext">Closing this window stops remaining requests and discards results. A started request may count toward your quota.</p>',
     [cancel]
   );
   const active = () => b.isConnected && $('#sheet').open;
@@ -114,11 +154,12 @@ async function fetchFeeds(selected, current) {
     for (const [i, [symbol, kind]] of jobs.entries()) {
       if (!active()) return;
       if (kind === 'equity' && equityFailed) {
-        errors.push(symbol + ' skipped after an equity request failed.');
+        errors.push([symbol, Market.vendor.equity, 'Skipped after an equity request failed.']);
         continue;
       }
       const via = Market.vendor[kind];
-      $('p', b).textContent = i + 1 + ' of ' + jobs.length + ' · ' + via + ' · ' + symbol;
+      $('p', b).textContent = i + 1 + ' of ' + jobs.length + ' · ' + via + ' · ' + feedName(symbol, kind);
+      $('.fetchBar i', b).style.width = ((100 * (i + 0.5)) / jobs.length).toFixed(1) + '%';
       try {
         const raw = await api('marketGet', { symbol, kind });
         if (!active()) return;
@@ -134,7 +175,7 @@ async function fetchFeeds(selected, current) {
         }
       } catch (e) {
         if (kind === 'equity') equityFailed = true;
-        errors.push(via + ' · ' + symbol + ' · ' + (e.message || e));
+        errors.push([feedName(symbol, kind), via, e.message || String(e)]);
       }
       if (kind === 'equity' && !equityFailed && i + 1 < jobs.length)
         await new Promise((resolve) => setTimeout(resolve, 1250));
@@ -145,25 +186,48 @@ async function fetchFeeds(selected, current) {
   if (!active()) return;
   const names = [...good.keys()];
   const switched = names.filter((s) => current.tape[s]?.via === 'Manual');
+  // One row per symbol: what arrived and through which date, then what failed and why.
   const lines = [...good].map(
     ([s, end]) =>
-      s +
-      ' · ' +
-      next.tape[s].via +
-      ' through ' +
-      end +
-      (end < next.tape[s].points.at(-1)[0] ? ' · newer saved date kept' : '')
+      '<li class="ok">' +
+      ico('check') +
+      '<b>' +
+      esc(s) +
+      '</b><span>' +
+      esc(next.tape[s].via) +
+      '</span><span>Through ' +
+      marketDay(end) +
+      (end < next.tape[s].points.at(-1)[0] ? '<small>Newer saved date kept</small>' : '') +
+      '</span></li>'
   );
   sheet(
     'Review daily data',
     (lines.length
-      ? '<p>Matching dates will be replaced. The latest 120 observations are kept per symbol.</p>'
+      ? '<p>' +
+        lines.length +
+        (lines.length === 1 ? ' symbol' : ' symbols') +
+        ' received. Matching dates will be replaced. The latest 120 observations are kept per symbol.</p>'
       : '<p>No observations received. Your desk is unchanged.</p>') +
       (switched.length
         ? '<p class="warn">Replaces all manual history for ' + esc(switched.join(', ')) + '.</p>'
         : '') +
-      errors.map((e) => '<p class="warn">' + esc(e) + '</p>').join('') +
-      lines.map((l) => '<p class="helptext">' + esc(l) + '</p>').join(''),
+      (lines.length || errors.length
+        ? '<ul class="feedResults">' +
+          lines.join('') +
+          errors
+            .map(
+              ([name, via, why]) =>
+                '<li class="failed"><i>!</i><b>' +
+                esc(name) +
+                '</b><span>' +
+                esc(via) +
+                '</span><span>' +
+                esc(why) +
+                '</span></li>'
+            )
+            .join('') +
+          '</ul>'
+        : ''),
     !names.length
       ? [done]
       : [

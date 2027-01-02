@@ -197,6 +197,7 @@ body[data-scene='markets'] {
   letter-spacing: -0.035em;
 }
 .pricePlot {
+  --gutter: 3.75rem;
   display: grid;
   padding-top: 1rem;
   gap: 0.54rem;
@@ -213,13 +214,14 @@ body[data-scene='markets'] {
   touch-action: pan-y;
 }
 .pricePlot input[type='range'] {
-  width: 100%;
+  width: calc(100% - var(--gutter));
   accent-color: #69d0ba;
   cursor: pointer;
 }
 .plotAxis {
-  font-size: 0.88rem;
+  font-size: var(--t-sm);
   color: #bfd0db;
+  margin-right: var(--gutter);
 }
 .plotRange {
   border-top: 1px solid #93e4ee28;
@@ -472,13 +474,6 @@ body[data-scene='markets'] {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.eventReading span {
-  color: #b2cbd8;
-  font-size: 0.87rem;
-}
-.eventReading:hover {
-  color: #a7ecd9;
-}
 .callChoices,
 .pitchMoves {
   display: grid;
@@ -526,4 +521,789 @@ body[data-scene='markets'] {
 .pitchCue h3 {
   color: #c1f7e7;
   margin-bottom: 0.34rem;
+}
+
+/* ---------- Round 4: deep pages and dialogs ---------- */
+/* Move chips: the change next to a headline value reads as a tinted pill. */
+.moveChip {
+  font: 700 var(--t-md) / 1 var(--ui);
+  padding: 0.3rem 0.5rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.06);
+  font-variant-numeric: tabular-nums;
+}
+.moveChip.rise {
+  background: rgb(145 229 186 / 0.12);
+}
+.moveChip.fall {
+  background: rgb(255 164 159 / 0.12);
+}
+.snapshotDate .rise,
+.snapshotDate .fall {
+  font-weight: 700;
+}
+/* Chart frame: plot on the left, value ticks in a right gutter (never over the line). */
+.plotFrame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--gutter);
+}
+.plotTicks {
+  position: relative;
+}
+.plotTicks span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  font-size: var(--t-2xs);
+  color: var(--mute);
+  opacity: 0.85;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.overlayLine {
+  stroke: #b7c4ff;
+  opacity: 0.85;
+}
+/* A slim scrubber: the thick default track competed with the chart. */
+.pricePlot input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 1.1rem;
+  background: transparent;
+  margin: -0.35rem 0 0;
+}
+.pricePlot input[type='range']::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 2px;
+  background: rgb(206 228 253 / 0.16);
+}
+.pricePlot input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-top: calc(-0.45rem + 1px);
+  border-radius: 50%;
+  background: #dffaf2;
+  box-shadow:
+    0 0 0 3px rgb(105 208 186 / 0.35),
+    0 1px 3px rgb(0 0 0 / 0.4);
+}
+.pricePlot input[type='range']:focus-visible {
+  outline: none;
+}
+.pricePlot input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 4px rgb(105 208 186 / 0.6),
+    0 1px 3px rgb(0 0 0 / 0.4);
+}
+/* Curve: every tenor sits under its own point. */
+.tenorAxis {
+  position: relative;
+  display: block;
+  height: 1.2rem;
+}
+.tenorAxis span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.tenorAxis span:first-child {
+  transform: none;
+}
+.tenorAxis span:last-child {
+  transform: translateX(-100%);
+}
+.plotLegend {
+  display: flex;
+  gap: 1.1rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.plotLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.plotLegend span::before {
+  content: '';
+  width: 1.1rem;
+  border-top: 2.5px solid #8de7d2;
+}
+.plotLegend .keyOverlay::before {
+  border-top: 2px dashed #b7c4ff;
+}
+/* Stats under a chart: label over value, tabular numerals, one row. */
+.plotStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.35rem 0 0;
+  padding-top: 0.8rem;
+  border-top: 1px solid #93e4ee28;
+}
+.plotStats dt {
+  font-size: var(--t-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mute);
+  margin-bottom: 0.25rem;
+}
+.plotStats dd {
+  margin: 0;
+  font: 400 var(--t-lg) / 1.25 var(--head);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.plotStats dd small {
+  font: 700 var(--t-xs) var(--ui);
+  margin-left: 0.2rem;
+}
+.plotStats dd .novalue {
+  font-size: var(--t-sm);
+}
+.termStats {
+  margin-top: 1rem;
+}
+/* The instrument dialog gets room for the chart. */
+#sheet.instrumentSheet {
+  width: min(44rem, calc(100vw - 26px));
+}
+#sheet.instrumentSheet .pricePlot svg {
+  height: clamp(9rem, 30vh, 15rem);
+}
+/* Yield curve rows: tenor and type, a shift bar, yield and change. */
+.termRow {
+  grid-template-columns: minmax(3.4rem, 1fr) minmax(2.5rem, 4.5rem) auto minmax(4.6rem, auto);
+  align-items: center;
+  padding: 0.62rem 0.7rem;
+}
+.termRow .tenor {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  text-align: left;
+}
+.termRow .tenor b {
+  font-size: var(--t-body);
+  min-width: 2.2rem;
+}
+.termRow .tenor small {
+  display: inline;
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.termYield {
+  font-weight: 700;
+}
+.shiftBar,
+.relativeQuote i {
+  position: relative;
+  height: 0.42rem;
+  border-radius: 8px;
+  background: #d9e8ff12;
+}
+.shiftBar::before,
+.relativeQuote i::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -0.2rem;
+  bottom: -0.2rem;
+  width: 1px;
+  background: rgb(255 255 255 / 0.28);
+}
+.shiftBar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  width: var(--bar);
+  background: currentColor;
+  border-radius: 8px;
+}
+.shiftBar.fall::after {
+  left: auto;
+  right: 50%;
+}
+.termRow .termEmpty {
+  grid-column: span 3;
+}
+/* Call prep: talking points above the notes. */
+.callGlance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.glanceChip {
+  flex: 1 1 6.5rem;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--r-md);
+  background: rgb(0 0 0 / 0.18);
+  border: 1px solid rgb(171 219 227 / 0.12);
+  min-width: 6.5rem;
+}
+.glanceChip small {
+  font-size: var(--t-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mute);
+}
+.glanceChip b {
+  font-size: var(--t-md);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.glanceChip i {
+  font-style: normal;
+  font-weight: 400;
+  font-size: var(--t-xs);
+  margin-left: 0.15rem;
+}
+.callDraft .buttonrow {
+  align-items: center;
+}
+.noteCount {
+  font-size: var(--t-xs);
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.relativeKey {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid #93e4ee1f;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.relativePanel .subtext {
+  margin-top: 0.2rem;
+}
+.relativeRows {
+  margin-top: 0.35rem;
+  max-height: 24rem;
+}
+.relativeQuote {
+  border-radius: var(--r-sm);
+  padding: 0.5rem 0.45rem;
+  grid-template-columns: minmax(4.5rem, 1fr) minmax(3rem, 1.4fr) minmax(4.5rem, 1fr);
+}
+.relativeQuote b:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+.relativeQuote b:first-child small {
+  font-weight: 400;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.relativeQuote b:last-child {
+  font-weight: 700;
+}
+.notCompared {
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #93e4ee1f;
+  font-size: var(--t-xs);
+  line-height: 1.6;
+  color: var(--soft);
+}
+.notCompared b {
+  color: var(--mute);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: var(--t-2xs);
+  margin-right: 0.35rem;
+}
+.notCompared span {
+  color: var(--mute);
+}
+/* Practice call: three steps that fill as the minute runs. */
+.pitchSteps {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.pitchSteps li {
+  display: grid;
+  gap: 0.4rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.pitchSteps li.now {
+  color: #c1f7e7;
+  font-weight: 700;
+}
+.pitchSteps i {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #a7ecd9 var(--fill, 0%), rgb(255 255 255 / 0.1) 0);
+}
+.pitchCue [role='timer'] {
+  font: 400 1.5rem var(--head);
+  letter-spacing: -0.03em;
+  transition: color 0.2s;
+}
+.pitchCue [role='timer'][data-phase='late'] {
+  color: var(--warn);
+  background:
+    radial-gradient(closest-side, #122631 88%, transparent 91%),
+    conic-gradient(var(--warn) var(--angle), rgb(242 207 134 / 0.14) 0);
+}
+.pitchCue [role='timer'][data-phase='done'] {
+  color: var(--mute);
+}
+.pitchCue [role='status'] p {
+  color: var(--soft);
+}
+#pitchStart {
+  min-width: 8.5rem;
+}
+.pitchMoves div span {
+  font: 400 1.45rem / 1.1 var(--head);
+  letter-spacing: -0.03em;
+}
+.pitchMoves .noMatch span {
+  font: 400 var(--t-body) / 1.6 var(--ui);
+  letter-spacing: 0;
+}
+.simFlag {
+  display: inline-flex;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  font-size: var(--t-xs) !important;
+  font-weight: 700;
+  color: #f9e5be !important;
+  background: #fbc76a14;
+  border: 1px solid #ffdc9e4d;
+}
+.pitchEmpty {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+}
+.pitchEmpty .emptyBadge {
+  flex: none;
+}
+/* Catalysts: calendar leaves, countdowns and a first line of notes. */
+.eventPanel #futureEvents,
+.eventPanel #earlierEvents {
+  display: grid;
+  align-content: start;
+}
+.eventReading {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.7rem 0.5rem;
+  border-radius: var(--r-md);
+  border-bottom: 1px solid #93e4ee1c;
+}
+.eventReading:hover:not(:disabled) {
+  color: inherit;
+  background: rgb(255 255 255 / 0.045);
+}
+.dateLeaf {
+  display: grid;
+  justify-items: center;
+  width: 3.1rem;
+  padding: 0.3rem 0 0.35rem;
+  border-radius: var(--r-md);
+  background: rgb(0 0 0 / 0.2);
+  border: 1px solid rgb(171 219 227 / 0.14);
+  line-height: 1.05;
+}
+.dateLeaf small {
+  font-size: var(--t-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--app);
+  font-weight: 700;
+}
+.dateLeaf small:last-child {
+  color: var(--mute);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.dateLeaf b {
+  font: 400 1.35rem / 1.15 var(--head);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.eventReading.past .dateLeaf {
+  opacity: 0.7;
+}
+.eventReading.past .dateLeaf small:first-child {
+  color: var(--mute);
+}
+.eventText {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.eventText > b {
+  font-size: var(--t-body);
+  color: var(--text);
+}
+.eventMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.55rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.symChip {
+  font: 700 var(--t-2xs) / 1 var(--ui);
+  letter-spacing: 0.03em;
+  font-style: normal;
+  padding: 0.25rem 0.45rem;
+  border-radius: var(--r-xs);
+  color: var(--app);
+  background: color-mix(in srgb, var(--app) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--app) 24%, transparent);
+}
+.eventReading.soon .when {
+  color: var(--warn);
+  font-weight: 700;
+}
+.inBrief {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.inBrief::before {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--ice, #afeefc);
+}
+.eventNote {
+  font-size: var(--t-xs);
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eventsEmpty {
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+  padding: 0.75rem 0.25rem;
+  color: var(--mute);
+}
+.eventsEmpty .emptyBadge {
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+}
+.eventsEmpty p {
+  font-size: var(--t-md);
+  line-height: 1.5;
+  max-width: 28rem;
+}
+.eventFoot {
+  margin-top: 0;
+  grid-column: 1 / -1;
+}
+.eventHead {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+}
+.eventHead > div {
+  display: grid;
+  gap: 0.35rem;
+}
+.eventHead b {
+  font-size: var(--t-body);
+}
+.sheetBody .eventNotes {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--r-md);
+  background: var(--sunk);
+  border: 1px solid var(--fill-2);
+  font-size: var(--t-md);
+}
+.sheetBody .eventWhen {
+  margin-top: 0.4rem;
+}
+/* Data sources: desk status, then ways in. */
+.deskStatus {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.deskStatus > div {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--r-md);
+  background: rgb(0 0 0 / 0.2);
+  border: 1px solid var(--fill-2);
+}
+.deskStatus b {
+  font: 400 var(--t-xl) / 1.2 var(--head);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.deskStatus b small {
+  font: 400 var(--t-xs) var(--ui);
+  color: var(--mute);
+  letter-spacing: 0;
+}
+.deskStatus b .novalue {
+  font-size: var(--t-md);
+}
+.deskStatus span {
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.sheetBody .chipRow {
+  margin-top: 0.55rem;
+}
+.sourceChips .sourceTag {
+  font-style: normal;
+  font-weight: 700;
+}
+.sheetBody .island h3 .ico {
+  width: 1rem;
+  height: 1rem;
+  color: var(--app);
+}
+/* Edit list preview: chips for each symbol; new in mint outline, invalid in coral, removed struck. */
+.tickerPreview header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: var(--t-sm);
+}
+.tickerPreview header small {
+  color: var(--mute);
+}
+.symChip.added {
+  background: transparent;
+  border-style: dashed;
+}
+.symChip.bad {
+  color: #ffc2b8;
+  background: rgb(255 138 125 / 0.1);
+  border-color: rgb(255 138 125 / 0.4);
+}
+.symChip.removed {
+  color: var(--mute);
+  background: transparent;
+  border-color: var(--fill-3);
+  text-decoration: line-through;
+}
+/* Paste readings: a format example and a running count. */
+.sheetBody .field > span:first-child .pasteCount {
+  margin-left: auto;
+  font-weight: 400;
+  font-size: var(--t-xs);
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.pasteExample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.pasteExample code {
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--r-xs);
+  background: var(--sunk);
+  color: var(--soft);
+}
+/* Request daily data: each symbol is a pill with its newest saved date. */
+.feedSource h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.feedSource h3 small {
+  font-weight: 400;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.feedSource h3 .mutelink {
+  font-size: var(--t-xs);
+  font-weight: 400;
+  color: var(--app);
+  padding: 0.15rem 0.35rem;
+}
+.feedSource .choiceRow span,
+.feedPick span {
+  display: grid;
+  gap: 0.1rem;
+  line-height: 1.25;
+}
+.feedSource .choiceRow small,
+.feedPick small {
+  font-size: var(--t-2xs);
+  color: var(--mute);
+}
+.feedSource .choiceRow b {
+  font-size: var(--t-body);
+}
+.feedChecks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr));
+  gap: 0.4rem;
+}
+.feedChecks .feedPick {
+  min-width: 0;
+  gap: 0.5rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: var(--r-sm);
+  background: rgb(0 0 0 / 0.15);
+  border: 1px solid var(--fill-2);
+  cursor: pointer;
+}
+.feedChecks .feedPick:has(:checked) {
+  border-color: color-mix(in srgb, var(--app) 45%, transparent);
+  background: color-mix(in srgb, var(--app) 8%, transparent);
+}
+.feedChecks input[type='checkbox'] {
+  margin: 0;
+}
+.feedPick b {
+  font-size: var(--t-sm);
+}
+.fetchBar {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--fill-2);
+  overflow: hidden;
+}
+.fetchBar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--app);
+  transition: width 0.3s var(--enter);
+}
+.feedResults {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  border-top: 1px solid var(--fill-2);
+}
+.feedResults li {
+  display: grid;
+  grid-template-columns: 1.1rem 7rem 6.2rem minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: start;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--fill-2);
+  font-size: var(--t-sm);
+  color: var(--soft);
+}
+.feedResults li > span {
+  color: var(--mute);
+}
+.feedResults li > span:last-child {
+  color: var(--soft);
+  display: grid;
+}
+.feedResults small {
+  color: var(--mute);
+  font-size: var(--t-xs);
+}
+.feedResults .ico {
+  width: 1rem;
+  color: var(--ok);
+  margin-top: 0.05rem;
+}
+.feedResults .failed i {
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--err);
+  color: #341211;
+  font: 700 var(--t-2xs) / 1 var(--ui);
+  margin-top: 0.1rem;
+}
+.feedResults .failed > span:last-child {
+  color: #ffc2b8;
+}
+@media (max-width: 600px) {
+  .deskStatus {
+    grid-template-columns: 1fr 1fr;
+  }
+  .feedResults li {
+    grid-template-columns: 1.1rem 1fr;
+  }
+  .feedResults li > span {
+    grid-column: 2;
+  }
+  .pricePlot {
+    --gutter: 3rem;
+  }
+  .termRow {
+    grid-template-columns: minmax(3rem, 1fr) auto minmax(4.2rem, auto);
+  }
+  .termRow .shiftBar {
+    display: none;
+  }
+}
+.termStats + .helptext {
+  margin-top: 0.9rem;
+}
+.tenorKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0.9rem 0.28rem 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid #93e4ee1f;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.tenorKey b {
+  color: var(--soft);
+  margin-right: 0.2rem;
+}
+.overlayMark {
+  fill: #101b28;
+  stroke: #b7c4ff;
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+/* Not enough readings to draw: a placeholder the size of a chart. */
+.plotEmpty {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  min-height: clamp(10rem, 25vh, 17.4rem);
+  margin-top: 1rem;
+  border-radius: var(--r-lg);
+  border: 1px dashed rgb(206 228 253 / 0.18);
+  color: var(--mute);
+  font-size: var(--t-md);
+  text-align: center;
+  padding: 1rem;
 }
