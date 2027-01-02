@@ -72,6 +72,8 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        // Tab reaches every button, not only text fields.
+        config.preferences.tabFocusesLinks = true
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "jarv")
         web = WKWebView(frame: rect, configuration: config)
         web.navigationDelegate = self

@@ -149,6 +149,9 @@ function removeProject(p) {
   );
 }
 function nav() {
+  keepFocus($('#side'), drawNav);
+}
+function drawNav() {
   const list = $('#workspaces'),
     p = proj();
   list.replaceChildren();
@@ -305,7 +308,11 @@ function ensurePane(p, k) {
   };
   header.onpointerdown = (e) => dragPane(e, p, k, false);
   $('.grip', el).onpointerdown = (e) => dragPane(e, p, k, true);
-  $('#canvasSpace').append(el);
+  // Tab order follows the sidebar, not the order the windows first opened.
+  const later = [...$('#canvasSpace').children].find(
+    (w) => w.dataset.project === p.id && kinds.indexOf(w.dataset.kind) > kinds.indexOf(k)
+  );
+  $('#canvasSpace').insertBefore(el, later || null);
   windows.set(paneKey(p, k), el);
   fillPane(p, k);
   return el;
@@ -314,6 +321,11 @@ function fillPane(p, k) {
   const element = getPane(p, k);
   if (!element) return;
   const inner = $('.winbody', element);
+  // A terminal decides its own focus, so a redraw can never move typing into one.
+  if (terminals.includes(k)) return drawPane(p, k, inner);
+  keepFocus(inner, () => drawPane(p, k, inner));
+}
+function drawPane(p, k, inner) {
   if (terminals.includes(k)) {
     renderAgent(p, k, inner);
     return;
@@ -347,6 +359,7 @@ function hidePane(p, k, min = false) {
     if (z && !p.zoom && p.visible.includes(z)) p.zoom = z;
   }
   if (p.id === S.current) chrome();
+  settleFocus();
   save();
 }
 function closePane(p, k) {
@@ -376,7 +389,22 @@ function reveal(k, focus = true) {
     if (session(p, k)) session(p, k).term.focus();
     else if (k === 'notes') $('.notearea', getPane(p, k)).focus();
     else if (k === 'tasks') $('.add-task input', getPane(p, k)).focus();
-  }
+    else if (k === 'prompts') $('.toolarea input', getPane(p, k)).focus();
+    else if (k === 'floor') floorFocus();
+    else {
+      // Never leave the keyboard in a terminal that this window now covers.
+      const body = $('.winbody', getPane(p, k));
+      body.tabIndex = -1;
+      ($('.activity-tile', body) || body).focus({ preventScroll: true });
+    }
+  } else leaveCovered();
+}
+// Typing must never reach a terminal that another window now covers.
+function leaveCovered() {
+  const held = document.activeElement?.closest('.win');
+  if (!held || held === getPane(proj(), proj().zoom || front(proj())) || !document.activeElement.matches('.xterm-helper-textarea')) return;
+  document.activeElement.blur();
+  settleFocus();
 }
 function zoom(k) {
   const p = proj();
@@ -385,6 +413,8 @@ function zoom(k) {
   if (!p.visible.includes(k)) reveal(k, false);
   p.zoom = p.zoom === k ? '' : k;
   chrome(true);
+  leaveCovered();
+  settleFocus();
   save();
 }
 function arrange(mode) {
@@ -404,6 +434,7 @@ function arrange(mode) {
   p.zoom = '';
   for (const k of group) delete p.rects[k];
   chrome(true);
+  settleFocus();
   save();
 }
 function geo(p, k, w, h, y) {
@@ -584,7 +615,9 @@ function toggleSidebar() {
     document.body.classList.toggle('folded', S.fold);
     layout(true);
     save();
+    if (S.fold && $('#side').contains(document.activeElement)) document.activeElement.blur();
   }
+  settleFocus();
 }
 function switchWorkspace(id) {
   if (!S.projects.some((p) => p.id === id)) return;
@@ -596,5 +629,6 @@ function switchWorkspace(id) {
   $('#prompt').value = proj().draft;
   if (S.area !== 'station') goArea('station');
   else chrome();
+  settleFocus();
   save();
 }

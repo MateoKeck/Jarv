@@ -24,6 +24,7 @@ function compose(post = null, k = 'ig') {
   studio.channel = k;
   renderCreator();
   $('#creatorSpace').scrollTop = 0;
+  settleFocus();
 }
 function renderCreator() {
   if (S.area !== 'creator') return;

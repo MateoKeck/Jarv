@@ -587,6 +587,7 @@ h3 + .text-small {
   margin-top: 0.6rem;
 }
 .askchips .thinButton {
+  background: #04101bd0;
   border-radius: 999px;
   padding: 0.25rem 0.75rem;
 }
@@ -606,6 +607,11 @@ h3 + .text-small {
   text-shadow: 0 1px 4px #0007;
   color: #d3e6ef;
   gap: 0.24rem;
+}
+.voicefoot {
+  background: #03131b84;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.6rem;
 }
 .voicefoot button,
 .voicefoot span {
@@ -705,7 +711,7 @@ h3 + .text-small {
 .dashboard .nil {
   font: 400 var(--fs-md) / 1.5 var(--ui);
   letter-spacing: 0;
-  color: var(--mute);
+  color: var(--soft);
 }
 .metcard:has(.nil) {
   min-height: 7rem;

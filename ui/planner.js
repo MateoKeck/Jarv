@@ -682,6 +682,8 @@ function energyBars(el, days, plan, select) {
         class: (d === plannerDate ? 'chosen' : '') + (value ? '' : ' no-data'),
         'data-focus': 'bar-' + d,
         title: displayDay(d) + ' · ' + (value ? value + ' of 5' : 'No rating'),
+        'aria-label': 'Energy, ' + displayDay(d) + ', ' + (value ? value + ' of 5' : 'no rating'),
+        'aria-pressed': String(d === plannerDate),
       },
       '<small>' +
         (value || '') +

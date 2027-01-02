@@ -515,7 +515,7 @@ function inspectorMarkup(p, k) {
 function bindInspector(box, p, k) {
   const key = floorKey(p, k),
     area = $('textarea', box);
-  on('.inspClose', () => floorSelect(''), box);
+  on('.inspClose', () => (floorSelect(''), floorFocus(key)), box);
   on('.copyTail', () => copy(floorTail(p, k, 60) || ' '), box);
   on('.openTerm', () => floorOpen(key), box);
   if (!area) return;

@@ -65,6 +65,7 @@ function goArea(area, page) {
   if (area === 'health') renderHealth();
   if (area === 'markets') renderMarkets();
   if (area === 'creator') renderCreator();
+  settleFocus();
   if (mac || !focusedApp) save();
 }
 function appShortcuts() {
@@ -108,7 +109,21 @@ function wallpaper() {
   if (S.area !== 'station') goArea('station');
   closeDrawer();
   endVoice();
-  document.body.classList.toggle('art-only');
+  // The windows are out of sight, so the keyboard leaves them too.
+  if (document.body.classList.toggle('art-only')) {
+    document.activeElement?.blur();
+    $('#returnDesk').focus({ preventScroll: true });
+  }
+}
+function focusPrompt() {
+  if (S.area !== 'station') goArea('station');
+  hideArt();
+  $('#prompt').focus();
+}
+function stepWorkspace(by) {
+  const at = S.projects.indexOf(proj());
+  switchWorkspace(S.projects[(at + by + S.projects.length) % S.projects.length].id);
+  toast(proj().name);
 }
 function summonJarvis() {
   if ($('#sheet').open) return toast('Finish the open dialog to switch to Jarvis.');
@@ -118,6 +133,14 @@ function summonJarvis() {
 function help() {
   const rows = [
     ['Search and jump', mod + ' K'],
+    ...(mac
+      ? [
+          ['Jump to the prompt bar', '⌘ L'],
+          ['New task', '⌘ N'],
+          ['Switch apps', '⌘ 1 – 5'],
+          ['Previous or next workspace', '⇧⌘ [  ]'],
+        ]
+      : []),
     ['Open Jarvis', mod + ' J'],
     ['Show or hide sidebar', mod + ' B'],
     ['Split agents', '⌥ 0'],
@@ -126,6 +149,7 @@ function help() {
     ['All sessions', '⌥ 3'],
     ['Agent floor', '⌥ 4'],
     ['Next agent to check', '⌥ 5'],
+    ['Confirm a dialog', '⌘ Return'],
     ['New line in shared prompt', 'Shift Return'],
     ['Restore wallpaper view', 'Esc'],
   ];
@@ -405,7 +429,7 @@ function register() {
   };
   $('#sheet').onclose = armWake;
   window.addEventListener('resize', () => {
-    closeMenu();
+    closeMenu(true);
     drawComposer();
     layout();
   });
@@ -435,6 +459,27 @@ function register() {
         closeDrawer();
         endVoice();
         e.preventDefault();
+        return;
+      }
+      if (mac && e.metaKey && !e.ctrlKey && !e.altKey) {
+        const app = !e.shiftKey && /^Digit[1-5]$/.test(e.code) && appViews[e.code.slice(-1) - 1];
+        const step = e.shiftKey && { BracketLeft: -1, BracketRight: 1 }[e.code];
+        const go = app
+          ? () => goArea(app, app === 'jarvis' ? 'command' : undefined)
+          : step
+            ? () => stepWorkspace(step)
+            : !e.shiftKey && { l: focusPrompt, n: () => taskDialog() }[e.key.toLowerCase()];
+        if (go) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu();
+          if (!e.repeat || step) attempt(go);
+          return;
+        }
+      }
+      if (!menuButton && ['ArrowDown', 'ArrowUp'].includes(e.key) && e.target.matches?.('[aria-haspopup="menu"]')) {
+        e.preventDefault();
+        e.target.click();
         return;
       }
       if ((systemMac ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey) {

@@ -31,6 +31,9 @@ function redrawnMarket(key) {
       ?.focus({ preventScroll: true });
 }
 function renderMarkets() {
+  keepFocus($('#marketSpace'), drawMarkets);
+}
+function drawMarkets() {
   if (S.area !== 'markets') return;
   const root = $('#marketSpace');
   const state = marketDemo ? Market.example() : S.markets,
@@ -61,7 +64,9 @@ function renderMarkets() {
     tabs
       .map(
         ([id, name]) =>
-          '<button class="' +
+          '<button ' +
+          (marketTab === id ? 'aria-current="page" ' : '') +
+          'class="' +
           (marketTab === id ? 'chosen' : '') +
           '" data-view="' +
           id +

@@ -194,6 +194,41 @@ window.jarvFlush = async () => {
   }
 };
 
+// Redraws replace the focused control. Find it again by name, or take its neighbor.
+const focusName = (e) =>
+  e.dataset.focus || e.dataset.keep || e.dataset.mkey || e.dataset.page || e.id ||
+  e.getAttribute('aria-label') || e.title || e.textContent.trim();
+const focusable = (root) =>
+  $$('button, input, select, textarea, a[href], [tabindex="0"]', root).filter((e) => !e.disabled);
+function keepFocus(root, draw, near = true) {
+  const old = document.activeElement,
+    held = root && old !== root && root.contains(old),
+    name = held && focusName(old),
+    at = held ? focusable(root).indexOf(old) : -1;
+  const result = draw();
+  if (!held || old.isConnected || document.activeElement !== document.body) return result;
+  const all = focusable(root);
+  const next =
+    all.find((e) => focusName(e) === name) || (near ? all[Math.min(Math.max(at, 0), all.length - 1)] : null);
+  next?.focus({ preventScroll: true });
+  return result;
+}
+// When the focused control is gone or hidden, rest on the view in front.
+// A terminal window gets focus on its frame, never its input, so a held Return types nothing.
+function settleFocus() {
+  const old = document.activeElement;
+  if ($('#sheet').open || (old !== document.body && old.getClientRects().length)) return;
+  const home =
+    S.area === 'station'
+      ? $('.winbody', getPane(proj(), proj().zoom || front(proj())) || document.createElement('i')) || $('#recover')
+      : S.area === 'jarvis' && assistantPage === 'command'
+        ? $('#asktext')
+        : $({ jarvis: '#assistantSpace', health: '#healthSpace', markets: '#marketSpace', creator: '#creatorSpace' }[S.area]);
+  if (!home) return;
+  if (!home.matches('button, input')) home.tabIndex = -1;
+  home.focus({ preventScroll: true });
+}
+
 function closeMenu(refocus = false) {
   if (menuButton) {
     menuButton.setAttribute('aria-expanded', 'false');
@@ -249,6 +284,17 @@ function menu(anchor, rows) {
       ev.stopPropagation();
       closeMenu(true);
     }
+    if (ev.key === 'Home' || ev.key === 'End') {
+      ev.preventDefault();
+      choices.at(ev.key === 'Home' ? 0 : -1)?.focus();
+    }
+    if (ev.key.length === 1 && ev.key !== ' ' && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+      ev.preventDefault();
+      const at = choices.indexOf(document.activeElement) + 1;
+      [...choices.slice(at), ...choices.slice(0, at)]
+        .find((b) => b.title.toLowerCase().startsWith(ev.key.toLowerCase()))
+        ?.focus();
+    }
     if (['ArrowUp', 'ArrowDown'].includes(ev.key)) {
       ev.preventDefault();
       const offset = ev.key === 'ArrowUp' ? choices.length - 1 : 1;
@@ -294,6 +340,13 @@ function sheet(title, html, buttons = []) {
     };
     foot.append(btn);
   }
+  // Command Return confirms. Anything destructive, or that starts an agent or a review, needs its own press.
+  box.onkeydown = (e) => {
+    if (e.key !== 'Enter' || !e.metaKey || e.repeat || e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    $('.sheetButtons .primary:not(.danger, .deliberate)', box)?.click();
+  };
   if (!box.open) box.showModal();
   // Without a field, the dialog itself takes focus, so Return never fires a button by surprise.
   box.tabIndex = -1;

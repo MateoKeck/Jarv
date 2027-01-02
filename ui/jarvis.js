@@ -290,6 +290,9 @@ function refreshAssist() {
   if (assistantPage === 'memory') memoryPage($('#memoryPage'));
 }
 function renderAssist() {
+  keepFocus($('#assistantSpace'), drawAssist, false);
+}
+function drawAssist() {
   const root = $('#assistantSpace'),
     isCommand = assistantPage === 'command';
   root.className = 'altspace ' + (isCommand ? 'command' : 'life');
@@ -303,7 +306,9 @@ function renderAssist() {
     ]
       .map(
         ([id, name, sym]) =>
-          '<button data-page="' +
+          '<button ' +
+          (assistantPage === id ? 'aria-current="page" ' : '') +
+          'data-page="' +
           id +
           '" class="' +
           (assistantPage === id ? 'chosen' : '') +
@@ -365,6 +370,9 @@ function renderAssist() {
   captureUI();
 }
 function updateDeck() {
+  keepFocus($('#deck'), drawDeck);
+}
+function drawDeck() {
   if (!$('#deck')) return;
   setText('#greeting p', greet());
   const chips = ['Brief me', Floor.waiting(watch).length ? 'Who needs me?' : 'What are my agents doing?', 'What’s next?'];
@@ -613,6 +621,10 @@ function eraseReply() {
   armWake();
 }
 function renderReply() {
+  drawReply();
+  settleFocus();
+}
+function drawReply() {
   const e = $('#answer');
   if (!e) return;
   const open = !!lastReply;

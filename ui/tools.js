@@ -99,7 +99,7 @@ function promptView(p, el) {
             '</span><span class="subtext">' +
             names[item.target] +
             '</span></button>' +
-            iconbtn('more', 'Prompt actions')
+            iconbtn('more', 'Actions for ' + item.text.slice(0, 40))
         );
         entries.append(row);
         const use = () => stageText(item.text, item.target, p);

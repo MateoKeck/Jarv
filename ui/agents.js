@@ -536,7 +536,7 @@ async function launchDialog(p, keys, draft = '', assignment = null, stay = false
           }
           chrome();
         },
-        'primary',
+        'primary deliberate',
         'play',
       ],
     ]
@@ -602,7 +602,7 @@ async function spawnTerminal(p, k, writer, prompt) {
   disposeSession(p, k);
   const id = uid();
   const term = new Terminal({
-    cursorBlink: true,
+    cursorBlink: !lessMotion(),
     scrollback: 6000,
     allowTransparency: true,
     allowProposedApi: false,

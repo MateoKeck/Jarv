@@ -57,6 +57,11 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 - **Jarvis:** "next Friday" opens the form so you pick the date. "In the morning at 7" means 7 am. Trips that span days show in day answers. Save, Edit and Cancel stay after you leave the page. A workspace called "Codex Plugins" no longer takes over "open Codex".
 - **Short windows:** desks spread sideways so labels fit at 800 x 500.
 - **Phone-setup.md:** steps to reach the Mac from your phone.
+- **Typing never reaches a terminal you can't see.** Opening a tool, zooming, minimizing, switching apps or showing the wallpaper now moves the keyboard out of a covered terminal. Before, "y" and Return could approve something behind another window.
+- **Keyboard:** Command-L prompt bar, Command-N new task, Command-1 to 5 apps, Shift-Command-[ and ] workspaces, Command-Return confirms a dialog. Dialogs that start an agent or a paid review, or delete something, still need their own press. Menus take Home, End and typed letters.
+- **Focus** stays put when a view redraws. In a sweep of up to 32 buttons in each of seven views, none lost it.
+- **Contrast:** darker avatar, chips and Jarvis footer, clearer field borders. In the day theme, windows keep at least 60% tint behind small text.
+- **Tab on the Mac:** a WebKit setting now lets Tab reach buttons. This needs a check on the real app.
 
 ## For Mateo to decide
 
@@ -64,7 +69,7 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 
 ## Next
 
-1. Keyboard-only pass over every screen, contrast measurements and reduced motion.
+1. Measure contrast again after the round 6 changes.
 2. A linked pull request list with real-looking data, and the handoff dialogs.
 3. "Am I free at 3 pm" and a partial-calendar warning (assistant item 5).
 4. Status text truncates with seven or more workspaces.

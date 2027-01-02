@@ -113,6 +113,9 @@ function sparkline(k, data) {
   );
 }
 function renderHealth() {
+  keepFocus($('#healthSpace'), drawHealth);
+}
+function drawHealth() {
   if (S.area !== 'health') return;
   const example = showSampleHealth,
     history = example ? mockHistory() : S.health;
@@ -317,6 +320,9 @@ function toggleHealthDemo() {
   renderHealth();
 }
 function trend(box, history) {
+  keepFocus(box, () => drawTrend(box, history));
+}
+function drawTrend(box, history) {
   const k = metric,
     m = metrics[k],
     dates = daysEnding(healthDate, period);
@@ -339,7 +345,9 @@ function trend(box, history) {
           n +
           '" aria-label="' +
           n +
-          ' days" class="' +
+          ' days" aria-pressed="' +
+          (period === n) +
+          '" class="' +
           (period === n ? 'chosen' : '') +
           '">' +
           n +
