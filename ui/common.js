@@ -79,7 +79,9 @@ async function attempt(action) {
     problem(e.message || String(e));
   }
 }
+let toastAt = 0;
 function toast(msg, ms = 3100) {
+  toastAt = Date.now();
   const el = $('#announcement');
   el.textContent = msg;
   clearTimeout(noticeTimer);

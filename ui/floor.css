@@ -159,8 +159,8 @@
 /* Keep every 3D layer under about 4000px wide: larger layers can fail to paint. */
 .apron {
   position: absolute;
-  left: -38%;
-  right: -38%;
+  left: max(-38%, -700px);
+  right: max(-38%, -700px);
   top: 0;
   bottom: -200px;
   background:
@@ -204,8 +204,8 @@
 }
 .wall {
   position: absolute;
-  left: -40%;
-  right: -40%;
+  left: max(-40%, -740px);
+  right: max(-40%, -740px);
   top: -240px;
   height: 240px;
   transform-origin: 50% 100%;
@@ -287,27 +287,16 @@
       )
       0 0 / 100% 92% no-repeat;
 }
-.bridge::before,
-.bridge::after {
+.bridge::before {
   content: '';
   position: absolute;
   top: 4%;
   height: 80%;
   border: 2px solid #7a2f2c;
   border-top: 0;
-}
-.bridge::before {
   left: 24%;
   right: 24%;
   border-radius: 0 0 50% 50% / 0 0 100% 100%;
-}
-.bridge::after {
-  left: -30%;
-  right: -30%;
-  border-left: 0;
-  border-right: 0;
-  border-radius: 0 0 50% 50% / 0 0 30% 30%;
-  opacity: 0;
 }
 .mullions {
   position: absolute;
@@ -425,8 +414,8 @@
 .desk.quiet {
   --state: var(--wait);
 }
-/* "check" marks any desk with output Mateo has not looked at yet. */
-.desk.check {
+/* "need" marks a desk waiting on Mateo: unread output, a paste without Return, or an exit. */
+.desk.need {
   --state: var(--warn);
 }
 .desk.failed {
@@ -828,20 +817,20 @@
   content: '\23CE';
   font-size: 14px;
 }
-.desk.ended.check {
+.desk.need-ended {
   --state: #e9e3dc;
 }
 .desk.need-ended .beacon::after {
   content: '\2713';
   font-size: 14px;
 }
-.desk.check .beacon,
-.desk.failed .beacon {
+.desk.need .beacon {
   display: grid;
   animation: floorBob 1.8s ease-in-out infinite;
 }
-.desk .bubble.has + .beacon {
-  transition: opacity 0.2s;
+/* Quiet for a minute: the lamp pulses softly. Only a need gets the beacon. */
+.desk.quiet.check .lamp {
+  animation: floorBlink 2.4s ease-in-out infinite;
 }
 .desk.picked .bubble.has + .beacon,
 .desk:hover .bubble.has + .beacon,
@@ -921,7 +910,7 @@
 .desk.quiet .plate small {
   color: #eedcb4;
 }
-.desk.check .plate small {
+.desk.need .plate small {
   color: #ffc46e;
 }
 .desk.failed .plate small {

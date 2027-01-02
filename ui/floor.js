@@ -142,7 +142,8 @@ function buildFloor(el) {
   app.addEventListener('keydown', (e) => {
     const typing = e.target.closest('textarea,input,select');
     const dir = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
-    if (!typing && dir && !e.metaKey && !e.altKey && !e.ctrlKey && floorLayout) {
+    // Only on the floor itself: header and inspector buttons keep their own arrow keys.
+    if (dir && e.target.closest('.floorView') && !e.metaKey && !e.altKey && !e.ctrlKey && floorLayout) {
       e.preventDefault();
       floorSelect(Floor.neighbor(floorLayout, floorPick, dir), false);
       $('.desk[data-key="' + floorPick + '"]', app)?.focus({ preventScroll: true });
@@ -274,12 +275,12 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
       d.k +
       ' ' +
       d.state +
-      (d.check || need ? ' check' : '') +
+      (d.check ? ' check' : '') +
       (need ? ' need need-' + need.need : '') +
       (d.key === floorPick ? ' picked' : '') +
       (floorPick && d.key !== floorPick ? ' dim' : '');
     if (b.className !== cls) b.className = cls;
-    const label = (mac ? '' : 'Sample · ') + d.label;
+    const label = (mac ? '' : 'Sample · ') + (need ? need.label : d.label);
     b.setAttribute(
       'aria-label',
       names[d.k] + ' in ' + p.name + ' · ' + label + (d.mode ? ' · ' + d.mode : '')
@@ -432,15 +433,14 @@ function drawInspector(app) {
     bindInspector(box, p, k);
     box.dataset.follow = '1';
     box.dataset.opened = String(Date.now());
-    const atEnd = (e) => e.scrollTop + e.clientHeight >= e.scrollHeight - 4;
-    const intent = () =>
-      requestAnimationFrame(() => {
-        box.dataset.follow = atEnd($('.inspTail', box)) ? '1' : '0';
-      });
-    for (const e of [$('.inspScroll', box), $('.inspTail', box)]) {
-      e.addEventListener('wheel', intent, { passive: true });
-      e.addEventListener('keyup', intent);
-    }
+    // Any scroll counts, including the scrollbar and drag-selecting: at the end, follow
+    // new output; anywhere else, stay put so the person can read.
+    const tail = $('.inspTail', box);
+    tail.addEventListener(
+      'scroll',
+      () => (box.dataset.follow = tail.scrollTop + tail.clientHeight >= tail.scrollHeight - 4 ? '1' : '0'),
+      { passive: true }
+    );
   }
   const s = mac ? session(p, k) : null;
   // A launch prompt that ran at start no longer needs to wait in the box.
@@ -467,15 +467,17 @@ function drawInspector(app) {
   if (s?.prompt) setIn($('pre', goal), s.prompt);
   const tail = $('.inspTail', box);
   const text = floorTail(p, k) || (mac ? 'No output yet.' : '');
-  if (tail.textContent !== text) tail.textContent = text;
-  // Follow the newest line unless the person scrolled up to read. Both the tail and
-  // the inspector body can overflow, and the body reflows while the panel opens.
-  if (box.dataset.follow !== '0') {
+  const changed = tail.textContent !== text,
+    opening = Date.now() - Number(box.dataset.opened) < 1500;
+  if (changed) tail.textContent = text;
+  // Follow the newest line unless the person scrolled up to read. The body reflows
+  // while the panel opens, so the first second and a half keeps following too.
+  if (box.dataset.follow !== '0' && (changed || opening)) {
     const outer = $('.inspScroll', box);
     tail.scrollTop = tail.scrollHeight;
     // On a short window the body scrolls too. While the panel opens, reveal the end of the
     // output and no more; after that the body stays where the person leaves it.
-    if (Date.now() - Number(box.dataset.opened) < 1500) {
+    if (opening) {
       const gap = tail.getBoundingClientRect().bottom - outer.getBoundingClientRect().bottom;
       if (gap > 0) outer.scrollTop += gap;
     }
@@ -715,18 +717,18 @@ function floorAsk(p, k, text) {
 // updateActivity, whether or not the floor is open. It only reads and announces.
 let floorQueue = [],
   floorNeeds = new Map(),
-  floorAnnounced = new Set(),
-  floorBase = '';
+  // The last announcement per desk. A desk is announced again only after Mateo looks.
+  floorAnnounced = new Map();
 function watching(s) {
   if (document.hidden || !document.hasFocus() || S.area !== 'station') return false;
-  // The floor shows any workspace's desk in its inspector.
+  // The floor covers the windows behind it and shows one desk in its inspector.
   if (front(proj()) === 'floor') return floorPick === s.p.id + ':' + s.k;
   const p = s.p;
   if (p !== proj()) return false;
   const pane = getPane(p, s.k);
-  if (!pane || pane.hidden || !p.visible.includes(s.k)) return false;
-  // In the split view both agents are on screen.
-  return front(p) === s.k || (!p.zoom && agents.includes(s.k) && agents.includes(front(p)));
+  if (!pane || pane.hidden || !p.visible.includes(s.k) || p.min.includes(s.k)) return false;
+  // A zoomed window covers the others; otherwise every open window is on screen.
+  return !p.zoom || p.zoom === s.k;
 }
 function attentionTick() {
   if (!mac) return;
@@ -737,23 +739,17 @@ function attentionTick() {
     now
   );
   floorNeeds = new Map(floorQueue.map((v) => [v.key, v]));
-  const fresh = floorQueue.filter((v) => !floorAnnounced.has(v.key + '@' + v.at));
-  floorAnnounced = new Set(floorQueue.map((v) => v.key + '@' + v.at));
-  if (fresh.length) {
-    const { p, k } = floorDesk(fresh[0].key);
-    const what =
-      fresh[0].need === 'failed'
-        ? 'exited with an error'
-        : fresh[0].need === 'ended'
-          ? 'ended'
-          : fresh[0].need === 'pasted'
-            ? 'has pasted text with no Return yet'
-            : 'went quiet with new output';
-    if (p) toast(names[k] + ' in ' + p.name + ' ' + what + '. Press ⌥5 to jump there.', 6000);
-  }
-  if (!floorBase || !document.title.endsWith(floorBase)) floorBase = document.title.replace(/^\(\d+\) /, '');
-  const title = Floor.badged(floorBase, floorQueue.length);
-  if (document.title !== title) document.title = title;
+  // Exits already have their own toast. Announce new output and forgotten pastes once per
+  // unseen stretch, and wait rather than cover a toast that appeared in the last 3 seconds.
+  const tag = (v) => v.need + '@' + (sessionMap.get(v.key)?.seen || 0);
+  const fresh = floorQueue.find(
+    (v) => (v.need === 'unread' || v.need === 'pasted') && floorAnnounced.get(v.key) !== tag(v)
+  );
+  if (!fresh || now - toastAt < 3000) return;
+  for (const v of floorQueue) floorAnnounced.set(v.key, tag(v));
+  const { p, k } = floorDesk(fresh.key);
+  const what = fresh.need === 'pasted' ? 'has pasted text with no Return yet' : 'went quiet with new output';
+  if (p) toast(names[k] + ' in ' + p.name + ' ' + what + '. Press ⌥5 to jump there.', 6000);
 }
 // Opens the floor on the most urgent desk. Repeating cycles through the queue.
 function floorNext() {

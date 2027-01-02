@@ -654,9 +654,12 @@ async function spawnTerminal(p, k, writer, prompt) {
       return attempt(() => api('input', { id, text, binary }));
     };
     term.onData((text) => {
-      s.seen = Date.now();
-      // A Return typed in the terminal sends any pasted text. Pastes carry \r inside brackets.
-      if (text.includes('\r') && !text.includes('\x1b[200~')) s.pasted = 0;
+      // Typing in the terminal means Mateo is looking, and acknowledges any paste there.
+      // Terminal replies to the CLI and the paste itself don't count.
+      if (Floor.userInput(text)) {
+        s.seen = Date.now();
+        s.pasted = 0;
+      }
       return write(text);
     });
     term.onBinary((text) => write(text, true));
@@ -726,7 +729,14 @@ function terminalEvent(e) {
           '. Check the CLI path. Look in Prompts for any launch draft.',
         7600
       );
-    else toast(names[s.k] + ' ended in ' + s.p.name);
+    else
+      toast(
+        names[s.k] +
+          (e.code ? ' exited with code ' + e.code + ' in ' : ' ended in ') +
+          s.p.name +
+          (watching(s) ? '.' : '. Press ⌥5 to jump there.'),
+        e.code ? 6000 : 3100
+      );
   }
 }
 function activityText(s) {

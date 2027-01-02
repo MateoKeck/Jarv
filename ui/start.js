@@ -446,7 +446,14 @@ function register() {
         if (id !== S.current) switchWorkspace(id);
         return;
       }
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-5]$/.test(e.code)) {
+      // Some layouts type brackets with Option and a digit (German ⌥5 is "["). In a text
+      // field outside the terminals, let those characters through instead of the shortcut.
+      const typesAscii =
+        /^[\x21-\x7e]$/.test(e.key) &&
+        !/\d/.test(e.key) &&
+        e.target.closest?.('textarea,input,[contenteditable]') &&
+        !e.target.classList.contains('xterm-helper-textarea');
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-5]$/.test(e.code) && !typesAscii) {
         e.preventDefault();
         e.stopPropagation();
         const key = Number(e.code.slice(-1));

@@ -77,10 +77,43 @@ test('arrow keys walk the floor spatially', () => {
   assert.equal(Floor.neighbor({ rows: [] }, '', 'up'), '');
 });
 
-test('title badge adds and replaces a count', () => {
-  assert.equal(Floor.badged('Jarv · Coding Station', 2), '(2) Jarv · Coding Station');
-  assert.equal(Floor.badged('(2) Jarv · Coding Station', 0), 'Jarv · Coding Station');
-  assert.equal(Floor.badged('(2) Jarv', 11), '(11) Jarv');
+test('typed keys count as input; terminal replies and pastes do not', () => {
+  for (const t of [
+    'a',
+    'hello',
+    '\r',
+    '\x7f',
+    '\x03',
+    '\x15',
+    '\x1b',
+    '\x1b\r',
+    '\x1bb',
+    '\x1b[A',
+    '\x1bOD',
+    '\x1b[3~',
+    '\x1b[1;5C',
+    '\x1b[Z',
+  ])
+    assert.ok(Floor.userInput(t), JSON.stringify(t));
+  for (const t of [
+    '',
+    '\x1b[200~hi\x1b[201~',
+    '\x1b[?1;2c',
+    '\x1b[>0;276;0c',
+    '\x1b[12;40R',
+    '\x1b[I',
+    '\x1b[O',
+    '\x1b]11;rgb:0000/0000/0000\x07',
+    '\x1b[8;24;80t',
+  ])
+    assert.ok(!Floor.userInput(t), JSON.stringify(t));
+});
+
+test('a paste nags only after 30 seconds with nobody looking', () => {
+  const s = { live: true, started: now - 600000, last: now - 40000, burst: now - 60000, pasted: now - 45000 };
+  assert.equal(Floor.attention({ ...s, seen: now - 1000 }, now), null);
+  assert.equal(Floor.attention({ ...s, seen: now - 31000 }, now).need, 'pasted');
+  assert.match(Floor.attention({ ...s, seen: now - 31000 }, now).label, /^Pasted 45s ago/);
 });
 
 test('Jarvis: next agent, and open/start/stop one agent in a workspace', () => {

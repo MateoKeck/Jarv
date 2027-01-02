@@ -141,7 +141,8 @@ function makeFloor() {
         ? { need: 'failed', at, label: 'Exit ' + s.exit + ' · unread' }
         : { need: 'ended', at, label: 'Ended · unread' };
     }
-    if (s.pasted && now - s.pasted >= pasteNag)
+    // A paste nags only after half a minute with nobody looking at that terminal.
+    if (s.pasted && now - Math.max(s.pasted, seen) >= pasteNag)
       return {
         need: 'pasted',
         at: s.pasted,
@@ -177,7 +178,12 @@ function makeFloor() {
     }
     return best ? best.key : key;
   }
-  const badged = (title, n) => (n > 0 ? '(' + n + ') ' : '') + String(title).replace(/^\(\d+\) /, '');
+  // Keys the person typed, as xterm reports them. Replies the terminal sends to the CLI
+  // (device attributes, cursor and focus reports, OSC colors) and bracketed pastes are not.
+  const userInput = (text) =>
+    !!text &&
+    !text.includes('\x1b[200~') &&
+    (text[0] !== '\x1b' || /^\x1b(?:$|[^[\]O]|[[O][A-DHFZ]$|\[\d+(?:;\d+)?[~A-DHF]$)/.test(text));
 
   // Deterministic timing for the labeled browser simulation. No agent runs.
   function simulated(seed, k, now = Date.now()) {
@@ -206,7 +212,7 @@ function makeFloor() {
     attention,
     queue,
     neighbor,
-    badged,
+    userInput,
   };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeFloor;
