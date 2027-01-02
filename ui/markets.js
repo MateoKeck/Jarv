@@ -270,6 +270,8 @@ function marketEmpty(root, title, text, action = marketSources, button = 'Add da
     '[data-empty="sim"]',
     () => {
       marketDemo = true;
+      // The empty state can sit in the instrument dialog; close it so the simulation shows.
+      hideSheet();
       renderMarkets();
     },
     empty

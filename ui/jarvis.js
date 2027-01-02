@@ -797,6 +797,19 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
           break;
         }
         const live = kinds.filter((k) => running(place, k));
+        // Each stop has its own confirmation, so a request for both stops one agent at a time.
+        if (live.length > 1) {
+          answer(
+            'Both agents are running in ' +
+              place.name +
+              '. Stop them one at a time: say "Stop Claude in ' +
+              place.name +
+              '" or "Stop Codex in ' +
+              place.name +
+              '".'
+          );
+          break;
+        }
         if (!live.length) {
           answer(kinds.map((k) => names[k]).join(' and ') + ' is not running in ' + place.name + '.');
           break;

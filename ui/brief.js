@@ -342,7 +342,7 @@ function exampleBrief() {
     ['calendar', 'Calendar', '1 event left'],
     ['pulls', 'GitHub', '1 of 1 open PRs'],
     ['pulse', 'Health', '17 / 30 min · Example'],
-  ].map(([icon, label, detail]) => ({ icon, label, detail, action: notice }));
+  ].map(([icon, label, detail]) => ({ icon, label, detail, action: notice, state: 'on' }));
   return { facts, sources };
 }
 
