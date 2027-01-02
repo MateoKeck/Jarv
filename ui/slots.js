@@ -31,7 +31,16 @@ function findTimes(today, now, tasks, events, minutes, onlyDay = '', posts = [])
   }
   return result;
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { findTimes };
+// What overlaps a stretch of time, and what comes next that day. Never answers "free" itself.
+function timeUse(start, end, items, dayEnd) {
+  const timed = items.filter((v) => !v.allDay).sort((a, b) => a.start - b.start);
+  return {
+    clash: timed.filter((v) => start < v.end && end > v.start),
+    next: timed.find((v) => v.start >= end && v.start < dayEnd) || null,
+    allDay: items.filter((v) => v.allDay && v.start < end && v.end > start),
+  };
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { findTimes, timeUse };
 
 const slotNames = {
   focus: 'Focus block',

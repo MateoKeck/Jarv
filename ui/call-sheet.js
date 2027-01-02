@@ -3,14 +3,17 @@
 function marketRecap(state, horizon) {
   const tape = state.tape,
     lines = ['Market observations · ' + horizon + (horizon === 1 ? ' interval' : ' intervals')];
-  const range = (p) => (p.start ? p.start + ' to ' : '') + p.end + ' · ' + p.via;
+  // Dates most readings share go in the heading. A line shows its own only when it differs.
+  const range = (p) => (p.start ? marketDay(p.start) + ' → ' : '') + marketDay(p.end) + ' · ' + p.via;
+  const dated = [];
+  const add = (text, p) => dated.push([lines.push(text) - 1, range(p)]);
   function asset(s) {
     const p = Market.move(tape, s, horizon);
     if (!p) return;
     const delta = p.start
       ? signedMove(p.delta, Market.kind(s) === 'yield' ? 'bp' : '%')
       : 'change unavailable';
-    lines.push(s + ' ' + marketValue(s, p.last) + ' (' + delta + ') · ' + range(p));
+    add(s + ' ' + marketValue(s, p.last) + ' (' + delta + ')', p);
   }
   asset('SPY');
   const ranked = Market.relative(state, horizon);
@@ -29,7 +32,7 @@ function marketRecap(state, horizon) {
   const slope = Market.spread(tape, 'US2Y', 'US10Y', horizon);
   if (slope) {
     const change = Number(slope.delta?.toFixed(1));
-    lines.push(
+    add(
       '10Y − 2Y ' +
         signedMove(slope.last, 'bp') +
         (slope.start
@@ -37,9 +40,8 @@ function marketRecap(state, horizon) {
             (change === 0
               ? 'unchanged'
               : (change > 0 ? 'steepened' : 'flattened') + ' by ' + numberText(Math.abs(change), 1) + ' bp')
-          : ' · Change unavailable') +
-        ' · ' +
-        range(slope)
+          : ' · Change unavailable'),
+      slope
     );
   }
   state.watch.filter((s) => Market.kind(s) === 'crypto').forEach(asset);
@@ -48,10 +50,15 @@ function marketRecap(state, horizon) {
       .filter((s) => tape[s])
       .slice(0, 5)
       .forEach(asset);
+  const tally = {};
+  for (const [, r] of dated) tally[r] = (tally[r] || 0) + 1;
+  const shared = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0];
+  for (const [i, r] of dated) if (r !== shared) lines[i] += ' · ' + r;
   if (lines.length === 1)
     lines.push(
       'No benchmark, stock or crypto observations to compare. Check the yield curve for individual maturities.'
     );
+  if (shared) lines.splice(1, 0, shared);
   lines.push(
     'Raw USD price changes exclude dividends and split adjustments. pp = percentage points. bp = basis points.'
   );
@@ -70,13 +77,15 @@ function marketAnswer(state, command) {
     return { message: 'Saved data · No live quotes\n\n' + marketRecap(state, 1) };
   }
   // An exact ticker always wins over a company name or crypto shorthand.
-  const symbol = symbols.includes(q)
-    ? q
-    : symbols.find(
-        (s) =>
-          (Market.label(s) !== 'US equity' && Market.label(s).toUpperCase() === q) ||
-          (Market.kind(s) === 'crypto' && s === q + '-USD')
-      );
+  const find = (q) =>
+    symbols.includes(q)
+      ? q
+      : symbols.find(
+          (s) =>
+            (Market.label(s) !== 'US equity' && Market.label(s).toUpperCase() === q) ||
+            (Market.kind(s) === 'crypto' && s === q + '-USD')
+        );
+  const symbol = find(q);
   if (!symbol) return { message: 'Try a ticker on your watchlist or a Treasury maturity such as US10Y.' };
   const p = Market.move(state.tape, symbol);
   if (!p) return { symbol, message: 'No saved readings for ' + symbol + '. Open Data sources to add them.' };
@@ -89,10 +98,12 @@ function marketAnswer(state, command) {
       : 'Only one observation. Change unavailable.',
   ];
   if (command.compare) {
-    const pp = Market.excess(state.tape, symbol, 1);
-    if (kind !== 'equity' || symbol === 'SPY') lines.push('Choose another stock or ETF to compare with SPY.');
-    else if (pp === null) lines.push('Cannot compare. Both observations must match SPY’s dates and source.');
-    else lines.push('Versus SPY · ' + signedMove(pp, 'pp') + ' (percentage points)');
+    const other = command.against ? find(command.against) : 'SPY',
+      pp = other ? Market.excess(state.tape, symbol, 1, other) : null;
+    if (!other) lines.push('Cannot compare. ' + command.against + ' isn’t on your watchlist.');
+    else if (kind !== 'equity' || Market.kind(other) !== 'equity' || symbol === other) lines.push('Choose another stock or ETF to compare with ' + other + '.');
+    else if (pp === null) lines.push('Cannot compare. Both observations must match ' + other + '’s dates and source.');
+    else lines.push('Versus ' + other + ' · ' + signedMove(pp, 'pp') + ' (percentage points)');
   }
   if (kind === 'equity') lines.push('Prices are unadjusted for splits and dividends.');
   return { symbol, message: lines.join('\n') };
@@ -104,6 +115,27 @@ function openSavedMarket(symbol) {
   marketTab = !symbol ? 'call' : Market.kind(symbol) === 'yield' ? 'curve' : 'watch';
   if (symbol) marketSymbol = symbol;
   goArea('markets');
+}
+// The numbers a call opens with, from the same saved readings as the notes.
+function keyNumbers(state, ranked) {
+  const move = (s) => Market.move(state.tape, s, marketHorizon),
+    spy = move('SPY'),
+    ten = move('US10Y'),
+    slope = Market.spread(state.tape, 'US2Y', 'US10Y', marketHorizon),
+    rows = [];
+  const put = (name, value, tone, from) => rows.push({ name, value, tone, from });
+  const source = (m) => m.via + ' · ' + marketDay(m.end);
+  if (spy?.start) put('SPY', signedMove(spy.delta, '%'), moveClass(spy.delta), source(spy));
+  if (ten) put('10Y Treasury', marketValue('US10Y', ten.last) + (ten.start ? ' ' + signedMove(ten.delta, 'bp') : ''), '', source(ten));
+  if (slope) put('10Y − 2Y', signedMove(slope.last, 'bp'), '', source(slope));
+  if (ranked.length > 1)
+    for (const [name, r] of [['Best vs SPY', ranked[0]], ['Worst vs SPY', ranked.at(-1)]])
+      put(name, r.s + ' ' + signedMove(r.pp, 'pp'), moveClass(r.pp), source(move(r.s)));
+  return rows.length
+    ? '<dl class="keyNumbers">' +
+        rows.map((r) => '<div title="' + esc(r.from) + '"><dt>' + r.name + '</dt><dd class="' + r.tone + '">' + esc(r.value) + '</dd></div>').join('') +
+        '</dl>'
+    : '';
 }
 function callPage(root, state) {
   const ranked = Market.relative(state, marketHorizon);
@@ -117,6 +149,7 @@ function callPage(root, state) {
     : 'SPY change unavailable';
   root.innerHTML =
     '<section class="marketChart panel callDraft"><header class="deskBar"><h2>Call sheet</h2><button id="practiceCall" class="primary">Practice a call</button></header>' +
+    keyNumbers(state, ranked) +
     '<label class="field"><span>' +
     (simulated ? 'Sample · Read only' : 'Local notes · Dates stay fixed until you rebuild') +
     '</span>' +
@@ -125,11 +158,9 @@ function callPage(root, state) {
     '<aside class="panel marketChart"><h2>Relative to SPY</h2><p class="subtext">' +
     esc(desc) +
     '</p>' +
-    '<p class="helptext">' +
-    ranked.length +
-    ' of ' +
-    n +
-    ' tickers share both SPY dates and its source. Differences are in percentage points.</p>' +
+    (ranked.length
+      ? '<p class="helptext">' + ranked.length + ' of ' + n + ' tickers share both SPY dates and its source. Differences are in percentage points.</p>'
+      : '') +
     '<div class="relativeRows"></div></aside>';
   const notes = $('#deskNotes', root);
   notes.readOnly = simulated;

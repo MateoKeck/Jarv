@@ -103,7 +103,7 @@ static void expect(int fd, const char *needle) {
 // Also exercise quitting while that final output is still unread.
 static void delayed_reader(int quitting) {
     int fd, status = -1;
-    int pid = jarv_spawn("claude", "/bin/echo", "/", 0, "last_line", envp, 24, 80, &fd);
+    int pid = jarv_spawn("claude", "/bin/echo", "/", 0, 0, "last_line", envp, 24, 80, &fd);
     assert(pid > 1);
     JarvChild child = {.pid = pid, .master = fd};
     alarm(12); // Bound the blocking wait in case tty shutdown regresses.
@@ -129,7 +129,7 @@ static void delayed_reader(int quitting) {
 
 static void run(const char *file, const char *agent, int editor, const char *mode, int cancel) {
     int fd, status;
-    int pid = jarv_spawn(agent, file, "/", editor, text, envp, 24, 80, &fd);
+    int pid = jarv_spawn(agent, file, "/", editor, 0, text, envp, 24, 80, &fd);
     assert(pid > 1);
     assert(fcntl(fd, F_GETFL) & O_NONBLOCK);
     assert(fcntl(fd, F_GETFD) & FD_CLOEXEC);
@@ -154,7 +154,7 @@ static void stop_group(const char *file, const char *behavior, int quitting) {
     int fd, status, marker[2];
     // The CLI and its worker inherit the write end. EOF proves both closed it.
     assert(pipe(marker) == 0);
-    int pid = jarv_spawn("codex", file, "/", 0, behavior, envp, 24, 80, &fd);
+    int pid = jarv_spawn("codex", file, "/", 0, 0, behavior, envp, 24, 80, &fd);
     assert(pid > 1);
     close(marker[1]);
     JarvChild child = {.pid = pid, .master = fd};
@@ -185,22 +185,32 @@ int main(int argc, char *argv[]) {
     if (argc != 1) return echo_arguments(argc, argv);
     int fd, status;
     const char *file = argv[0]; // check.sh passes an absolute path.
-    assert(jarv_spawn("nope", file, "/", 0, "", envp, 24, 80, &fd) == -1);
-    assert(jarv_spawn("codex", "codex", "/", 0, "", envp, 24, 80, &fd) == -1);
-    assert(jarv_spawn("aux", "/bin/zsh", "/", 0, "input", envp, 24, 80, &fd) == -1);
-    assert(jarv_spawn("shell", file, "/", 0, "", envp, 24, 80, &fd) == -1);
-    assert(jarv_spawn("claude", file, "/", 0, "\r", envp, 24, 80, &fd) == -1);
-    assert(jarv_spawn("claude", file, "/", 0, "\x1b[H", envp, 24, 80, &fd) == -1);
-    assert(jarv_spawn("codex", file, "/", 0, "", envp, 0, -42, &fd) == -1);
-    assert(jarv_spawn("coderabbit", file, "/", 1, "", envp, 24, 80, &fd) == -1);
-    assert(jarv_spawn("coderabbit", file, "/", 0, "input", envp, 24, 80, &fd) == -1);
-    int reviewer = jarv_spawn("coderabbit", "/bin/echo", "/", 0, "", envp, 24, 80, &fd);
+    assert(jarv_spawn("nope", file, "/", 0, 0, "", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("codex", "codex", "/", 0, 0, "", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("aux", "/bin/zsh", "/", 0, 0, "input", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("shell", file, "/", 0, 0, "", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("claude", file, "/", 0, 0, "\r", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("claude", file, "/", 0, 0, "\x1b[H", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("codex", file, "/", 0, 0, "", envp, 0, -42, &fd) == -1);
+    assert(jarv_spawn("coderabbit", file, "/", 1, 0, "", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("coderabbit", file, "/", 0, 0, "input", envp, 24, 80, &fd) == -1);
+    // Continuing is Claude Code only, in review mode, without a prompt.
+    assert(jarv_spawn("codex", file, "/", 0, 1, "", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("claude", file, "/", 1, 1, "", envp, 24, 80, &fd) == -1);
+    assert(jarv_spawn("claude", file, "/", 0, 1, "hi", envp, 24, 80, &fd) == -1);
+    int again = jarv_spawn("claude", "/bin/echo", "/", 0, 1, "", envp, 24, 80, &fd);
+    assert(again > 1);
+    expect(fd, "--permission-mode plan --continue");
+    JarvChild resumed = {.pid = again, .master = fd};
+    assert(jarv_reap(&resumed, &status, 1) == 1 && status == 0);
+    close(fd);
+    int reviewer = jarv_spawn("coderabbit", "/bin/echo", "/", 0, 0, "", envp, 24, 80, &fd);
     assert(reviewer > 1);
     expect(fd, "review --uncommitted");
     JarvChild review = {.pid = reviewer, .master = fd};
     assert(jarv_reap(&review, &status, 1) == 1 && !status);
     close(fd);
-    int pid = jarv_spawn("codex", "/missing-cli", "/", 0, "", envp, 24, 80, &fd);
+    int pid = jarv_spawn("codex", "/missing-cli", "/", 0, 0, "", envp, 24, 80, &fd);
     JarvChild missing = {.pid = pid, .master = fd};
     assert(pid > 1);
     expect(fd, "Unable to start here.");

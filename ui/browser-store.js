@@ -7,7 +7,7 @@ const desktopSections = {
   Health: ['health', 'goals'],
   'Market Desk': ['markets'],
   'Creator Studio': ['posts'],
-  Settings: ['name', 'night', 'fold', 'opacity', 'font', 'duration', 'voice'],
+  Settings: ['name', 'night', 'fold', 'opacity', 'font', 'text', 'duration', 'agentNotices', 'voice'],
 };
 function reconcileTabs(baseline, local, disk, focused) {
   const assign = [],
@@ -26,7 +26,17 @@ function reconcileTabs(baseline, local, disk, focused) {
   }
   return { assign, stale, conflicts };
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { reconcileTabs, desktopSections };
+// Finished focus sessions are counted without an edit, so they add up across tabs
+// and never make two planners conflict.
+function mergeFocus(base = {}, here = {}, disk = {}) {
+  const out = {};
+  for (const day of new Set([...Object.keys(disk), ...Object.keys(here)])) {
+    const n = Math.min(1440, (disk[day] || 0) + (here[day] || 0) - (base[day] || 0));
+    if (n > 0) out[day] = n;
+  }
+  return out;
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { reconcileTabs, mergeFocus, desktopSections };
 
 let tabStale = [],
   sharedSnapshot = '',
@@ -71,7 +81,10 @@ function compareDisk(raw) {
   const disk = JSON.parse(raw);
   if (disk.restoreId !== restoreId)
     throw Error('A backup was restored in another tab. Saving is paused here. Back up any edits, then reload.');
-  const change = reconcileTabs(readState(JSON.parse(lastData)), readState(S), readState(disk), focusedApp);
+  const views = [JSON.parse(lastData), S, disk].map((v) => readState(v)),
+    focus = mergeFocus(...views.map((v) => v.plan.focus));
+  for (const v of views) delete v.plan.focus;
+  const change = reconcileTabs(...views, focusedApp);
   if (change.conflicts.length)
     throw Error(
       'Two tabs edited ' +
@@ -80,7 +93,8 @@ function compareDisk(raw) {
     );
   // Keep unknown top-level fields for forward compatibility.
   for (const key of change.assign) disk[key] = S[key];
-  return { ...change, merged: disk };
+  disk.plan = { ...disk.plan, focus };
+  return { ...change, merged: disk, focus };
 }
 function inspectBrowserCopy() {
   try {
@@ -96,6 +110,7 @@ function saveBrowserCopy() {
   if (storageLocked) return false;
   const raw = localStorage.getItem(storageKey);
   let latest,
+    focus,
     stale = [];
   if (raw && raw === sharedSnapshot && !tabStale.length) {
     latest = { ...JSON.parse(raw), ...S, area: focusedApp ? sharedArea : S.area };
@@ -103,6 +118,7 @@ function saveBrowserCopy() {
     try {
       const result = compareDisk(raw);
       latest = result.merged;
+      focus = result.focus;
       stale = result.stale;
     } catch (e) {
       statusError(e.message || 'Reload browser data.', true);
@@ -111,6 +127,8 @@ function saveBrowserCopy() {
   }
   const data = JSON.stringify(latest);
   if (data !== raw) localStorage.setItem(storageKey, data);
+  // Only once saved. A retry after a failed write must not add the minutes again.
+  if (focus) S.plan.focus = { ...focus };
   sharedSnapshot = stale.length ? '' : data;
   sharedArea = latest.area;
   lastData = JSON.stringify(S);
@@ -159,6 +177,10 @@ async function exportBrowser(body) {
 function checkBrowserBackup(file) {
   if (file?.schema !== 'jarv.browser.v1' || file.data?.version !== 1)
     throw Error('Choose a Jarv browser backup made with Export all.');
+  // Backups made before agent notices existed use the default.
+  if (!Object.hasOwn(file.data, 'agentNotices')) file = { ...file, data: { ...file.data, agentNotices: true } };
+  // The same for backups made before the text size setting.
+  if (!Object.hasOwn(file.data, 'text')) file = { ...file, data: { ...file.data, text: 100 } };
   const fields = Object.values(desktopSections).flat().concat('area', 'version');
   if (fields.some((k) => !Object.hasOwn(file.data, k))) throw Error('The browser backup is incomplete.');
   const data = readState(file.data);

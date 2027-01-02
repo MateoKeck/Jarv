@@ -36,6 +36,15 @@ function mockHistory() {
   });
   return days;
 }
+// The week behind a single reading. Distances and workouts add up, the rest average.
+function sevenDays(k, values) {
+  const seen = values.filter(Number.isFinite),
+    total = seen.reduce((n, v) => n + v, 0);
+  if (!seen.length) return 'No readings in 7 days';
+  if (k === 'distance') return measurement(k, Math.round(total * 10) / 10) + ' km in 7 days';
+  if (k === 'workouts') return measurement(k, total) + ' in 7 days';
+  return seen.length < 3 ? seen.length + ' of 7 days recorded' : measurement(k, k === 'sleep' ? total / seen.length : Math.round(total / seen.length)) + (seen.length < 7 ? ' avg, ' + seen.length + ' of 7 days' : ' avg, 7 days');
+}
 function measurement(k, val, compact = false) {
   if (!Number.isFinite(val)) return '—';
   if (k === 'sleep') {
@@ -113,6 +122,9 @@ function sparkline(k, data) {
   );
 }
 function renderHealth() {
+  keepFocus($('#healthSpace'), drawHealth);
+}
+function drawHealth() {
   if (S.area !== 'health') return;
   const example = showSampleHealth,
     history = example ? mockHistory() : S.health;
@@ -157,7 +169,7 @@ function renderHealth() {
     ico('shield') +
     (example
       ? 'Sample measurements. Switch to your records to log or import a day.'
-      : 'Local daily totals. Dashes mean no data.') +
+      : 'Local daily totals.') +
     '</span><button class="mutelink" id="clearHealth">' +
     (example ? 'Use my records' : 'Manage records') +
     '</button></div></div>';
@@ -196,9 +208,8 @@ function renderHealth() {
       '<span>' +
         ico(m.icon) +
         m.label +
-        '</span><div><b>' +
-        measurement(k, v) +
-        '</b> <small>/ ' +
+        '</span><div>' +
+        (v == null ? '<small>Goal ' : '<b>' + measurement(k, v) + '</b> <small>/ ') +
         measurement(k, limits[k]) +
         ' ' +
         unit(k) +
@@ -223,24 +234,22 @@ function renderHealth() {
         ico(m.icon) +
         esc(m.label) +
         '</span>' +
-        '<div><strong>' +
-        measurement(k, v) +
-        '</strong> <small>' +
-        unit(k) +
-        '</small></div>' +
+        (v == null
+          ? '<div><strong class="nil">Not logged</strong></div>'
+          : '<div><strong>' + measurement(k, v) + '</strong> <small>' + unit(k) + '</small></div>') +
         sparkline(
           k,
           recent.map((d) => history[d]?.[k]?.value)
         ) +
         '<small>' +
-        (row[k]?.source || 'No data') +
+        sevenDays(k, recent.slice(-7).map((d) => history[d]?.[k]?.value)) +
         '</small>'
     );
     b.style.setProperty('--tone', m.color);
     b.onclick = () => change(k);
     $('.metricgrid', el).append(b);
   }
-  trend($('.trend', el), history);
+  trend($('.trend', el), history, limits);
   weeklyTarget($('.targetTrack', el), history, limits, select);
 }
 
@@ -301,7 +310,7 @@ function weeklyTarget(card, history, limits, selectDay) {
         '<span class="targetRing ' +
         (!reading ? 'unrecorded' : met ? 'met' : '') +
         '">' +
-        (met ? ico('check') : reading ? Number(day.slice(8)) : '–') +
+        (met ? ico('check') : '') +
         '</span>'
     );
     button.style.setProperty('--pct', Math.min(100, (100 * (reading?.value || 0)) / target) + '%');
@@ -319,7 +328,10 @@ function toggleHealthDemo() {
   healthDate = '';
   renderHealth();
 }
-function trend(box, history) {
+function trend(box, history, limits) {
+  keepFocus(box, () => drawTrend(box, history, limits));
+}
+function drawTrend(box, history, limits) {
   const k = metric,
     m = metrics[k],
     dates = daysEnding(healthDate, period);
@@ -342,7 +354,9 @@ function trend(box, history) {
           n +
           '" aria-label="' +
           n +
-          ' days" class="' +
+          ' days" aria-pressed="' +
+          (period === n) +
+          '" class="' +
           (period === n ? 'chosen' : '') +
           '">' +
           n +
@@ -352,7 +366,7 @@ function trend(box, history) {
     '</div></div>' +
     '<div class="nowval"><strong></strong> <small></small></div><div class="chartFrame"></div><div class="statsFoot"><span class="origin"></span>' +
     '<span>' +
-    (values.length ? measurement(k, average) + ' ' + unit(k) + ' avg · ' + values.length + (values.length === 1 ? ' day' : ' days') : '—') +
+    (values.length ? measurement(k, average) + ' ' + unit(k) + ' avg · ' + values.length + (values.length === 1 ? ' day' : ' days') : '') +
     '</span></div>';
   on(
     '.metricSel',
@@ -375,20 +389,23 @@ function trend(box, history) {
     (btn) =>
       (btn.onclick = () => {
         period = +btn.dataset.n;
-        trend(box, history);
+        trend(box, history, limits);
       })
   );
   const plot = $('.chartFrame', box);
   const show = (i) => {
     $('.nowval strong', box).textContent = measurement(k, rows[i]?.value);
     $('.nowval small', box).textContent = unit(k);
+    $('.nowval', box).hidden = rows[i]?.value == null && !values.length;
     $('.origin', box).textContent = displayDay(dates[i]) + ' · ' + (rows[i]?.source || 'No data');
   };
   show(period - 1);
   if (!values.length) {
     if (!Object.keys(history).length) {
       plot.innerHTML =
-        '<div><p class="helptext">Add your first reading with Log day or import a summary from your phone.</p>' +
+        '<div class="emptyState">' +
+        ico(m.icon) +
+        '<h3>No readings yet</h3><p>Log a day, or import a summary from your phone.</p>' +
         '<button class="secondary">Import a summary</button></div>';
       on('button', healthConnect, plot);
     } else
@@ -396,10 +413,15 @@ function trend(box, history) {
         '<span class="helptext">No ' + m.label.toLowerCase() + ' recorded in these ' + period + ' days.</span>';
     return;
   }
-  const yTop = Math.max(...values, 1) * 1.12,
+  const target = limits?.[k] || 0,
+    yTop = Math.max(...values, target, 1) * 1.12,
     lo = ['rhr', 'hrv', 'sleep'].includes(k) ? Math.min(...values) * 0.8 : 0;
   const x = (i) => 6 + (i * 588) / (period - 1),
     y = (v) => 132 - ((v - lo) * 127) / (yTop - lo);
+  // Each label reads as a whole number, or whole half hours for sleep. A level too near the target gives way to it.
+  const levels = Market.ticks(lo, yTop)
+    .filter((v) => y(v) > 8 && y(v) < 129 && (k !== 'sleep' || Number.isInteger(v * 2)))
+    .filter((v) => !['steps', 'minutes', 'energy', 'workouts'].includes(k) || Number.isInteger(v));
   let polygon = '',
     group = '',
     line = '',
@@ -422,15 +444,13 @@ function trend(box, history) {
     began = true;
   });
   plot.innerHTML =
-    '<svg class="trendSvg" viewBox="0 0 600 138" preserveAspectRatio="none" aria-hidden="true">' +
+    '<div class="trendBox"><svg class="trendSvg" viewBox="0 0 600 138" preserveAspectRatio="none" aria-hidden="true">' +
     '<defs><linearGradient id="shadegrad" x1="0" y1="0" x2="0" y2="1"><stop stop-color="' +
     m.color +
     '" stop-opacity=".35"/><stop offset="1" stop-color="' +
     m.color +
     '" stop-opacity=".015"/></linearGradient></defs>' +
-    [20, 57, 95, 133]
-      .map((y) => '<path d="M 0 ' + y + ' H 600" stroke="#ffffff26" stroke-dasharray="3 4"/>')
-      .join('') +
+    levels.map((v) => '<path d="M 0 ' + y(v) + ' H 600" stroke="#ffffff26" stroke-dasharray="3 4"/>').join('') +
     '<path d="' +
     polygon +
     '" fill="url(#shadegrad)"/><path d="' +
@@ -439,9 +459,15 @@ function trend(box, history) {
     m.color +
     '" fill="none"/>' +
     dots +
+    (target ? '<path d="M 0 ' + y(target) + ' H 600" vector-effect="non-scaling-stroke" stroke="#fffc" stroke-width="1.3" stroke-dasharray="6 4"/>' : '') +
     '<path class="cursor" stroke="#fff7"/><circle class="point" r="5" fill="' +
     m.color +
-    '" stroke="#181e24" stroke-width="2"/></svg>' +
+    '" stroke="#181e24" stroke-width="2"/></svg><div class="plotLevels" aria-hidden="true">' +
+    levels
+      .map((v) => '<span style="top:' + ((100 * y(v)) / 138).toFixed(2) + '%"' + (target && y(v) - y(target) > -14 && y(v) - y(target) < 50 ? ' hidden' : '') + '>' + measurement(k, v, true) + '</span>')
+      .join('') +
+    (target ? '<span class="targetLevel" style="top:' + ((100 * y(target)) / 138).toFixed(2) + '%">' + measurement(k, target, true) + '<small>target</small></span>' : '') +
+    '</div></div>' +
     '<div class="chartlabels">' +
     [0, 1, 2, 3, 4, 5, 6]
       .map(
@@ -456,7 +482,7 @@ function trend(box, history) {
       .join('') +
     '</div>';
   plot.tabIndex = 0;
-  plot.setAttribute('aria-label', m.label + ' chart. Move left and right to inspect days.');
+  plot.setAttribute('aria-label', m.label + ' chart.' + (target ? ' Target ' + measurement(k, target) + ' ' + unit(k) + '.' : '') + ' Move left and right to inspect days.');
   function cursor(i) {
     prev = i;
     const point = $('.point', plot);
@@ -469,7 +495,7 @@ function trend(box, history) {
     show(i);
   }
   plot.onpointermove = (e) => {
-    const r = plot.getBoundingClientRect();
+    const r = $('.trendSvg', plot).getBoundingClientRect();
     cursor(clamp(Math.round(((e.clientX - r.x) / r.width) * (period - 1)), 0, period - 1));
   };
   plot.onpointerleave = (e) => {
@@ -518,7 +544,9 @@ function afterHealthWrite(date = '') {
   renderHealth();
   refreshAssist();
 }
-function logDay(initial) {
+// filled: { metric: value } typed or spoken to Jarvis. You still check and save it.
+// add names totals that grow instead of being replaced, such as a second workout in a day.
+function logDay(initial, filled = null, add = []) {
   let day = initial;
   const b = sheet(
     'Log a day',
@@ -550,6 +578,13 @@ function logDay(initial) {
       ],
     ]
   );
+  // Corrections to a spoken total stay when the date changes.
+  const spoken = { ...filled };
+  $('.measurements', b).oninput = (e) => {
+    const k = e.target.id.slice(4);
+    if (Object.hasOwn(spoken, k)) spoken[k] = e.target.value;
+    add = add.filter((v) => v !== k);
+  };
   function reload() {
     const d = $('#recordDate', b).value;
     day = isDay(d) ? d : '';
@@ -570,9 +605,26 @@ function logDay(initial) {
         )
       )
       .join('');
+    // A new date keeps what was said, and shows any total it would replace.
+    for (const [k, v] of Object.entries(spoken)) {
+      const input = $('#log-' + k, b),
+        old = row[k];
+      if (old && add.includes(k)) {
+        input.value = Math.min(metrics[k].max, Math.round((old.value + Number(v)) * 100) / 100);
+        input.after(
+          make('small', { class: 'subtext' }, measurement(k, old.value) + ' · ' + esc(old.source) + ' + ' + measurement(k, v) + '. If it’s already counted, lower the total.')
+        );
+        continue;
+      }
+      input.value = v;
+      if (old && v !== '' && old.value !== Number(v))
+        input.after(make('small', { class: 'subtext' }, 'Replaces ' + measurement(k, old.value) + ' · ' + esc(old.source)));
+    }
   }
   $('#recordDate', b).onchange = reload;
   reload();
+  const first = Object.keys(filled || {})[0];
+  if (first) $('#log-' + first, b).focus();
 }
 function goalSettings() {
   const b = sheet(

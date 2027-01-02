@@ -34,6 +34,7 @@
   <script defer src="review.js"></script>
   <script defer src="pulls.js"></script>
   <script defer src="floor.js"></script>
+  <script defer src="attention.js"></script>
   <script defer src="core.js"></script>
   <script defer src="planner.js"></script>
   <script defer src="slots.js"></script>
@@ -77,6 +78,7 @@
       </nav>
       <span class="stretch"></span>
       <button id="tabUpdate" class="iconbutton" aria-label="Updates in another tab" hidden>↻</button>
+      <button id="attention" title="Next agent to check (⌥5)" hidden></button>
       <button id="modeBadge"></button>
       <button id="switchTheme" class="iconbutton"></button>
       <button id="showDesktop" class="iconbutton" title="Show wallpaper" aria-label="Show wallpaper">
@@ -145,6 +147,7 @@
   </div>
   <div id="menuLayer" hidden></div>
   <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+  <div id="agentNotices" role="status" aria-live="polite"></div>
   <div id="announcement" aria-live="polite" role="status" aria-atomic="true"></div>
   <input type="file" accept=".json,.jarvhealth,application/json" id="file" hidden>
   <div id="failure" hidden></div>

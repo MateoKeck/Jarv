@@ -1,5 +1,5 @@
 'use strict';
-// Scout reads only. Advisor sorts facts by urgency. Each Operator button
+// Reading sources changes nothing. Facts are sorted by urgency. Each button
 // opens a review surface, never a terminal or an external service.
 let sampleBrief = false,
   checkingBrief = false,
@@ -17,8 +17,39 @@ function rankFacts(facts, skip) {
     .sort((a, b) => a.tier - b.tier)
     .slice(0, 3);
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { rankFacts };
+// At most one quiet agent, so terminals cannot crowd out the day.
+function agentFacts(flags, skip = new Set()) {
+  let quiet = false;
+  return flags.filter((f) => {
+    // rankFacts drops skipped agents. They must not use up the one quiet place.
+    if (skip.has('agent' + f.key + ':' + f.turn)) return true;
+    if (f.reason === 'failed' || f.reason === 'done') return true;
+    if (quiet) return false;
+    return (quiet = true);
+  });
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { rankFacts, agentFacts };
 
+// The order every view uses: the brief, the Jarvis home screen and the spoken brief.
+function topFacts(facts) {
+  if (skipDay !== dayKey()) {
+    skipDay = dayKey();
+    skippedPriorities.clear();
+  }
+  // Dates are slow to format, so only the facts on show get their words.
+  const words = (v) => (typeof v === 'function' ? v() : v);
+  return rankFacts(facts, skippedPriorities).map((f) => ({ ...f, why: words(f.why), say: words(f.say) }));
+}
+// A title inside a sentence drops its own full stop.
+const sayTitle = (t) => t.trim().replace(/[.!?…]+$/, '') || t.trim();
+// One invitation can sit on two calendars. It is still one event.
+function eventsToday() {
+  const seen = new Set();
+  return appointments().filter((e) => {
+    const key = [e.title, e.start, e.end].join('\n');
+    return eventDay(e) <= dayKey() && !seen.has(key) && seen.add(key);
+  });
+}
 function showPriorities() {
   sampleBrief = false;
   goArea('jarvis', 'brief');
@@ -49,8 +80,9 @@ function collectBrief() {
     tasks = openTasks(),
     facts = [],
     sources = [];
-  const add = (key, tier, icon, title, why, put, run) =>
-    facts.push({ key, tier, icon, title, why, put, run });
+  // `say` is the same fact as a sentence, for the spoken brief.
+  const add = (key, tier, icon, title, why, put, run, say = 'Start with ' + sayTitle(title) + '.', finish = null) =>
+    facts.push({ key, tier, icon, title, why, put, run, say, finish });
   const report = (icon, label, detail, action) => sources.push({ icon, label, detail, action });
   const due = tasks.filter(([t]) => t.due && t.due <= today);
   report('tasks', 'Planner', due.length + ' due or overdue · ' + tasks.length + ' open', goPlanner);
@@ -63,39 +95,52 @@ function collectBrief() {
       soon ? 1 : late ? 4 : t.due ? 6 : 9,
       'tasks',
       t.title,
-      (p ? p.name : 'Personal') + ' · ' + (late ? 'Overdue · ' : t.due ? 'Due · ' : '') + taskWhen(t),
+      () => (p ? p.name : 'Personal') + ' · ' + (late ? 'Overdue · ' : t.due ? 'Due · ' : '') + taskWhen(t),
       'Review task',
-      () => reviewPriorityTask(t, p)
+      () => reviewPriorityTask(t, p),
+      () => 'Start with ' + sayTitle(t.title) + (!t.due ? '' : ', ' + (t.due < today ? 'overdue since ' : 'due ') + taskWhen({ ...t, minutes: 0 }).replace(/^(?:Today|Yesterday)/, (v) => v.toLowerCase())) + '.',
+      () => {
+        if (!taskOpen(t)) return toast('That task is already done or deleted.');
+        toggleTask(t, true);
+        toast('Done: ' + t.title);
+      }
     );
   }
   for (const h of S.plan.habits) {
     if (h.start <= today && !h.days.includes(today))
       add('habit-' + h.id, 8, 'reset', h.title, 'Habit · No check-in today', 'Review habit', () =>
-        ask('Check in today?', h.title, 'Mark done', () => {
+        !S.plan.habits.includes(h) || h.days.includes(dayKey()) ? toast('That habit is already checked in or deleted.') : ask('Check in today?', h.title, 'Mark done', () => {
           examplePlan = null;
           if (!h.days.includes(dayKey())) toggleHabit(h, dayKey());
-        })
+        }),
+        'Start with ' + sayTitle(h.title) + ', a habit you haven’t checked in today.'
       );
   }
 
-  const events = calendarOn ? appointments().filter((e) => eventDay(e) <= today) : [];
+  const events = calendarOn ? eventsToday() : [];
   report(
     'calendar',
     'Calendar',
     calendarOn
       ? events.length +
-          ' events left · ' +
+          (events.length === 1 ? ' event left · ' : ' events left · ') +
           (agenda.length >= 300 ? 'Partial' : displayTime(new Date(calendarReadAt)))
       : 'Unavailable · ' + (mac ? 'Connect Calendar' : 'Mac only'),
     () =>
       calendarOn ? sheet('Agenda', '<p class="lines">' + esc(agendaReport()) + '</p>', [done]) : connections()
   );
+  let later = false;
   for (const e of events) {
     if (e.allDay) continue;
     const conflict = events.find(
       (other) => other !== e && !other.allDay && other.start < e.end && other.end > e.start
     );
     const soon = e.start <= now + 1800000;
+    // One ordinary event is enough. The rest are in the calendar row, and they aren't work to do now.
+    if (!soon && !conflict) {
+      if (later) continue;
+      later = true;
+    }
     add(
       'event' + e.start + ':' + e.title,
       soon ? 0 : conflict ? 3 : 5,
@@ -120,8 +165,43 @@ function collectBrief() {
               'primary',
             ],
           ]
-        )
+        ),
+      // An overlap later today can come before the next event, so it isn't called next.
+      (e.start <= now ? 'Now: ' : soon || !conflict ? 'Next up: ' : 'Check ') +
+        sayTitle(e.title) +
+        (e.start <= now ? '' : ' at ' + displayTime(new Date(e.start))) +
+        (conflict ? ', which overlaps ' + sayTitle(conflict.title) : '') +
+        '.'
     );
+  }
+
+  const sessions = [...sessionMap.values()].filter((s) => s.live).length,
+    flags = mac ? Floor.waiting(watch) : [];
+  report(
+    'floor',
+    'Coding agents',
+    mac
+      ? sessions || flags.length
+        ? sessions + ' running · ' + flags.length + ' to check'
+        : resumable().length
+          ? 'None running · Start last time’s ' + resumable().length
+          : 'None running'
+      : 'Unavailable · Mac only',
+    () => (!sessions && !flags.length && resumable().length ? resumeDialog() : (goArea('station'), reveal('floor')))
+  );
+  for (const f of agentFacts(flags, skippedPriorities)) {
+    const { p, k } = floorDesk(f.key);
+    if (p)
+      add(
+        'agent' + f.key + ':' + f.turn,
+        f.reason === 'failed' ? 2 : 6,
+        k,
+        names[k] + ' in ' + p.name,
+        'Coding agent · ' + Floor.why(f),
+        'Open agent',
+        () => floorOpen(f.key),
+        'Check ' + names[k] + ' in ' + p.name + ': ' + Floor.why(f).replace(/^./, (v) => v.toLowerCase()).replaceAll(' · ', ', ').replace(/(\d)h\b/, '$1 hr').replace(/(\d)m\b/, '$1 min').replace(/(\d)s\b/, '$1 sec') + '.'
+      );
   }
 
   const projects = connectedRepos();
@@ -158,7 +238,8 @@ function collectBrief() {
           ' · ' +
           (pr.ci === 'failed' ? 'Checks failed' : 'Changes requested'),
         'Draft handoff',
-        () => investigate(p, s, pr)
+        () => investigate(p, s, pr),
+        (pr.ci === 'failed' ? 'Checks failed on ' : 'Changes were requested on ') + s.repo.split('/').pop() + ' number ' + pr.number + '.'
       );
     }
   }
@@ -204,7 +285,8 @@ function collectBrief() {
         'Review planned ' + r.platform + ' post',
         'Local reminder · ' + postDate(r.at),
         'Open draft',
-        () => openPostReminder(r.ref)
+        () => openPostReminder(r.ref),
+        'Your ' + r.platform + ' post ' + (r.at < now ? 'was' : 'is') + ' planned for ' + postDate(r.at).replace(' · ', ' at ') + '.'
       );
   }
   const soon = S.markets.events.filter((e) => e.brief && e.day >= today && e.day <= shiftDay(today, 1));
@@ -221,12 +303,16 @@ function collectBrief() {
         () => {
           openCatalysts();
           catalystDetails(e);
-        }
+        },
+        'Prepare for ' + sayTitle(eventLabel(e)).replace(' · ', ' ') + (e.day === today ? ' today.' : ' tomorrow.')
       );
   }
   return { facts, sources };
 }
+// An answer can outlive the task it offers.
+const taskOpen = (t) => !t.done && allTasks().some(([x]) => x === t);
 function reviewPriorityTask(t, p) {
+  if (!taskOpen(t)) return toast('That task is already done or deleted.');
   sheet(t.title, '<p>' + esc((p ? p.name : 'Personal') + ' · ' + taskWhen(t)) + '</p>', [
     ['Details', () => taskDialog(t, p)],
     ['Find time', () => suggestTime(t.title, t.minutes || 25, t, p)],
@@ -328,13 +414,9 @@ function drawBrief() {
   const root = $('#briefPage');
   if (!briefOpen() || !root) return;
   const focused = root.contains(document.activeElement) ? document.activeElement?.dataset.keep : '';
-  if (skipDay !== dayKey()) {
-    skipDay = dayKey();
-    skippedPriorities.clear();
-  }
   const demo = sampleBrief;
   const { facts, sources } = demo ? exampleBrief() : collectBrief();
-  const ranked = rankFacts(facts, skippedPriorities);
+  const ranked = topFacts(facts);
   const hidden = facts.some((f) => skippedPriorities.has(f.key));
   const sample = () => {
     sampleBrief = !sampleBrief;
@@ -364,10 +446,10 @@ function drawBrief() {
     '<div class="briefColumns"><div><section class="priorityCard"><header><h2>What needs you</h2>' +
     '<button class="mutelink" data-keep="rank">' +
     ico('info') +
-    'Advisor</button></header><ol></ol>' +
+    'Why these?</button></header><ol></ol>' +
     (hidden ? '<button class="mutelink" data-keep="restore">Bring back skipped items</button>' : '') +
     '</section><section class="planTimeCard"></section></div>' +
-    '<aside class="priorityCard"><header><h2>Sources</h2><span class="briefLabel">Scout</span></header><div class="briefSources"></div></aside></div>';
+    '<aside class="priorityCard"><header><h2>Sources</h2></header><div class="briefSources"></div></aside></div>';
   const hook = (id, action) => on('[data-keep="' + id + '"]', action, root);
   hook('sample', sample);
   hook('alerts', alertSettings);
@@ -377,13 +459,14 @@ function drawBrief() {
     sheet(
       'What gets priority?',
       '<p>The next three actions come from local rules. Meetings, timed tasks and posting reminders within 30 minutes lead, followed by failed checks, conflicts or requested changes, overdue work and today’s plans. Exercise, habits and undated tasks come last.</p>' +
-        '<p>Use Skip to see an alternative until tomorrow or until you reopen the app. Missing readings are excluded. The Operator prepares changes for your approval.</p>',
+        '<p>Use Skip to see an alternative until tomorrow or until you reopen the app. Missing readings are excluded. Nothing changes until you confirm it.</p>',
       [done]
     )
   );
   hook('restore', () => {
     facts.forEach((f) => skippedPriorities.delete(f.key));
     drawBrief();
+    ($('.doItem', root) || $('[data-keep="rank"]', root))?.focus();
   });
   const list = $('ol', root);
   for (const f of ranked) {
@@ -400,8 +483,16 @@ function drawBrief() {
         '</h3>' +
         '<div class="buttonrow"><button class="doItem secondary">' +
         esc(f.put) +
-        '</button><button class="mutelink skipItem">Skip</button></div></div>'
+        '</button>' +
+        (f.finish ? '<button class="mutelink finishItem">' + ico('check') + 'Mark done</button>' : '') +
+        '<button class="mutelink skipItem">Skip</button></div></div>'
     );
+    if (f.finish)
+      on('.finishItem', () => {
+        f.finish();
+        drawBrief();
+        ($('.finishItem', root) || $('.doItem', root) || $('[data-keep="add"]', root))?.focus();
+      }, row).dataset.keep = 'finish' + f.key;
     on('.doItem', f.run, row).dataset.keep = 'do' + f.key;
     on(
       '.skipItem',
@@ -434,7 +525,7 @@ function drawBrief() {
   }
   const plan = $('.planTimeCard', root);
   plan.innerHTML =
-    '<div><span class="briefLabel">Operator</span><h2>Make room for a focus block</h2>' +
+    '<div><h2>Make room for a focus block</h2>' +
     '<p>' +
     (demo
       ? 'Switch back to your day to plan a block.'

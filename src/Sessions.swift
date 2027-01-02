@@ -62,6 +62,10 @@ final class Sessions: NSObject {
     var output: Send?
     private var live = [String: Session]()
     private var timer: Timer?
+    private var activity: NSObjectProtocol?
+    private var lastPulse = Date.distantPast
+    private var pulsePending = false
+    private var idleSince: Date?
     private var scratch = [UInt8](repeating: 0, count: 32768)
     var count: Int { live.count }
 
@@ -79,6 +83,7 @@ final class Sessions: NSObject {
         let path = try files.binary(kind)
         let prompt = try m.string("prompt", limit: 24000)
         let writer = m["writer"] as? Bool == true
+        let resume = m["resume"] as? Bool == true
         let rows = try m.size("rows")
         let cols = try m.size("cols")
         guard live[id] == nil, live.count < 16 else { throw Problem("End a session before opening another.") }
@@ -108,15 +113,36 @@ final class Sessions: NSObject {
         guard !entries.contains(where: { $0 == nil }) else { throw Problem("Not enough memory.") }
         entries.append(nil)
         var fd: Int32 = -1
-        let pid = jarv_spawn(kind, path, folder, writer ? 1 : 0, prompt, &entries, rows, cols, &fd)
+        let pid = jarv_spawn(kind, path, folder, writer ? 1 : 0, resume ? 1 : 0, prompt, &entries, rows, cols, &fd)
         guard pid > 0 else { throw Problem("Could not start this terminal. Check the project and command.") }
         live[id] = Session(pid: pid, fd: fd, id: id, project: project, folderKey: folderKey, kind: kind, editor: writer)
+        idleSince = nil
         if timer == nil {
             let beat = Timer(timeInterval: 0.04, target: self, selector: #selector(pollTerminals(_:)), userInfo: nil, repeats: true)
             beat.tolerance = 0.008
             RunLoop.main.add(beat, forMode: .common)
             timer = beat
+            // Keeps the clock honest behind other apps. The Mac can still sleep.
+            activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
+                                                             reason: "Running coding agents")
         }
+    }
+
+    private func rest() {
+        timer?.invalidate()
+        timer = nil
+        pulsePending = false
+        idleSince = nil
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = nil
+    }
+
+    // The page slows its own timers when it is covered, so the app keeps time for it.
+    private func pulse() {
+        guard !pulsePending, Date().timeIntervalSince(lastPulse) >= 2 else { return }
+        lastPulse = Date()
+        pulsePending = true
+        output?(["kind": "pulse"], { [weak self] _ in self?.pulsePending = false })
     }
 
     func resize(_ m: Payload) throws {
@@ -144,6 +170,9 @@ final class Sessions: NSObject {
             catch { output?(["kind": "error", "message": error.localizedDescription], { _ in }) }
             drain(s)
         }
+        pulse()
+        // Keep time a little longer, so an alert for the last exit leaves promptly.
+        if live.isEmpty, let idle = idleSince, Date().timeIntervalSince(idle) > 6 { rest() }
     }
 
     private func drain(_ s: Session) {
@@ -162,13 +191,12 @@ final class Sessions: NSObject {
             live.removeValue(forKey: s.id)
             close(s.fd)
             output?(["kind": "exit", "id": s.id, "code": Int(status)], { _ in })
-            if live.isEmpty { timer?.invalidate(); timer = nil }
+            if live.isEmpty { idleSince = Date() }
         }
     }
 
     func stopAll() {
-        timer?.invalidate()
-        timer = nil
+        rest()
         // Keep each PTY attached through the last foreground signal.
         // Advance deadlines together, then close before any blocking reap.
         // A Mac child can wait for unread output even while exiting.

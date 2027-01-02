@@ -97,7 +97,7 @@ const photoData = (c) => c.toDataURL('image/png').replace(/^data:image\/png;base
 function setImage(p, cv, original = false) {
   const a = photoSessions.get(p);
   if (a.busy) throw Error('Wait for the current photo request.');
-  const n = 200 / Math.max(cv.width, cv.height);
+  const n = Math.min(1, 640 / Math.max(cv.width, cv.height));
   const thumb = photoCanvas(cv, cv.width * n, cv.height * n).toDataURL('image/jpeg', 0.86);
   a.undo = original ? null : a.current;
   a.current = cv;
@@ -105,7 +105,10 @@ function setImage(p, cv, original = false) {
   a.proposed = null;
   a.dirty = !original;
   a.thumb = thumb;
-  if (studio.post === p && S.area === 'creator') drawPhoto($('#projectMedia'), p);
+  if (studio.post === p && S.area === 'creator') {
+    drawPhoto($('#projectMedia'), p);
+    studio.redraw?.();
+  }
 }
 function currentPhoto(p, session, revision) {
   return S.posts.includes(p) && photoSessions.get(p) === session && session?.revision === revision;
@@ -378,6 +381,7 @@ function drawPhoto(host, p) {
           throw Error('The photo changed. Reopen the editor.');
         photoSessions.delete(p);
         drawPhoto(host, p);
+        studio.redraw?.();
       };
       if (a.dirty)
         ask(

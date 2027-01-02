@@ -1,13 +1,13 @@
 'use strict';
 
-function pairAgents(p = proj(), goal = p.draft) {
+function pairAgents(p = proj(), goal = p.draft, was = null) {
   if (p !== proj()) return;
   const body = sheet(
     'Pair agents',
     '<label class="field"><span>Shared goal in ' +
       esc(p.name) +
       '</span>' +
-      '<textarea autofocus id="pairGoal" class="edit" rows="3" maxlength="23000" placeholder="What should they work on?"></textarea></label>' +
+      '<textarea autofocus id="pairGoal" class="edit" rows="6" maxlength="23000" placeholder="What should they work on?"></textarea></label>' +
       '<label class="field"><span>Divide the work</span><select id="pairEditor" class="select">' +
       '<option value="">Claude plans · Codex designs tests</option>' +
       '<option value="claude">Claude implements · Codex reviews</option>' +
@@ -27,7 +27,10 @@ function pairAgents(p = proj(), goal = p.draft) {
             editor,
             $('#shareBrief', body)?.checked ? p.note : ''
           );
-          reviewPair(p, editor, drafts);
+          const now = { goal: $('#pairGoal', body).value, editor, notes: !!$('#shareBrief', body)?.checked };
+          // Edited prompts survive a trip back unless the goal or roles changed.
+          const same = was?.kept && ['goal', 'editor', 'notes'].every((x) => was[x] === now[x]);
+          reviewPair(p, editor, same ? was.kept : drafts, now);
         },
         'primary',
         'swap',
@@ -36,10 +39,11 @@ function pairAgents(p = proj(), goal = p.draft) {
   );
   $('#pairGoal', body).value = goal;
   const editor = agents.find((k) => running(p, k) && session(p, k).writer);
-  if (editor) $('#pairEditor', body).value = editor;
+  if (was || editor) $('#pairEditor', body).value = was ? was.editor : editor;
+  if (was?.notes && $('#shareBrief', body)) $('#shareBrief', body).checked = true;
 }
 
-function reviewPair(p, editor, drafts) {
+function reviewPair(p, editor, drafts, was = null) {
   const folder = folders[p.id];
   const active = agents.filter((k) => running(p, k));
   const both = active.length === 2;
@@ -54,7 +58,10 @@ function reviewPair(p, editor, drafts) {
           ? 'One agent is running. Save both prompts or start the missing agent and come back here.'
           : 'To launch from this screen, choose a workspace folder and set up both coding tools first.';
   const actions = [
-    cancel,
+    was ? ['Back', () => {
+      const kept = Object.fromEntries(agents.map((k) => [k, $('#draft-' + k, body).value]));
+      pairAgents(p, was.goal, { ...was, kept });
+    }] : cancel,
     [
       mac ? 'Save prompts' : 'Save both prompts',
       () => {
@@ -83,7 +90,7 @@ function reviewPair(p, editor, drafts) {
         hideSheet();
         switchWorkspace(p.id);
         arrange('split');
-        for (const k of agents) session(p, k).term.paste(pair[k]);
+        for (const k of agents) pasteInto(session(p, k), pair[k]);
         toast('Check the prompts and current modes, then press Return in each terminal.', 5000);
       },
       'primary',

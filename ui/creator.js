@@ -19,11 +19,23 @@ function createDraft(kind) {
   compose(p);
   $('#postTitle')?.focus();
 }
+// A spoken idea becomes a draft project. Nothing is planned or posted.
+function saveIdea(kind, text) {
+  if (S.posts.length >= Creator.limit) throw Error('Back up and remove a project before adding another.');
+  const p = Creator.create(kind),
+    idea = text.trim().replace(/^./, (c) => c.toUpperCase());
+  p.title = idea.length > 60 ? idea.slice(0, 60).replace(/\s+\S*$/, '') + '…' : idea;
+  p.idea = idea.slice(0, 3000);
+  S.posts.unshift(p);
+  save();
+  return p;
+}
 function compose(post = null, k = 'ig') {
   studio.post = post;
   studio.channel = k;
   renderCreator();
   $('#creatorSpace').scrollTop = 0;
+  settleFocus();
 }
 function renderCreator() {
   if (S.area !== 'creator') return;
@@ -184,12 +196,22 @@ function drawPostDeck(root, query) {
     if (poster) $('.coverArt', card).replaceChildren(make('img', { src: poster, alt: '' }));
     deck.append(card);
   }
-  if (!shown.length)
+  $('.searchDraft', root).hidden = !S.posts.length;
+  if (!S.posts.length) {
+    const empty = make(
+      'div',
+      { class: 'emptyState studioPanel' },
+      ico('creator') +
+        '<h3>No projects yet</h3><p>Start a reel or photo and it will appear here.</p><button class="secondary">New reel</button>'
+    );
+    on('button', () => createDraft('reel'), empty);
+    deck.append(empty);
+  } else if (!shown.length)
     deck.append(
       make(
         'p',
         { class: 'helptext' },
-        S.posts.length ? 'No matching projects.' : 'Your reel and photo drafts will appear here.'
+        'No matching projects.'
       )
     );
 }
@@ -234,6 +256,17 @@ function planFromDay(day) {
   );
   for (const p of S.posts) $('#queueItem', b).append(make('option', { value: p.id }, esc(Creator.label(p))));
 }
+// Where this project stands on each platform. Each chip opens that platform.
+const postChips = (p) =>
+  '<div class="postChips">' +
+  Creator.platforms
+    .map((k) => {
+      const c = p[k],
+        state = c.posted ? 'posted' : !c.when ? 'draft' : c.when <= Date.now() ? 'due' : 'planned';
+      return '<button class="' + state + '" data-chip="' + k + '"><i aria-hidden="true"></i>' + Creator.brand[k] + ' · ' + planStatus(c) + '</button>';
+    })
+    .join('') +
+  '</div>';
 function postEditor(root, p) {
   const k = studio.channel,
     c = p[k];
@@ -245,6 +278,7 @@ function postEditor(root, p) {
     '<input class="postTitle" aria-label="Project title" id="postTitle" maxlength="140" placeholder="Name your ' +
     p.kind +
     '">' +
+    postChips(p) +
     '<div id="projectMedia"></div><div class="composeGrid"><section class="studioPanel postBody"><h2>The idea</h2>' +
     '<label class="field"><span>Story, shots or edit notes</span><textarea class="edit" id="storyText" rows="6" maxlength="3000" placeholder="A moment to open with, the story behind it, how it ends…"></textarea></label>' +
     '<button class="mutelink" id="filmTime">Find time to ' +
@@ -266,7 +300,8 @@ function postEditor(root, p) {
     '</div>' +
     '<label class="field"><span>' +
     Creator.brand[k] +
-    ' caption</span><textarea class="edit" rows="6" maxlength="3500" id="postCaption" placeholder="In your own words…"></textarea></label>' +
+    ' caption</span><textarea class="edit" rows="6" maxlength="3500" id="postCaption" aria-describedby="capWarn" placeholder="In your own words…"></textarea></label>' +
+    '<p class="warn" id="capWarn" hidden></p>' +
     '<div class="deskBar"><div class="buttonrow"><button class="secondary" id="draftCaption">Work on caption</button><button class="mutelink" id="copyCaption">Copy caption</button></div><span id="capLength"></span></div>' +
     '<div class="planInfo"><strong>' +
     planStatus(c) +
@@ -278,7 +313,8 @@ function postEditor(root, p) {
         '</button><button class="secondary" id="markPost">Mark posted</button>') +
     '<button class="secondary" id="postHandoff">Publishing &amp; reminders</button></div></div><p class="subtext">Planning sets a reminder. Publish in ' +
     Creator.brand[k] +
-    ' yourself, then mark it here.</p></section></div>' +
+    ' yourself, then mark it here.</p></section>' +
+    '<section class="studioPanel previewPanel" aria-label="Post preview"><div class="phone"></div><p class="subtext">Approximate. Each app cuts captions its own way.</p></section></div>' +
     '<p class="subtext">Text saves on this device. To collaborate, copy the brief and choose where to paste it.</p>';
   on('#postBack', () => compose(), root);
   if (p.kind === 'reel') reelTimeline($('#projectMedia', root), p);
@@ -303,7 +339,21 @@ function postEditor(root, p) {
       ),
     root
   );
-  const count = () => setText('#capLength', Array.from(c.caption).length + ' characters');
+  let captionOpen = false;
+  const count = () => {
+    setText('#capLength', Array.from(c.caption).length + ' characters');
+    const warn = $('#capWarn', root),
+      text = Creator.captionLimits(k, c.caption).join(' ');
+    if (warn.textContent !== text) warn.textContent = text;
+    warn.hidden = !text;
+    $('#postCaption', root).setAttribute('aria-invalid', String(!!text));
+    drawPreview($('.phone', root), p, k, captionOpen, () => {
+      captionOpen = !captionOpen;
+      // WebKit doesn't focus a button that is clicked, so do it here.
+      $('.phoneText', root)?.focus({ preventScroll: true });
+      count();
+    });
+  };
   function bind(id, obj, name) {
     const input = $(id, root);
     input.value = obj[name];
@@ -317,6 +367,7 @@ function postEditor(root, p) {
   bind('#storyText', p, 'idea');
   bind('#postCaption', c, 'caption');
   count();
+  studio.redraw = count;
   on('#draftCaption', () => captionEditor(p, k, $('#postCaption', root)), root);
   on('#filmTime', () => suggestTime((p.kind === 'reel' ? 'Film ' : 'Shoot ') + Creator.label(p), 30), root);
   on(
@@ -340,6 +391,12 @@ function postEditor(root, p) {
       studio.channel = b.dataset.platform;
       renderCreator();
       $('.platformTabs [aria-pressed=true]')?.focus({ preventScroll: true });
+    };
+  for (const b of $$('[data-chip]', root))
+    b.onclick = () => {
+      studio.channel = b.dataset.chip;
+      renderCreator();
+      $('[data-chip="' + b.dataset.chip + '"]')?.focus({ preventScroll: true });
     };
   on(
     '#copyCaption',
@@ -369,6 +426,47 @@ function postEditor(root, p) {
       ),
     root
   );
+}
+// A plain phone with the cover, your name and the caption as a viewer first meets them.
+function drawPreview(phone, p, k, open, toggle) {
+  const caption = p[k].caption.trim(),
+    poster = projectPoster(p),
+    // Keep the same picture while you type, so it never flickers.
+    old = $('.phoneMedia img', phone),
+    img = poster && old?.getAttribute('src') === poster ? old : poster && make('img', { src: poster, alt: 'Cover' }),
+    held = phone.contains(document.activeElement),
+    scroll = $('.phoneText span', phone)?.scrollTop || 0;
+  phone.className = 'phone ' + p.kind + (p.reel?.mode === 'fit' ? ' fit' : '') + (open ? ' open' : '');
+  phone.innerHTML =
+    '<div class="phoneMedia">' +
+    (poster ? '' : ico('creator') + '<small>' + (p.kind === 'reel' ? 'Add videos' : 'Choose a photo') + ' to see the cover</small>') +
+    '</div>' +
+    (p.kind === 'reel' ? '<div class="phoneButtons" aria-hidden="true"><i></i><i></i><i></i></div>' : '') +
+    '<button class="phoneText" aria-expanded="' +
+    open +
+    '"><b>' +
+    esc(S.name) +
+    '</b><span>' +
+    (esc(caption) || 'Your caption appears here.') +
+    '</span><small>' +
+    (open ? 'Show less' : 'Show all') +
+    '</small></button>';
+  if (img) {
+    $('.phoneMedia', phone).append(img);
+    // Match the sideways framing of the first cut.
+    img.style.objectPosition = (p.reel?.clips[0]?.pos ?? 50) + '% 50%';
+  }
+  const text = $('.phoneText', phone),
+    words = $('span', text);
+  text.onclick = toggle;
+  // Offer the rest only when some of it is hidden.
+  $('small', text).hidden = !open && words.scrollHeight <= words.clientHeight + 1;
+  text.disabled = $('small', text).hidden;
+  // The caption field already holds the whole text. Name the action, not 3,500 characters.
+  if (!text.disabled) text.setAttribute('aria-label', (open ? 'Show less' : 'Show all') + ' of the caption');
+  if (open) words.scrollTop = scroll;
+  // A redraw can come from a finished media job. Keep the keyboard where it was.
+  if (held) (text.disabled ? $('#postCaption') : text)?.focus({ preventScroll: true });
 }
 function captionEditor(project, platform, source) {
   const channel = project[platform],

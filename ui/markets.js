@@ -31,6 +31,9 @@ function redrawnMarket(key) {
       ?.focus({ preventScroll: true });
 }
 function renderMarkets() {
+  keepFocus($('#marketSpace'), drawMarkets);
+}
+function drawMarkets() {
   if (S.area !== 'markets') return;
   const root = $('#marketSpace');
   const state = marketDemo ? Market.example() : S.markets,
@@ -61,7 +64,9 @@ function renderMarkets() {
     tabs
       .map(
         ([id, name]) =>
-          '<button class="' +
+          '<button ' +
+          (marketTab === id ? 'aria-current="page" ' : '') +
+          'class="' +
           (marketTab === id ? 'chosen' : '') +
           '" data-view="' +
           id +
@@ -113,9 +118,9 @@ function renderMarkets() {
       { class: 'summaryQuote', 'data-mkey': 'quote' + s },
       '<b>' +
         esc(title) +
-        '</b><strong>' +
-        marketValue(s, m?.last) +
-        '</strong><span class="quoteDetail">' +
+        '</b>' +
+        (m ? '<strong>' + marketValue(s, m.last) + '</strong>' : '<strong class="nil">No data yet</strong>') +
+        '<span class="quoteDetail">' +
         (m
           ? '<span class="' +
             moveClass(m.delta) +
@@ -125,8 +130,9 @@ function renderMarkets() {
             marketDay(m.end)
           : s === 'spread'
             ? 'Needs aligned yields'
-            : 'No readings') +
-        '</span>'
+            : '') +
+        '</span>' +
+        (m && s !== 'spread' ? '<span class="symLine ' + moveClass(m.delta) + '">' + microLine(tape[s]?.points || []) + '</span>' : '')
     );
     if (m?.start) b.title = m.via + ' · Change since ' + marketDay(m.start);
     b.onclick = () => {
@@ -181,6 +187,8 @@ function watchPage(root, state) {
     );
     drawInstrument(chart, tape, s);
   };
+  // The chart shows the date. A row repeats it only when its reading is older than the newest one.
+  const newest = shown.map((s) => tape[s]?.points.at(-1)?.[0] || '').sort().at(-1);
   for (const s of shown) {
     const m = Market.move(tape, s, marketHorizon),
       series = tape[s]?.points || [];
@@ -190,7 +198,8 @@ function watchPage(root, state) {
       '<span><b>' +
         s +
         '</b><small>' +
-        (m ? marketDay(m.end) : 'No data') +
+        esc(Market.label(s)) +
+        (!m ? ' · No data' : m.end !== newest ? ' · ' + marketDay(m.end) : '') +
         '</small></span>' +
         '<span class="symLine ' +
         moveClass(m?.delta) +
@@ -198,11 +207,11 @@ function watchPage(root, state) {
         microLine(series) +
         '</span>' +
         '<span><b>' +
-        marketValue(s, m?.last) +
+        (m ? marketValue(s, m.last) : '') +
         '</b><small class="' +
         moveClass(m?.delta) +
         '">' +
-        signedMove(m?.delta, '%') +
+        (m ? signedMove(m.delta, '%') : '') +
         '</small></span>'
     );
     if (m?.start) row.title = m.via + ' · Change since ' + marketDay(m.start);
@@ -217,7 +226,7 @@ function watchPage(root, state) {
 function marketEmpty(root, title, text, action = marketSources, button = 'Add data') {
   const empty = make(
     'div',
-    { class: 'quotesEmpty' },
+    { class: 'emptyState' },
     ico('market') +
       '<h3>' +
       esc(title) +
@@ -308,13 +317,17 @@ function drawInstrument(card, tape, s) {
 }
 
 // Use evenly spaced observations. The curve uses tenors as categorical labels.
-function pricePlot(parent, labels, symbol, curve) {
-  const values = labels.map((r) => r[1]).filter(Number.isFinite);
+// A third value in a row is the earlier reading it is compared with.
+function pricePlot(parent, labels, symbol, curve, before = '') {
+  const values = labels.map((r) => r[1]).filter(Number.isFinite),
+    all = values.concat(before ? labels.map((r) => r[2]).filter(Number.isFinite) : []);
   if (values.length < 2)
     return parent.append(make('p', { class: 'helptext' }, 'At least two readings are needed for a chart.'));
-  const min = Math.min(...values),
-    max = Math.max(...values),
-    gap = Math.max((max - min) * 0.08, Math.abs(max) * 0.001, 0.000001);
+  const min = Math.min(...all),
+    max = Math.max(...all),
+    rate = Market.kind(symbol) === 'yield',
+    // Yields are quoted to 0.01, so a flat line near zero doesn't need finer levels.
+    gap = Math.max((max - min) * 0.08, Math.abs(max) * 0.001, rate ? 0.005 : 0.000001);
   const left = 3,
     width = 594,
     top = 6,
@@ -322,15 +335,24 @@ function pricePlot(parent, labels, symbol, curve) {
   const x = (i) => left + (width * i) / (labels.length - 1);
   const y = (v) => top + height * ((max + gap - v) / (max - min + 2 * gap));
   const point = (i, v) => x(i).toFixed(2) + ' ' + y(v).toFixed(2);
-  let d = '';
-  labels.forEach((row, i) => {
-    if (Number.isFinite(row[1])) d += (Number.isFinite(labels[i - 1]?.[1]) ? 'L' : 'M') + point(i, row[1]);
-  });
+  const path = (n) =>
+    labels.map((row, i) => (Number.isFinite(row[n]) ? (Number.isFinite(labels[i - 1]?.[n]) ? 'L' : 'M') + point(i, row[n]) : '')).join('');
+  const d = path(1),
+    old = before ? path(2) : '',
+    levels = Market.ticks(min - gap, max + gap).filter((v) => y(v) > top + 4 && y(v) < top + height - 4);
+  // Enough decimals to write every level exactly, even when there is only one.
+  let digits = rate ? 2 : 0;
+  while (digits < 8 && levels.some((v) => Math.abs(Number(v.toFixed(digits)) - v) > 1e-10)) digits++;
+  const level = (v) => (rate ? numberText(v, digits) + '%' : '$' + numberText(v, digits));
+  const first = labels.find((r) => Number.isFinite(r[1])),
+    end = labels.findLast((r) => Number.isFinite(r[1])),
+    change = curve ? 0 : rate ? 100 * (end[1] - first[1]) : 100 * (end[1] / first[1] - 1);
   const marks = curve
     ? labels
         .map((row, i) =>
           Number.isFinite(row[1])
-            ? '<circle cx="' + x(i) + '" cy="' + y(row[1]) + '" r="3.2" fill="#aef0de"/>'
+            ? (old && Number.isFinite(row[2]) ? '<circle cx="' + x(i) + '" cy="' + y(row[2]) + '" r="2.4" fill="#b9b4ec"/>' : '') +
+              '<circle cx="' + x(i) + '" cy="' + y(row[1]) + '" r="3.2" fill="#aef0de"/>'
             : ''
         )
         .join('')
@@ -338,33 +360,44 @@ function pricePlot(parent, labels, symbol, curve) {
   const plot = make(
     'div',
     { class: 'pricePlot' },
-    '<output></output><svg aria-hidden="true" viewBox="0 0 600 205" preserveAspectRatio="none">' +
+    '<output></output><div class="plotBox"><svg aria-hidden="true" viewBox="0 0 600 205" preserveAspectRatio="none">' +
       '<defs><linearGradient id="fillQuote" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#79e2cc" stop-opacity=".30"/><stop offset="1" stop-color="#79e2cc" stop-opacity=".01"/></linearGradient></defs>' +
-      '<path d="M0 32H600M0 86H600M0 140H600M0 194H600" stroke="#cee4fd28" stroke-dasharray="3 4"/>' +
+      '<path d="' +
+      levels.map((v) => 'M0 ' + y(v).toFixed(2) + 'H600').join('') +
+      '" stroke="#cee4fd28" stroke-dasharray="3 4"/>' +
       (!curve ? '<path fill="url(#fillQuote)" d="' + d + ' L597 198 L3 198Z"/>' : '') +
+      (old ? '<path d="' + old + '" stroke="#b9b4ec" stroke-width="1.6" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" stroke-linejoin="round" fill="none"/>' : '') +
       '<path d="' +
       d +
       '" stroke="#8de7d2" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" fill="none"/>' +
       marks +
       '<path class="priceCursor" stroke="#ffffff85" stroke-dasharray="4 3"/>' +
-      '<circle class="selectedDot" fill="#fff" stroke="#31bea8" stroke-width="2" r="4"/></svg>' +
+      '<circle class="selectedDot" fill="#fff" stroke="#31bea8" stroke-width="2" r="4"/></svg><div class="plotLevels" aria-hidden="true">' +
+      levels.map((v) => '<span style="top:' + ((100 * y(v)) / 205).toFixed(2) + '%">' + level(v) + '</span>').join('') +
+      '</div></div>' +
       '<input type="range" min="0" step="1" aria-label="Inspect ' +
       (curve ? 'maturity' : symbol + ' prices') +
       '">' +
-      '<div class="plotAxis"><span>' +
-      esc(labels[0][0]) +
-      '</span><span>' +
-      esc(labels.at(-1)[0]) +
-      '</span></div>' +
+      (curve
+        ? '<div class="plotAxis tenors">' +
+          labels.map((row, i) => '<span style="left:' + (x(i) / 6).toFixed(2) + '%">' + esc(row[0]) + '</span>').join('')
+        : '<div class="plotAxis"><span>' + esc(labels[0][0]) + '</span><span>' + esc(labels.at(-1)[0]) + '</span>') +
+      '</div>' +
       '<div class="plotRange"><span>' +
-      (curve ? 'Tenors · Equal spacing' : values.length + ' observations') +
+      (curve
+        ? old
+          ? '<i class="oldLine"></i>' + esc(before)
+          : 'Tenors · Equal spacing'
+        : '<b class="' + moveClass(change) + '">' + signedMove(change, rate ? 'bp' : '%') + '</b> since ' + esc(first[0]) + ' · ' + values.length + ' observations') +
       '</span>' +
       '<span>Low ' +
-      marketValue(symbol, min) +
+      marketValue(symbol, Math.min(...values)) +
       ' · High ' +
-      marketValue(symbol, max) +
+      marketValue(symbol, Math.max(...values)) +
       '</span></div>'
   );
+  // Widen the level column for long prices, so they never cover the line.
+  plot.style.setProperty('--levels', Math.max(3.6, ...levels.map((v) => level(v).length * 0.5 + 0.3)) + 'rem');
   parent.append(plot);
   const input = $('input', plot),
     dot = $('circle.selectedDot', plot),
@@ -372,9 +405,10 @@ function pricePlot(parent, labels, symbol, curve) {
     out = $('output', plot);
   input.max = String(labels.length - 1);
   function pointAt(i) {
-    const [label, n] = labels[i];
+    const [label, n, was] = labels[i];
     input.value = String(i);
-    out.textContent = label + ' · ' + (Number.isFinite(n) ? marketValue(symbol, n) : 'Unavailable');
+    out.textContent = label + ' · ' + (Number.isFinite(n) ? marketValue(symbol, n) : 'Unavailable') +
+      (old && Number.isFinite(n) && Number.isFinite(was) ? ' · ' + signedMove(100 * (n - was), 'bp') : '');
     input.setAttribute('aria-valuetext', out.textContent);
     cursor.setAttribute('d', 'M' + x(i) + ' 6V198');
     dot.style.display = Number.isFinite(n) ? '' : 'none';
@@ -407,7 +441,8 @@ function curvePage(root, state) {
   const chart = $('.marketChart', root),
     list = $('.symbolRows', root);
   const points = [],
-    sources = new Set();
+    sources = new Set(),
+    starts = new Set();
   for (const s of Market.rates) {
     const m = Market.move(tape, s, marketHorizon),
       same = !!m && m.end === latest;
@@ -425,8 +460,11 @@ function curvePage(root, state) {
         signedMove(same ? m.delta : null, 'bp') +
         '</span>'
     );
-    points.push([s.slice(2), same ? m.last : undefined]);
-    if (same) sources.add(m.via);
+    points.push([s.slice(2), same ? m.last : undefined, same && m.start ? m.last - m.delta / 100 : undefined]);
+    if (same) {
+      sources.add(m.via);
+      starts.add(m.start || '');
+    }
     item.title = same
       ? m.via + (m.start ? ' · Change since ' + marketDay(m.start) : '')
       : 'Unavailable at this date';
@@ -466,7 +504,8 @@ function curvePage(root, state) {
         'Sources differ. Open each maturity to inspect it. The curve is hidden.'
       )
     );
-  else pricePlot(chart, points, 'US10Y', true);
+  // The earlier curve needs one shared date, or it would mix days.
+  else pricePlot(chart, points, 'US10Y', true, starts.size === 1 && [...starts][0] ? marketDay([...starts][0]) : '');
   chart.append(
     make(
       'p',

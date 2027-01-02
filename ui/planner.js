@@ -18,10 +18,59 @@ const taskClock = (t) =>
     : t.time + ' (choose another local time)';
 const taskWhen = (t) =>
   t.due
-    ? displayDay(t.due) +
+    ? nearDay(t.due) +
       (t.time ? ' at ' + taskClock(t) : '') +
       (t.minutes ? ' · ' + t.minutes + ' min' : '')
     : 'No date';
+// Pick which unfinished tasks move. Times of day stay as they are.
+function moveToTomorrow(rows) {
+  // The reply that offered this may be old. Leave anything done, moved or deleted since.
+  const today = dayKey(),
+    day = shiftDay(today, 1),
+    here = new Set(allTasks().map(([t]) => t));
+  rows = rows.filter(([t]) => here.has(t) && !t.done && t.due && t.due <= today);
+  if (!rows.length) return toast('Nothing left to move.');
+  const b = sheet(
+    'Move to tomorrow?',
+    rows
+      .map(
+        ([t, p], i) =>
+          '<label class="choiceRow"><input type="checkbox" data-row="' +
+          i +
+          '" checked><span>' +
+          esc(t.title) +
+          '<small class="subtext">' +
+          esc((p ? p.name : 'Personal') + ' · ' + taskWhen(t)) +
+          '</small></span></label>'
+      )
+      .join(''),
+    [
+      cancel,
+      [
+        'Move',
+        () => {
+          const chosen = rows.filter(([t], i) => $('[data-row="' + i + '"]', b).checked && !t.done),
+            // A clock change can skip this time tomorrow, which would drop its reminder.
+            picked = chosen.filter(([t]) => !t.time || localTimeExists(day, t.time)),
+            kept = chosen.length - picked.length;
+          for (const [t] of picked) t.due = day;
+          hideSheet();
+          if (!chosen.length) return;
+          if (picked.length) {
+            examplePlan = null;
+            planChanged();
+          }
+          toast(
+            (picked.length ? 'Moved ' + picked.length + (picked.length === 1 ? ' task' : ' tasks') + ' to tomorrow.' : '') +
+              (kept ? ' ' + kept + ' not moved. The clock change skips that time tomorrow.' : ''),
+            kept ? 7600 : undefined
+          );
+        },
+        'primary',
+      ],
+    ]
+  );
+}
 function planChanged() {
   save();
   nav();
@@ -49,7 +98,9 @@ function taskRow(list, t, p, opts = {}) {
   );
   const due =
     t.due || (p && opts.cross)
-      ? [opts.cross && p ? p.name : '', t.due ? taskWhen(t) : ''].filter(Boolean).join('   ·   ')
+      ? [opts.cross && p ? p.name : '', t.due ? (!t.done && t.due < dayKey() ? 'Overdue · ' : '') + taskWhen(t) : '']
+          .filter(Boolean)
+          .join(' · ')
       : '';
   const btn = $('.checktext', row);
   $('input', row).dataset.focus = t.id;
@@ -118,13 +169,14 @@ function taskDialog(existing = null, project = null, seed = {}, after = () => {}
       field('Due date', 'due', t.due, 'type="date"') +
       field('Local time', 'dueTime', t.time, 'type="time"') +
       '</div>' +
+      (t.assumed ? '<div class="splitrow assumed"><span class="warn">You didn’t say am or pm.</span><button class="secondary" id="flipTime"></button></div>' : '') +
       field(
         'Length in minutes (optional)',
         'taskLength',
         t.minutes || '',
         'type="number" min="1" max="480" step="1" placeholder="Reminder only"'
       ) +
-      '<label class="field"><span>List</span><select id="taskProject" class="select"><option value="">Personal</option>' +
+      '<div class="grid2"><label class="field"><span>List</span><select id="taskProject" class="select"><option value="">Personal</option>' +
       S.projects
         .map(
           (p) =>
@@ -151,7 +203,7 @@ function taskDialog(existing = null, project = null, seed = {}, after = () => {}
             '</option>'
         )
         .join('') +
-      '</select></label>' +
+      '</select></label></div>' +
       '<p class="subtext">' +
       (alertsOn ? 'Mac notifications are on for timed tasks.' : 'Timed tasks alert while Jarv is open.') +
       ' This saves a Jarv task. Your calendar stays unchanged.</p>',
@@ -196,7 +248,37 @@ function taskDialog(existing = null, project = null, seed = {}, after = () => {}
       ],
     ]
   );
+  const flip = $('#flipTime', body);
+  if (flip) {
+    const input = $('#dueTime', body);
+    const other = () => two((+input.value.slice(0, 2) + 12) % 24) + input.value.slice(2);
+    const label = () => {
+      flip.hidden = !input.value;
+      if (input.value) flip.textContent = 'Use ' + displayTime(new Date('2000-01-01T' + other()));
+    };
+    flip.onclick = () => {
+      input.value = other();
+      label();
+    };
+    input.addEventListener('input', label);
+    label();
+  }
   enterSubmit($('#taskTitle', body));
+}
+// The voice path saves through the same checks as the dialog.
+function saveTask({ title, due = '', time = '' }) {
+  const name = String(title || '').trim();
+  if (!name || name.length > 500) throw Error('Enter a task with 1 to 500 characters.');
+  if ((due && !isDay(due)) || (time && !due)) throw Error('Choose a valid date for a timed task.');
+  if (time && !localTimeExists(due, time))
+    throw Error('That local time doesn’t exist on this date. Choose another time.');
+  const item = planTask(name);
+  Object.assign(item, { title: name, due, time, goal: '' });
+  S.plan.tasks.unshift(item);
+  examplePlan = null;
+  if (due) plannerDate = due;
+  planChanged();
+  return item;
 }
 function goalDialog(type, item = null, initial = '') {
   const habit = type === 'habit';
@@ -207,7 +289,13 @@ function goalDialog(type, item = null, initial = '') {
     200,
     (v) => {
       examplePlan = null;
-      if (item) item.title = v;
+      if (item) {
+        // A study plan's tasks carry the goal's name. Keep them together.
+        if (!habit)
+          for (const [t] of allTasks())
+            if (isStudyTask(t, item) && t.title.length - item.title.length + v.length <= 500) t.title = v + t.title.slice(item.title.length);
+        item.title = v;
+      }
       else
         S.plan[type + 's'].push(
           habit ? { id: uid(), title: v, days: [], start: dayKey() } : { id: uid(), title: v, done: false }
@@ -217,6 +305,170 @@ function goalDialog(type, item = null, initial = '') {
     }
   );
 }
+// Weekly study tasks up to an exam. They are ordinary planner tasks under one goal.
+// Making a new plan for the same goal replaces only this plan's open tasks that are still to come.
+const studyTask = (name, r) => name + ': ' + r.topic + ', ' + r.hours + ' h';
+// Only tasks with the exact wording this dialog writes, for the same goal.
+const isStudyTask = (t, g) =>
+  t.goal === g.id && (t.title === g.title + ' exam' || (t.title.startsWith(g.title + ': ') && /, \d+(?:\.5)? h$/.test(t.title)));
+function studyDialog(goal = null, name = '') {
+  const today = dayKey(),
+    body = sheet(
+      'Study plan',
+      field('Exam', 'examName', goal?.title || name, goal ? 'readonly' : 'maxlength="100" placeholder="CFA Level I" autofocus') +
+        '<div class="grid2">' +
+        field('Exam date', 'examDate', '', 'type="date" min="' + shiftDay(today, 1) + '" max="' + shiftDay(today, 728) + '" required') +
+        field('Hours a week', 'examHours', 10, 'type="number" min="1" max="80" step="0.5" required') +
+        '</div><label class="field"><span>Topics in study order, one a line (optional)</span>' +
+        '<textarea class="edit" id="examTopics" rows="5" maxlength="2000" placeholder="Ethics: 3&#10;Economics: 2"></textarea></label>' +
+        '<p class="subtext">A number after a colon gives a topic more time. Ethics: 3 gets three times as much as a topic with 1.</p>' +
+        field('Review weeks at the end', 'examReview', 3, 'type="number" min="0" max="12" step="1" required') +
+        '<div class="studyPreview" aria-live="polite"></div>',
+      [cancel, ['Add plan', add, 'primary']]
+    );
+  const get = (id) => $('#' + id, body);
+  function target() {
+    const title = get('examName').value.trim();
+    if (goal) return goal;
+    const same = S.plan.goals.filter((g) => !g.done && g.title.toLowerCase() === title.toLowerCase());
+    // Two goals can share a name. The one with a plan is the one meant.
+    return same.find((g) => ahead(g).length) || same[0];
+  }
+  // Includes plan tasks moved to a workspace.
+  // An exam can have a start time. A study task given a time is the user's own.
+  const ahead = (g) =>
+    g
+      ? allTasks()
+          .map(([t]) => t)
+          .filter((t) => !t.done && t.due >= today && (!t.time || t.title === g.title + ' exam') && isStudyTask(t, g))
+          .sort((x, y) => x.due.localeCompare(y.due))
+      : [];
+  const blank = { examDate: '', examTopics: '', examHours: '10', examReview: '3' };
+  let filled = blank;
+  // Start from the plan being replaced, so its topics and hours aren't lost.
+  function prefill() {
+    const next = { ...blank, ...planned(target()) };
+    // Only replace what this dialog filled in. Anything typed stays.
+    const wrote = { ...filled };
+    for (const id in next) {
+      if (get(id).value === filled[id]) get(id).value = wrote[id] = next[id];
+    }
+    filled = wrote;
+  }
+  function planned(g) {
+    const old = ahead(g),
+      from = {};
+    if (!old.length) return from;
+    const topics = new Map(),
+      weeks = {};
+    let review = 0;
+    for (const t of old) {
+      if (t.title === g.title + ' exam') {
+        if (t.due > today) from.examDate = t.due;
+        continue;
+      }
+      const [, topic, h] = t.title.slice(g.title.length + 2).match(/^(.*), (\d+(?:\.5)?) h$/) || [];
+      if (!topic) continue;
+      weeks[t.due] = (weeks[t.due] || 0) + Number(h);
+      if (topic === 'Review and practice questions') review++;
+      else topics.set(topic, (topics.get(topic) || 0) + Number(h));
+    }
+    const most = Math.max(...topics.values(), 1),
+      scale = most > 999 ? 999 / most : 1;
+    if (topics.size > 1 || !topics.has('Study'))
+      from.examTopics = [...topics].map(([name, h]) => name + ': ' + Math.max(0.1, Math.round(h * scale * 10) / 10)).join('\n');
+    // With only review left, a plan still needs a topic for its first week.
+    if (!topics.size && review) {
+      from.examTopics = 'Review and practice questions';
+      review--;
+    }
+    from.examReview = String(Math.min(12, review));
+    // The first and last weeks can be short. With no full week between them, scale up from the days each has.
+    // This week's tasks may date from before today, so scale them only when no later week is left.
+    const all = Object.entries(weeks),
+      full = all.length > 2,
+      later = all.filter(([due]) => due > weekDays(today)[6]),
+      sums = !full && later.length ? later : all;
+    if (sums.length)
+      from.examHours = String(
+        clamp(Math.max(...sums.map(([due, h]) => (full ? h : Math.round((h * 14) / studyDays(due)) / 2))), 1, 80)
+      );
+    return from;
+  }
+  // Days from today, or from the start of that week, to the day a week's tasks are due.
+  const studyDays = (due) => weekDays(due).filter((d) => d >= today && d <= due).length;
+  function read() {
+    const title = get('examName').value.trim(),
+      exam = get('examDate').value;
+    if (!title) throw Error('Name the exam.');
+    // Text filled in from a request isn't held to the field's limit, and a longer goal can't be loaded again.
+    if (!target() && title.length > 100) throw Error('Keep the exam name to 100 characters.');
+    if (!isDay(exam) || !get('examDate').validity.valid) throw Error('Choose an exam date in the next two years.');
+    if (!get('examHours').validity.valid) throw Error('Enter 1 to 80 hours a week.');
+    if (!get('examReview').validity.valid) throw Error('Enter 0 to 12 review weeks.');
+    const topics = studyTopics(get('examTopics').value);
+    if (topics.length > 60) throw Error('Use up to 60 topics.');
+    if (topics.some((t) => t.name.length > 120)) throw Error('Keep each topic under 120 characters.');
+    if (topics.some((t) => !t.weight)) throw Error('Each topic’s number must be more than 0.');
+    const plan = studyPlan({ today, exam, hours: Number(get('examHours').value), review: Number(get('examReview').value), topics });
+    if (!plan.rows.length) throw Error('There isn’t enough time before the exam for half an hour of study.');
+    return { exam, plan };
+  }
+  function draw() {
+    const box = $('.studyPreview', body);
+    box.replaceChildren();
+    if (!get('examDate').value || !get('examName').value.trim()) return;
+    try {
+      const { plan } = read(),
+        // The exam itself moves. It isn't replaced.
+        old = ahead(target()).filter((t) => t.title !== target().title + ' exam').length;
+      const many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+      box.append(
+        make('p', {}, '<b>' + many(plan.hours, 'hour') + '</b> over ' + many(plan.weeks, 'week') + (plan.review ? ', the last ' + (plan.review === 1 ? 'one' : plan.review) + ' for review' : ''))
+      );
+      const list = make('ol');
+      for (const r of plan.rows) list.append(make('li', {}, '<span class="trunc">' + esc(r.topic) + '</span><small>' + r.hours + ' h · by ' + esc(displayDay(r.due, { month: 'short', day: 'numeric' })) + '</small>'));
+      box.append(list);
+      if (plan.missing.length) box.append(make('p', { class: 'warn' }, 'No time left for ' + esc(plan.missing.join(', ')) + '. Add hours or cut review weeks.'));
+      if (old) box.append(make('p', { class: 'subtext' }, 'Replaces ' + many(old, 'open study task') + ' for this goal. Finished and overdue tasks stay.'));
+    } catch (e) {
+      box.append(make('p', { class: 'subtext' }, esc(e.message)));
+    }
+  }
+  function add() {
+    const { exam, plan } = read();
+    let g = target();
+    const old = new Set(ahead(g)),
+      kept = [...old].find((t) => t.title === g.title + ' exam');
+    // Keep the exam's own start time, length and workspace.
+    if (kept) {
+      old.delete(kept);
+      kept.due = exam;
+      if (kept.time && !localTimeExists(exam, kept.time)) {
+        kept.time = '';
+        delete kept.minutes;
+      }
+    }
+    if (!g) {
+      g = { id: uid(), title: get('examName').value.trim(), done: false };
+      S.plan.goals.push(g);
+    }
+    for (const owner of [S.plan, ...S.projects]) owner.tasks = owner.tasks.filter((t) => !old.has(t));
+    S.plan.tasks.push(...plan.rows.map((r) => planTask(studyTask(g.title, r), r.due, '', g.id)));
+    if (!kept) S.plan.tasks.push(planTask(g.title + ' exam', exam, '', g.id));
+    hideSheet();
+    examplePlan = null;
+    plannerDate = today;
+    planChanged();
+    showPlanner();
+    toast('Study plan saved. ' + plan.rows.length + ' tasks, up to ' + displayDay(exam) + '.', 6000);
+  }
+  get('examName').addEventListener('change', () => (prefill(), draw()));
+  body.addEventListener('input', draw);
+  prefill();
+  draw();
+  return body;
+}
 function planMenu(anchor, mode) {
   const add = () => taskDialog(null, null, { due: examplePlan ? dayKey() : plannerDate });
   menu(anchor, [
@@ -224,6 +476,7 @@ function planMenu(anchor, mode) {
     ['Find time for a task', () => suggestTime(), 'timer'],
     ['New daily habit', () => goalDialog('habit'), 'reset'],
     ['New goal', () => goalDialog('goal'), 'target'],
+    ['Study plan for an exam', () => studyDialog(), 'target'],
     [
       'Journal entry',
       () => {
@@ -292,6 +545,7 @@ function goalMenu(g, btn) {
   }
   menu(btn, [
     ['Add task to goal', () => taskDialog(null, null, { goal: g.id, due: plannerDate }), 'plus'],
+    ['Study plan for this goal', () => studyDialog(g), 'calendar'],
     [
       g.done ? 'Reopen' : 'Mark achieved',
       () => {
@@ -332,19 +586,21 @@ function rollup(plan, pairs, dates) {
   const journals = entries.filter((j) => j.text.trim()).length;
   const ratings = entries.map((e) => e.energy).filter((n) => n > 0);
   const energy = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : '—';
-  return { tasks, marks, slots, journals, energy };
+  const focus = dates.reduce((total, d) => total + (plan.focus?.[d] || 0), 0);
+  return { tasks, marks, slots, journals, energy, focus };
 }
 function weekReview(p = S.plan, day = dayKey()) {
   const days = weekDays(day),
     pairs = p === S.plan ? allTasks() : p.tasks.map((t) => [t, null]);
-  const { tasks, marks, slots, journals, energy } = rollup(p, pairs, days);
+  const { tasks, marks, slots, journals, energy, focus } = rollup(p, pairs, days);
   const due = pairs.filter(([t]) => !t.done && days.includes(t.due));
   const bits = [
     displayDay(days[0]) + ' – ' + displayDay(days[6]),
-    tasks + ' tasks completed. ' + due.length + ' still due this week.',
+    tasks + (tasks === 1 ? ' task' : ' tasks') + ' completed. ' + due.length + ' still due this week.',
     slots ? marks + ' of ' + slots + ' daily habit check-ins recorded.' : 'No habit check-ins due yet.',
-    journals + ' journal entries.' + (energy === '—' ? '' : ' Average energy ' + energy + ' out of 5.'),
+    journals + (journals === 1 ? ' journal entry.' : ' journal entries.') + (energy === '—' ? '' : ' Average energy ' + energy + ' out of 5.'),
   ];
+  if (focus) bits.push(spanText(focus) + ' of finished focus sessions.');
   if (due.length) bits.push('Next up, ' + due.sort(([a], [b]) => taskOrder(a, b))[0][0].title + '.');
   return bits.join('\n');
 }
@@ -420,12 +676,13 @@ function dashboardCard(label, icon, cls, plusLabel) {
   return el;
 }
 function emptyLine(parent, msg, action, text) {
-  parent.append(make('p', { class: 'helptext empty' }, esc(msg)));
+  const box = make('div', { class: 'emptyState' }, '<p>' + esc(msg) + '</p>');
   if (action) {
     const button = make('button', { class: 'secondary' }, ico('plus') + esc(text));
     button.onclick = action;
-    parent.append(button);
+    box.append(button);
   }
+  parent.append(box);
 }
 function renderPlanner(root) {
   const active = document.activeElement;
@@ -438,11 +695,7 @@ function renderPlanner(root) {
   const stats = rollup(plan, pairs, days);
   root.innerHTML =
     '<header class="dashTitle"><div><h1>Weekly planner</h1></div><div class="buttonrow">' +
-    '<button id="exampleWeek" class="' +
-    (sample ? 'example' : 'secondary') +
-    '">' +
-    (sample ? 'Example week · Use mine' : 'Example week') +
-    '</button>' +
+    (sample ? '<button id="exampleWeek" class="example">Example week · Use mine</button>' : '') +
     '<button class="secondary" id="review">' +
     ico('receipt') +
     'Report</button>' +
@@ -486,14 +739,15 @@ function renderPlanner(root) {
   const grid = $('.weekdash', root),
     summary = $('.snapshot', root);
   const numbers = [
-    ['Completed tasks', stats.tasks, 'tasks'],
-    ['Habit check-ins', stats.marks + ' / ' + stats.slots, 'reset'],
+    ['Tasks done', stats.tasks, 'tasks'],
+    ['Habit check-ins', stats.slots ? stats.marks + ' / ' + stats.slots : 'None due', 'reset'],
+    ['Focus time', stats.focus ? spanText(stats.focus) : 'No sessions', 'timer'],
     ['Journal entries', stats.journals, 'notes'],
-    ['Average energy', stats.energy === '—' ? '—' : stats.energy + ' / 5', 'bolt'],
+    ['Average energy', stats.energy === '—' ? 'Not rated' : stats.energy + ' / 5', 'bolt'],
   ];
   summary.innerHTML = numbers
     .map(
-      ([lbl, value, sym]) => '<div><span>' + ico(sym) + esc(lbl) + '</span><b>' + esc(value) + '</b></div>'
+      ([lbl, value, sym]) => '<div data-stat="' + sym + '"><span>' + ico(sym) + esc(lbl) + '</span><b' + (/^N/.test(value) ? ' class="nil"' : '') + '>' + esc(value) + '</b></div>'
     )
     .join('');
   const map = dashboardCard('Recent activity', 'grid', 'heatcard');
@@ -520,6 +774,18 @@ function renderPlanner(root) {
   todays
     .sort(([a], [b]) => taskOrder(a, b))
     .forEach(([t, p]) => taskRow(taskList, t, p, { cross: true, sample }));
+  // On a weekend most of what's next falls in the following week. Say so.
+  const later = pairs.filter(([t]) => !t.done && t.due > days[6] && t.due > today).sort(([a], [b]) => taskOrder(a, b));
+  if (later.length) {
+    const next = later[0][0],
+      b = make('button', { class: 'mutelink laterTasks', 'data-focus': 'later' }, esc(later.length + ' later · next ' + displayDay(next.due, { weekday: 'short', month: 'short', day: 'numeric' })) + ico('next'));
+    b.onclick = () => {
+      select(next.due);
+      // This line may be gone in the new week.
+      $('.period .iconbutton', root)?.focus({ preventScroll: true });
+    };
+    taskBox.append(b);
+  }
   const hs = dashboardCard('Daily habits', 'reset', 'habitscard', 'Add habit');
   grid.append(hs);
   on('.iconbutton', () => goalDialog('habit'), hs);
@@ -534,6 +800,8 @@ function renderPlanner(root) {
   const journal = dashboardCard('Journal', 'pencil', 'journalcard');
   grid.append(journal);
   journalView(journal, plan, select, () => renderPlanner(root));
+  // Tab order follows the page: lists first, then totals.
+  grid.append(summary, map, energy, journal);
   if (focusKey) {
     const key = CSS.escape(focusKey);
     $('[data-focus="' + key + '"], #' + key, root)?.focus({ preventScroll: true });
@@ -541,6 +809,8 @@ function renderPlanner(root) {
 }
 
 function habitGrid(area, plan, days) {
+  if (!plan.habits.length)
+    return emptyLine(area, 'Pick one thing to do every day. You can fill in missed days later.', () => goalDialog('habit'), 'New habit');
   const grid = make('div', { class: 'habitgrid' });
   grid.append(make('span', { class: 'subtext' }, 'Daily'));
   for (const d of days)
@@ -548,8 +818,12 @@ function habitGrid(area, plan, days) {
       make('b', { class: d === dayKey() ? 'today-mark' : '' }, displayDay(d, { weekday: 'narrow' }))
     );
   area.append(grid);
+  // A past week shows the streak it ended with, not today's.
+  const today = dayKey(),
+    past = days[6] < today;
   for (const h of plan.habits) {
-    const title = make('button', { class: 'trunc', title: h.title }, esc(h.title));
+    const run = past && !h.days.includes(days[6]) ? 0 : streak(h.days, past ? days[6] : today),
+      title = make('button', { class: 'trunc', title: h.title }, esc(h.title) + (run > 1 ? '<small>' + run + '-day streak</small>' : ''));
     title.onclick = () => habitMenu(h, title);
     grid.append(title);
     for (const day of days) {
@@ -572,13 +846,6 @@ function habitGrid(area, plan, days) {
       grid.append(b);
     }
   }
-  if (!plan.habits.length)
-    emptyLine(
-      area,
-      'Track a daily habit. Tap any past day to fill in a missed entry.',
-      () => goalDialog('habit'),
-      'New habit'
-    );
 }
 function goalList(area, plan, pairs) {
   for (const g of plan.goals) {
@@ -657,9 +924,11 @@ function energyBars(el, days, plan, select) {
         class: (d === plannerDate ? 'chosen' : '') + (value ? '' : ' no-data'),
         'data-focus': 'bar-' + d,
         title: displayDay(d) + ' · ' + (value ? value + ' of 5' : 'No rating'),
+        'aria-label': 'Energy, ' + displayDay(d) + ', ' + (value ? value + ' of 5' : 'no rating'),
+        'aria-pressed': String(d === plannerDate),
       },
       '<small>' +
-        (value || '—') +
+        (value || '') +
         '</small><span class="stick"><span style="height:' +
         value * 20 +
         '%"></span></span><span>' +
@@ -728,7 +997,7 @@ function journalView(card, plan, select, rerender) {
       // Update only the aggregates. Keep the caret and IME in place.
       const pairs = plan === S.plan ? allTasks() : plan.tasks.map((t) => [t, null]),
         ds = weekDays(slot);
-      setText('.snapshot div:nth-child(3) b', rollup(plan, pairs, ds).journals);
+      setText('.snapshot [data-stat="notes"] b', rollup(plan, pairs, ds).journals);
       const heat = $('.heatcard .cardplace');
       heat.replaceChildren();
       activityCalendar(heat, plan, pairs, ds[6], select);

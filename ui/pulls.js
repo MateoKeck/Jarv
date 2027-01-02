@@ -201,8 +201,8 @@ function linkGitHub(p) {
       link || '',
       'placeholder="owner/repository" maxlength="140" autofocus spellcheck="false"'
     ) +
-      '<p>Opening Pull requests or the Daily brief reads the 12 most recently updated open PRs on this repository. You can choose to read up to 60 at a time, up to 240 total. Automatic refreshes read up to 12. The brief refreshes about every five minutes while visible, using the GitHub CLI account on this Mac.</p>' +
-      '<p class="subtext">Install <code>gh</code> with Homebrew and run <code>gh auth login</code> in Terminal. Jarv stores the repository name locally. Check results stay in memory. Jarv can’t post, rerun, or merge from this connection.</p>',
+      '<p>Jarv reads the 12 most recently updated open PRs here and in the Daily brief, about every five minutes while the brief is visible. It can’t post, rerun or merge.</p>' +
+      '<p class="subtext">This uses the GitHub CLI account on this Mac. To set it up, install <code>gh</code> with Homebrew and run <code>gh auth login</code> in Terminal. Jarv saves the repository name and keeps check results in memory only.</p>',
     [
       cancel,
       ['Get CLI', () => api('link', { target: 'github' })],
@@ -247,6 +247,13 @@ function investigate(p, s, pr) {
   // Always start an investigation as a proposal, even if an editor is running.
   $('#pairEditor').value = '';
 }
+// Names only, for reading here. They never go into an agent's prompt.
+function badNames(pr) {
+  const bad = pr.checks.filter((c) => /^(?:failure|error|timed out|cancelled|action required|startup failure)$/.test(c.result));
+  // GitHub can report a failure that isn't among the checks loaded here.
+  if (!bad.length) return pr.total > pr.checks.length ? 'Failing check not loaded · open the PR' : 'GitHub did not name the failing check';
+  return bad.slice(0, 2).map((c) => c.name + ' ' + (c.result === 'failure' ? 'failed' : c.result)).join(', ') + (bad.length > 2 ? ' and ' + (bad.length - 2) + ' more' : '');
+}
 function pullView(p, host) {
   const repo = watched[p.id],
     state = pullStates.get(p.id);
@@ -268,15 +275,18 @@ function pullView(p, host) {
     container.append(p);
   };
   if (!repo) {
-    note(
-      'See failed builds, requested changes and CodeRabbit status for this workspace. Prepare a separate investigation for Claude Code and Codex.'
+    const empty = make(
+      'div',
+      { class: 'emptyState' },
+      ico('pulls') +
+        '<h3>No repository linked</h3><p>' +
+        (mac
+          ? 'See failed builds, requested changes and CodeRabbit status here. Reading checks never starts an agent.'
+          : 'GitHub access is available in the Mac app. The web preview has no account access.') +
+        '</p>'
     );
-    note(
-      mac
-        ? 'Link a repository to begin. Reading checks does not start an agent.'
-        : 'GitHub access is available in the Mac app. The web preview has no account access.'
-    );
-    button(root, mac ? 'Link repository' : 'Set up on Mac', () => linkGitHub(p), true);
+    root.replaceChildren(empty);
+    button(empty, mac ? 'Link repository' : 'Set up on Mac', () => linkGitHub(p), true);
     return;
   }
   button(bar, 'Manage', () => linkGitHub(p));
@@ -301,18 +311,20 @@ function pullView(p, host) {
     state.rows.length +
       ' of ' +
       state.total +
-      ' open · first read ' +
+      ' open · read ' +
       displayDay(dayKey(new Date(state.at))) +
       ' at ' +
       displayTime(new Date(state.at)) +
-      '. Review completion does not verify a build or resolve findings. Expand the checks on each commit to see which jobs ran.'
+      '.'
   );
   if (!state.rows.length) return;
   const unconfirmed = state.rows.filter((pr) => pr.review !== 'Finished');
   const failed = state.rows.filter((pr) => pr.ci === 'failed');
+  const action = state.rows.filter((pr) => pr.ci === 'failed' || pr.changes);
   const filter = make('select', { class: 'select prFilter', 'aria-label': 'Filter loaded PRs' });
   filter.append(
     new Option('All loaded PRs · ' + state.rows.length, 'all'),
+    new Option('Needs action · ' + action.length, 'action'),
     new Option('CodeRabbit unconfirmed · ' + unconfirmed.length, 'review'),
     new Option('Failed checks · ' + failed.length, 'failed')
   );
@@ -322,21 +334,27 @@ function pullView(p, host) {
     pullView(p, host);
     $('.prFilter', host)?.focus({ preventScroll: true });
   };
-  root.append(filter);
-  const shown = filter.value === 'review' ? unconfirmed : filter.value === 'failed' ? failed : state.rows;
+  const tools = make('div', { class: 'prTools' });
+  tools.append(filter, root.querySelector(':scope > .helptext:last-of-type'));
+  const more = root.querySelector(':scope > .buttonrow');
+  if (more) tools.append(more);
+  root.append(tools);
+  // Failed checks and requested changes first. Each group keeps GitHub's newest-first order.
+  const needs = (pr) => (pr.ci === 'failed' ? 0 : pr.changes ? 1 : 2);
+  const shown = (filter.value === 'action' ? action : filter.value === 'review' ? unconfirmed : filter.value === 'failed' ? failed : [...state.rows]).sort(
+    (a, b) => needs(a) - needs(b)
+  );
   if (!shown.length) note('No matches among the PRs loaded here.');
   for (const pr of shown) {
     const item = make(
       'article',
-      { class: 'island pritem' },
+      { class: 'island pritem' + (needs(pr) < 2 ? ' needs' : '') },
       '<header><b class="prState ' +
-        pr.ci +
+        (needs(pr) === 1 ? 'failed' : pr.ci) +
         '">' +
-        pullLabels[pr.ci] +
+        (needs(pr) === 1 ? 'Changes requested' : pullLabels[pr.ci]) +
         '</b><span class="mono">#' +
         pr.number +
-        ' · ' +
-        pr.head.slice(0, 7) +
         '</span></header>' +
         '<h3>' +
         esc(pr.title) +
@@ -345,7 +363,8 @@ function pullView(p, host) {
     root.append(item);
     const checks = [
       pr.draft ? 'Draft' : '',
-      pr.changes ? 'Changes requested' : '',
+      pr.ci === 'failed' ? badNames(pr) : '',
+      pr.changes ? (pr.ci === 'failed' ? 'Changes requested' : pullLabels[pr.ci]) : '',
       'CodeRabbit · ' + pr.review,
     ].filter(Boolean);
     note(checks.join(' · '), item);
@@ -364,7 +383,9 @@ function pullView(p, host) {
     }
     const row = make('div', { class: 'buttonrow' });
     button(row, 'Open PR', () => api('openPull', { project: p.id, repo, number: pr.number }));
-    button(row, 'Draft handoff', () => investigate(p, state, pr));
+    button(row, 'Pair on this…', () => investigate(p, state, pr));
     item.append(row);
+    for (const b of $$('button', item)) b.dataset.focus = pr.number + ' ' + b.textContent.trim();
   }
+  note('A finished review doesn’t mean the build passed or the findings are fixed. Open a PR’s checks to see which jobs ran.');
 }

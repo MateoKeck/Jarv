@@ -27,7 +27,7 @@ function checkFocusedApps() {
   openView('markets');
   $('#marketSpace [data-view="call"]').click();
   $('#newRecap').click();
-  if (!$('#deskNotes').value.includes('steepened by 5.0 bp') || !S.markets.sheet.includes('2025-01-03'))
+  if (!$('#deskNotes').value.includes('steepened by 5.0 bp') || !S.markets.sheet.includes('Jan 3, 2025'))
     throw Error('Missing dated curve movement');
 
   openView('creator');
@@ -165,7 +165,7 @@ async function checkDesktop() {
     await window.jarvEvent({ kind: 'summon' });
     if (!$('#asktext') || document.activeElement !== $('#asktext') || commandCapture) return 'Summon failed';
     await askJarvis('daily brief');
-    if (!$('#answer')?.textContent.includes('tasks')) return 'Daily brief failed';
+    if (!/Good (?:morning|afternoon|evening), .*(?:Nothing needs you|Start with|Check |Now: |Next up: |skipped)/s.test($('#answer')?.textContent || '')) return 'Daily brief failed';
     await askJarvis('Remind me in 20 minutes to stretch');
     if ($('#taskTitle')?.value !== 'stretch' || !$('#dueTime')?.value || S.plan.tasks.length)
       return 'Reviewing a reminder failed';

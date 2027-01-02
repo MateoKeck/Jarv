@@ -279,3 +279,20 @@ test('serving the UI with the terminal library keeps the Mac source download ava
   assert.match(row.innerHTML, /this source folder/);
   assert.doesNotMatch(row.innerHTML, /Download for Mac/);
 });
+
+test('focus minutes add up across tabs', () => {
+  const { mergeFocus } = require('../ui/browser-store.js');
+  assert.deepEqual(mergeFocus({ a: 25 }, { a: 50 }, { a: 50, b: 10 }), { a: 75, b: 10 });
+  assert.deepEqual(mergeFocus({}, { a: 1400 }, { a: 1400 }), { a: 1440 });
+  assert.deepEqual(mergeFocus(undefined, undefined, { b: 5 }), { b: 5 });
+});
+
+test('a backup made before agent notices existed still restores', async () => {
+  const { tab } = await editors();
+  const a = await tab('jarvis'),
+    file = JSON.parse(JSON.stringify(a.portableBrowserCopy(true)));
+  delete file.data.agentNotices;
+  assert.equal(a.checkBrowserBackup(file).agentNotices, true);
+  delete file.data.plan;
+  assert.throws(() => a.checkBrowserBackup(file), /incomplete/);
+});

@@ -16,6 +16,7 @@ xcuserdata/
 *.mobileprovision
 *.zip
 *.json
+!tests/agent-screens.json
 !companions/JarvHealth/Assets.xcassets/**/Contents.json
 !companions/JarvHealth/Assets.xcassets/Contents.json
 *.xml
@@ -34,3 +35,4 @@ node_modules/
 __pycache__/
 *.pyc
 *.o
+*.orig

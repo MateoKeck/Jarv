@@ -65,7 +65,7 @@ async function reviewLaunch(p) {
           await spawnTerminal(p, 'coderabbit', false, '');
           chrome();
         },
-        'primary',
+        'primary deliberate',
         'shield',
       ],
     ]

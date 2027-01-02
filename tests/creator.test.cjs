@@ -184,3 +184,15 @@ test('the brief recovers missed post reminders without reading out the draft', (
   p.ig.posted = p.ig.when;
   assert.deepEqual(C.briefPlans([p], '2027-01-02'), []);
 });
+
+test('caption limits count hashtags for both apps and characters for Instagram', () => {
+  const { Creator } = require('../ui/model.js');
+  assert.deepEqual(Creator.captionLimits('ig', 'Boat day #one #two #tres #cuatro #五'), []);
+  assert.deepEqual(Creator.captionLimits('ig', '#a #b #c #d #e #f'), ['6 hashtags. Instagram allows 5.']);
+  // Links, numbers signs and entities are not hashtags.
+  assert.deepEqual(Creator.captionLimits('ig', 'x.com/#a x.com/#b &#39; ## # a#b a#c a#d'), []);
+  assert.equal(Creator.captionLimits('ig', '🌅'.repeat(2200)).length, 0);
+  assert.equal(Creator.captionLimits('ig', 'a'.repeat(2201))[0], '1 over Instagram’s 2,200 character limit.');
+  assert.deepEqual(Creator.captionLimits('tt', '#a #b #c #d #e #f'), ['6 hashtags. TikTok allows 5.']);
+  assert.deepEqual(Creator.captionLimits('tt', 'a'.repeat(3000)), []);
+});

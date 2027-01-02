@@ -51,7 +51,7 @@ function previewURL(file) {
     v.onerror = () => finish(null);
     v.onloadeddata = () => {
       if (!Number.isFinite(v.duration) || !v.videoWidth || v.duration < 0.1) return finish(null);
-      const ratio = 220 / Math.max(v.videoWidth, v.videoHeight);
+      const ratio = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
       const cv = make('canvas', {
         width: Math.round(v.videoWidth * ratio),
         height: Math.round(v.videoHeight * ratio),
@@ -145,33 +145,40 @@ function applyCuts(p, recipe, undo = true) {
   else cutUndo.delete(p);
   p.reel = next;
   save();
-  if (studio.post === p && S.area === 'creator' && $('#projectMedia')) reelTimeline($('#projectMedia'), p);
+  if (studio.post === p && S.area === 'creator' && $('#projectMedia')) {
+    reelTimeline($('#projectMedia'), p);
+    studio.redraw?.();
+  }
 }
 function reelTimeline(host, p) {
   const r = p.reel,
     n = r.clips.length,
     linked = mediaLinks(p);
   const missing = r.clips.filter((c) => !linked.has(c.id));
+  if (!n) {
+    host.innerHTML =
+      '<section class="studioPanel reel"><h2>Reel editor</h2><div class="clipStart"><span class="clipArt" aria-hidden="true"><i></i><i></i><i></i></span>' +
+      '<div><h3>Add your clips</h3><p class="subtext">Choose up to 16 recordings. Each starts with a cut of up to three seconds, framed 9:16. Files stay local. Relink after reopening to preview or export.</p></div>' +
+      '<button id="loadClips" class="primary">' +
+      ico('plus') +
+      'Add videos</button></div></section>';
+    on('#loadClips', () => chooseReels(p, false), host);
+    return;
+  }
   host.innerHTML =
     '<section class="studioPanel reel"><header class="deskBar"><h2>Reel editor</h2>' +
-    '<div class="buttonrow"><button id="loadClips" class="' +
-    (n ? 'secondary' : 'primary') +
-    '">' +
+    '<div class="buttonrow"><button id="loadClips" class="secondary">' +
     ico('plus') +
     'Add videos</button>' +
     (missing.length ? '<button class="primary" id="relinkClips">Relink originals</button>' : '') +
     '</div></header>' +
     '<p class="subtext">' +
-    (n
-      ? '<b>9:16 · ' +
-        Reels.total(r) / 1000 +
-        ' s · ' +
-        n +
-        ' cuts</b> · Select a clip to trim, frame or reorder.'
-      : 'Choose up to 16 recordings. Each starts with a cut of up to three seconds.') +
-    ' Files stay local. Relink after reopening to preview or export.</p>' +
-    (n
-      ? '<div class="clipRail"></div><div class="deskBar reelToolbar">' +
+    '<b>9:16 · ' +
+    Reels.total(r) / 1000 +
+    ' s · ' +
+    n +
+    ' cuts</b> · Select a clip to trim, frame or reorder. Files stay local. Relink after reopening to preview or export.</p>' +
+    '<div class="clipRail"></div><div class="deskBar reelToolbar">' +
         '<div class="buttonrow"><select aria-label="Framing" class="select" id="reelFrame"><option value="fill">Fill vertical</option><option value="fit">Fit whole frame</option></select>' +
         '<label><input id="reelMute" type="checkbox"> Mute</label></div>' +
         '<div class="buttonrow"><button class="mutelink" id="undoReel">Undo edit</button>' +
@@ -184,12 +191,10 @@ function reelTimeline(host, p) {
         '</div><label class="field"><span>Describe a cut</span><input id="cutText" class="edit" maxlength="300" placeholder="Make a 30 second trip reel, use the middle, mute"></label>' +
         '<div class="buttonrow"><button id="previewPlan" class="secondary">Review edit</button>' +
         '<button id="collaborateReel" class="secondary">Work on cuts</button>' +
-        '<button id="reelIdeas" class="mutelink">Supported edits</button></div>'
-      : '') +
+        '<button id="reelIdeas" class="mutelink">Supported edits</button></div>' +
     '</section>';
   on('#loadClips', () => chooseReels(p, false), host).disabled = n >= 16;
   on('#relinkClips', () => chooseReels(p, true), host);
-  if (!n) return;
   const rail = $('.clipRail', host);
   r.clips.forEach((c, i) => {
     const link = linked.get(c.id);
@@ -233,7 +238,7 @@ function reelTimeline(host, p) {
   on('#previewPlan', () => cutProposal(p, text.value), host);
   on('#collaborateReel', () => cutEditor(p, text.value), host);
   text.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (e.key === 'Enter' && !composing(e)) {
       e.preventDefault();
       $('#previewPlan', host).click();
     }

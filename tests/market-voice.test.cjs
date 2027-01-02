@@ -28,7 +28,8 @@ test('the market brief reads dated observations and skips notes and simulations'
   real.sheet = 'Private note';
   const { message } = reply(real, prompt);
   assert.match(message, /No live quotes/);
-  assert.match(message, /SPY.*2025-01-02 to 2025-01-03 · Manual/);
+  assert.match(message, /2025-01-02 → 2025-01-03 · Manual/);
+  assert.match(message, /^SPY \$105\.00 \(\+5\.00%\)$/m);
   assert.doesNotMatch(message, /Private note/);
   assert.equal(parseCommand('Open Market Desk').kind, 'open');
   assert.equal(parseCommand('Open my daily brief').kind, 'priorities');
@@ -46,6 +47,12 @@ test('comparisons need both dates and a shared source', () => {
   d.tape.SPY.via = 'Manual';
   d.tape.SPY.points[0][0] = '2024-12-31';
   assert.match(reply(d, q).message, /Cannot compare/);
+});
+test('two tickers compare directly and a missing one says so', () => {
+  const d = Market.apply(Market.blank(), { NVDA: moves(105), AMD: moves(102) }, 'Manual', last);
+  assert.ok(reply(d, 'yo nvda vs amd').message.includes('Versus AMD · +3.00 pp'));
+  assert.match(reply(d, 'compare nvidia to tesla').message, /TSLA isn’t on your watchlist/);
+  assert.match(reply(d, 'compare nvidia to the s&p').message, /match SPY’s dates/);
 });
 test('Treasury, share class and crypto questions resolve the intended instrument', () => {
   const desk = Market.blank();

@@ -65,6 +65,7 @@ function goArea(area, page) {
   if (area === 'health') renderHealth();
   if (area === 'markets') renderMarkets();
   if (area === 'creator') renderCreator();
+  settleFocus();
   if (mac || !focusedApp) save();
 }
 function appShortcuts() {
@@ -108,7 +109,21 @@ function wallpaper() {
   if (S.area !== 'station') goArea('station');
   closeDrawer();
   endVoice();
-  document.body.classList.toggle('art-only');
+  // The windows are out of sight, so the keyboard leaves them too.
+  if (document.body.classList.toggle('art-only')) {
+    document.activeElement?.blur();
+    $('#returnDesk').focus({ preventScroll: true });
+  }
+}
+function focusPrompt() {
+  if (S.area !== 'station') goArea('station');
+  hideArt();
+  $('#prompt').focus();
+}
+function stepWorkspace(by) {
+  const at = S.projects.indexOf(proj());
+  switchWorkspace(S.projects[(at + by + S.projects.length) % S.projects.length].id);
+  toast(proj().name);
 }
 function summonJarvis() {
   if ($('#sheet').open) return toast('Finish the open dialog to switch to Jarvis.');
@@ -118,13 +133,25 @@ function summonJarvis() {
 function help() {
   const rows = [
     ['Search and jump', mod + ' K'],
+    ...(mac
+      ? [
+          ['Jump to the prompt bar', '⌘L'],
+          ['New task', '⌘N'],
+          ['Settings', '⌘,'],
+          ['Switch apps', '⌘1 – ⌘5'],
+          ['Previous or next workspace', '⇧⌘ [  ]'],
+        ]
+      : []),
     ['Open Jarvis', mod + ' J'],
     ['Show or hide sidebar', mod + ' B'],
-    ['Split agents', '⌥ 0'],
-    ['Focus Claude Code', '⌥ 1'],
-    ['Focus Codex', '⌥ 2'],
-    ['All sessions', '⌥ 3'],
-    ['Agent floor', '⌥ 4'],
+    ['Split agents', '⌥0'],
+    ['Focus Claude Code', '⌥1'],
+    ['Focus Codex', '⌥2'],
+    ['All sessions', '⌥3'],
+    ['Agent floor', '⌥4'],
+    ['Next agent to check', '⌥5'],
+    ['Notes, Tasks, Prompts, Pull requests', '⌥6 – ⌥9'],
+    ['Confirm a dialog', '⌘ Return'],
     ['New line in shared prompt', 'Shift Return'],
     ['Restore wallpaper view', 'Esc'],
   ];
@@ -169,17 +196,17 @@ function appMenu(btn) {
       ['Full screen', full, 'maximize'],
     ]);
   menu(btn, [
-    ['Coding Station', () => goArea('station'), 'shell'],
-    ['Jarvis', () => goArea('jarvis', 'command'), 'atom', mod + ' J'],
+    ['Coding Station', () => goArea('station'), 'shell', keyHint.station],
+    ['Jarvis', () => goArea('jarvis', 'command'), 'atom', keyHint.jarvis || mod + ' J'],
     ['Weekly planner', showPlanner, 'calendar'],
-    ['Health', () => goArea('health'), 'pulse'],
-    ['Market Desk', () => goArea('markets'), 'market'],
-    ['Creator Studio', () => goArea('creator'), 'creator'],
+    ['Health', () => goArea('health'), 'pulse', keyHint.health],
+    ['Market Desk', () => goArea('markets'), 'market', keyHint.markets],
+    ['Creator Studio', () => goArea('creator'), 'creator', keyHint.creator],
     ['App shortcuts', appShortcuts, 'grid'],
     null,
     ['Search', palette, 'search', mod + ' K'],
     ['Connections', connections, 'connection'],
-    ['Settings', settings, 'settings'],
+    ['Settings', settings, 'settings', keyHint.settings],
     ['Data and backup', backups, 'download'],
     ['Full screen', full, 'maximize'],
     ['Keyboard shortcuts', help, 'command'],
@@ -191,12 +218,12 @@ function openItems() {
     names[k],
     () => reveal(k),
     k,
-    running(proj(), k) ? 'Live' : proj().visible.includes(k) ? '✓' : '',
+    [running(proj(), k) ? 'Live' : proj().visible.includes(k) ? '✓' : '', keyHint[k]].filter(Boolean).join('  '),
   ]);
 }
 function windowMenu(btn) {
   menu(btn, [
-    ['Split agents', () => arrange('split'), 'split', '⌥ 0'],
+    ['Split agents', () => arrange('split'), 'split', keyHint.split],
     ['Cascade agents', () => arrange('overlap'), 'overlap'],
     ['Tile all terminals', () => arrange('grid'), 'grid'],
     ['Zoom current window', () => zoom(), 'maximize'],
@@ -207,87 +234,156 @@ function windowMenu(btn) {
     ...openItems(),
   ]);
 }
-function palette() {
-  const rows = [
-    ['Coding Station', () => goArea('station'), 'shell', 'App'],
-    ['Jarvis', () => goArea('jarvis', 'command'), 'atom', 'App'],
-    ['Planner', showPlanner, 'calendar', 'Jarvis'],
-    ['Memory & routines', () => goArea('jarvis', 'memory'), 'layers', 'Jarvis'],
-    ['Health', () => goArea('health'), 'pulse', 'App'],
-    ['Market Desk', () => goArea('markets'), 'market', 'App'],
-    ['Creator Studio', () => goArea('creator'), 'creator', 'App'],
-    ['App shortcuts', appShortcuts, 'grid', 'App'],
-    ['Daily brief', showPriorities, 'sun', 'Jarvis'],
-    ['New task', () => taskDialog(), 'plus', 'Jarvis'],
-    ['Find time', () => suggestTime(), 'timer', 'Jarvis'],
-    ['Weekly review', () => askJarvis('weekly review'), 'receipt', 'Jarvis'],
-    ['New workspace', () => projectDialog(), 'plus', 'Project'],
-    ['Pair agents', () => pairAgents(), 'swap', 'Coding Station'],
-    ...S.projects.map((p) => [p.name, () => switchWorkspace(p.id), p.hue, 'Workspace']),
-    ...presented.map((k) => [names[k], () => reveal(k), k, 'Window']),
-    [
-      'Tile the terminals',
-      () => {
-        goArea('station');
-        arrange('grid');
-      },
-      'grid',
-      'Layout',
-    ],
-    ['Connections', connections, 'connection', 'Setup'],
-    ['Settings', settings, 'settings', 'App'],
-    ['Keyboard shortcuts', help, 'command', 'Help'],
-    ['Back up data', backups, 'download', 'App'],
-    [mac ? 'Coding tools' : 'Mac app', mac ? agentSettings : macGuide, 'laptop', 'Setup'],
-    ...allTasks().map(([t, p]) => [t.title, () => taskDialog(t, p), 'tasks', 'Task']),
-    ...S.plan.routines.map((r) => [r.title, () => askJarvis('run ' + r.title), 'bolt', 'Routine']),
-    ...S.projects.flatMap((p) =>
-      p.prompts.map((d) => [d.text, () => stageText(d.text, d.target, p), 'bookmark', 'Prompt'])
+// One place for every shortcut shown in menus, Command-K and the shortcut list.
+const keyHint = {
+  split: '⌥0', claude: '⌥1', codex: '⌥2', activity: '⌥3', floor: '⌥4', next: '⌥5', notes: '⌥6', tasks: '⌥7', prompts: '⌥8', pulls: '⌥9',
+  ...(mac ? { station: '⌘1', jarvis: '⌘2', health: '⌘3', markets: '⌘4', creator: '⌘5', task: '⌘N', prompt: '⌘L', settings: '⌘,' } : {}),
+};
+// The last things opened here, by id. Kept in memory only.
+let recentPicks = [];
+function paletteRows() {
+  const today = dayKey(),
+    due = Floor.waiting(watch),
+    flagged = new Set(due.map((f) => f.key)),
+    row = (id, text, run, icon, cat = '', also = '', group = '') => ({ id, text, run, icon, cat, also, group }),
+    agent = (key, cat, group) => {
+      const { p, k } = floorDesk(key);
+      return p && row('agent' + key, names[k] + ' · ' + p.name, () => floorOpen(key), k, cat, 'agent session', group);
+    },
+    tasks = openTasks();
+  return [
+    ...due.map((f) => agent(f.key, Floor.why(f), 'To check')),
+    ...[...sessionMap.values()]
+      .filter((s) => s.live && !flagged.has(s.p.id + ':' + s.k))
+      .map((s) => agent(s.p.id + ':' + s.k, 'Running', 'Running')),
+    ...tasks.map(([t, p]) =>
+      row('task' + t.id, t.title, () => taskDialog(t, p), 'tasks', !t.due ? 'Task' : t.due < today ? 'Overdue' : taskWhen(t), 'task', t.due && t.due <= today ? 'Due' : '')
     ),
+    row('new-task', 'New task', () => taskDialog(), 'plus', keyHint.task || 'Jarvis', 'add todo reminder', 'Actions'),
+    row('brief', 'Daily brief', showPriorities, 'sun', 'Jarvis', 'today morning priorities', 'Actions'),
+    row('pair', 'Pair agents', () => pairAgents(), 'swap', 'Coding Station', 'both start', 'Actions'),
+    ...agents.filter((k) => !running(proj(), k)).map((k) => row('start-' + k, 'Start ' + names[k], () => launchDialog(proj(), [k]), k, proj().name, 'run launch new session', 'Actions')),
+    ...(resumable().length ? [row('resume', 'Start last time’s agents', resumeDialog, 'play', 'Agents', 'resume continue', 'Actions')] : []),
+    ...S.projects.map((p) => row('ws' + p.id, p.name, () => switchWorkspace(p.id), p.hue, p === proj() ? 'Current workspace' : 'Workspace', 'project repo')),
+    row('station', 'Coding Station', () => goArea('station'), 'shell', keyHint.station || 'App', 'agents terminal'),
+    row('jarvis', 'Jarvis', () => goArea('jarvis', 'command'), 'atom', keyHint.jarvis || 'App', 'ask assistant'),
+    row('planner', 'Planner', showPlanner, 'calendar', 'Jarvis', 'calendar week agenda habits goals journal'),
+    row('memory', 'Memory & routines', () => goArea('jarvis', 'memory'), 'layers', 'Jarvis', 'remember notes'),
+    row('health', 'Health', () => goArea('health'), 'pulse', keyHint.health || 'App', 'fitness sleep steps'),
+    row('markets', 'Market Desk', () => goArea('markets'), 'market', keyHint.markets || 'App', 'stocks watchlist yields'),
+    row('creator', 'Creator Studio', () => goArea('creator'), 'creator', keyHint.creator || 'App', 'posts reels photos instagram tiktok'),
+    row('find-time', 'Find time', () => suggestTime(), 'timer', 'Jarvis', 'schedule focus block slot'),
+    row('log-day', 'Log a day', () => (goArea('health'), logDay(dayKey())), 'pulse', 'Health', 'steps sleep workout'),
+    row('review', 'Weekly review', () => askJarvis('weekly review'), 'receipt', 'Jarvis', 'report progress'),
+    row('next', 'Next agent to check', jumpNext, 'bell', keyHint.next, 'attention waiting'),
+    row('new-ws', 'New workspace', () => projectDialog(), 'plus', 'Coding Station', 'project add repo folder'),
+    ...presented.map((k) => row('win-' + k, names[k], () => reveal(k), k, keyHint[k] || 'Window', { pulls: 'pr github', activity: 'agents running' }[k] || '')),
+    row('split', 'Split agents', () => (goArea('station'), arrange('split')), 'split', keyHint.split, 'layout side'),
+    row('tile', 'Tile all terminals', () => (goArea('station'), arrange('grid')), 'grid', 'Layout', 'grid'),
+    row('settings', 'Settings', settings, 'settings', keyHint.settings || 'App', 'preferences wallpaper theme dark night font opacity name'),
+    row('agent-alerts', 'Agent alerts', agentAlertSettings, 'bell', 'Settings', 'notifications sound'),
+    row('brief-alerts', 'Briefing and task alerts', alertSettings, 'timer', 'Settings', 'notifications reminder'),
+    row('voice', 'Voice settings', voiceSettings, 'dictation', 'Settings', 'speech hey jarvis microphone'),
+    row('connections', 'Connections', connections, 'connection', 'Settings', 'calendar github daybook setup'),
+    row('backup', 'Data and backup', backups, 'download', 'Settings', 'export restore import back up'),
+    row('tools', mac ? 'Coding tools' : 'Get the Mac app', mac ? agentSettings : macGuide, 'laptop', 'Settings', 'cli claude codex path install'),
+    row('keys', 'Keyboard shortcuts', help, 'command', 'Help', 'windows'),
+    row('shortcuts', 'App shortcuts', appShortcuts, 'grid', 'Help', 'dock icons'),
+    ...S.plan.routines.map((r) => row('routine' + r.id, r.title, () => askJarvis('run ' + r.title), 'bolt', 'Routine')),
+    ...S.projects.flatMap((p) => p.prompts.map((d) => row('prompt' + p.id + d.target + d.text, d.text, () => stageText(d.text, d.target, p), 'bookmark', 'Prompt'))),
+  ].filter(Boolean);
+}
+// Before typing: what needs you, what runs, where you were, what's due, then actions and places.
+function paletteHome(rows) {
+  const used = new Set(),
+    take = (group, list, n) =>
+      list
+        .filter((r) => r && !used.has(r.id))
+        .slice(0, n)
+        .map((r) => (used.add(r.id), { ...r, group }));
+  return [
+    ...take('To check', rows.filter((r) => r.group === 'To check'), 5),
+    ...take('Running', rows.filter((r) => r.group === 'Running'), 4),
+    ...take('Recent', recentPicks.map((id) => rows.find((r) => r.id === id && id !== 'ws' + S.current)), 4),
+    ...take('Due', rows.filter((r) => r.group === 'Due'), 3),
+    ...take('Actions', rows.filter((r) => r.group === 'Actions'), 6),
+    ...take('Go to', rows.filter((r) => !r.group && !/^(?:task|prompt|routine)/.test(r.id)), 60),
   ];
+}
+function palette() {
+  const rows = paletteRows();
   const body = sheet(
     'Find in Jarv',
-    '<input autofocus id="find" type="search" class="edit" aria-label="Find commands" placeholder="Search apps, projects, tasks, and prompts…"><div id="paletteList"></div>'
+    '<input autofocus id="find" type="search" class="edit" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-label="Find commands" placeholder="Search apps, projects, tasks, and prompts…"><div id="paletteList" role="listbox" tabindex="-1" aria-label="Results"></div>'
   );
+  $('#sheet').classList.add('palette');
+  // Out of sight here, so out of the Tab order too. Escape closes it.
+  $('.sheetTitle button').hidden = true;
+  // The close button is hidden here, so a click outside closes it too.
+  // Dragging a selection out of the field is not a click outside.
+  let pressed = false;
+  $('#sheet').onpointerdown = (e) => {
+    pressed = e.target === $('#sheet');
+  };
+  $('#sheet').onclick = (e) => {
+    if (pressed && e.target === $('#sheet')) hideSheet();
+  };
   const field = $('#find', body),
     list = $('#paletteList', body);
   let i = 0;
   const highlightChoice = () => {
-    $$('button', list).forEach((x, index) => x.classList.toggle('cur', index === i));
-    list.children[i]?.scrollIntoView({ block: 'nearest' });
+    $$('button', list).forEach((x, index) => {
+      x.classList.toggle('cur', index === i);
+      x.setAttribute('aria-selected', String(index === i));
+    });
+    field.setAttribute('aria-activedescendant', $('.cur', list)?.id || '');
+    // The first row also shows its heading.
+    if (i) $$('button', list)[i]?.scrollIntoView({ block: 'nearest' });
+    else list.scrollTop = 0;
   };
   const draw = () => {
     list.replaceChildren();
     i = 0;
-    for (const [text, fn, icon, cat] of rows.filter((r) => matchesQuery(r[0], field.value)).slice(0, 55)) {
+    const typed = field.value.trim();
+    let heading = '',
+      box = list;
+    for (const r of typed ? paletteSearch(rows, typed, recentPicks) : paletteHome(rows)) {
+      if (!typed && r.group !== heading) {
+        heading = r.group;
+        box = make('div', { role: 'group', 'aria-label': heading }, '<div class="mhead" aria-hidden="true">' + esc(heading) + '</div>');
+        list.append(box);
+      }
       const b = make(
         'button',
-        { class: 'mitem' },
-        (typeof icon === 'number' ? chip(icon) : ico(icon)) +
+        { class: 'mitem', role: 'option', id: 'hit' + $$('button', list).length, tabindex: -1 },
+        (typeof r.icon === 'number' ? chip(r.icon) : ico(r.icon)) +
           '<span class="trunc">' +
-          esc(text) +
+          esc(r.text.slice(0, 200)) +
           '</span><span class="cat">' +
-          cat +
+          esc(r.cat) +
           '</span>'
       );
       b.onclick = () => {
+        recentPicks = [r.id, ...recentPicks.filter((id) => id !== r.id)].slice(0, 8);
         hideSheet();
-        attempt(fn);
+        attempt(r.run);
       };
-      list.append(b);
+      box.append(b);
     }
-    if (!list.childElementCount) list.textContent = 'No results';
+    if (!list.childElementCount)
+      list.innerHTML = '<div class="emptyState">' + ico('search') + '<h3>No results</h3><p>Try an app, a workspace or a task title.</p></div>';
     highlightChoice();
   };
   field.oninput = draw;
   field.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (e.key === 'Enter' && !composing(e)) {
       e.preventDefault();
-      list.children[i]?.click();
+      $$('button', list)[i]?.click();
     }
-    if (/Arrow(Down|Up)/.test(e.key) && list.children.length) {
+    const n = $$('button', list).length;
+    if (/Arrow(Down|Up)/.test(e.key) && n) {
       e.preventDefault();
-      i = (i + list.children.length + (e.key === 'ArrowDown' ? 1 : -1)) % list.children.length;
+      i = (i + n + (e.key === 'ArrowDown' ? 1 : -1)) % n;
       highlightChoice();
     }
   };
@@ -301,7 +397,7 @@ function register() {
     menu(btn, [
       ['New workspace…', () => projectDialog(), 'plus'],
       ['Choose folder…', () => chooseFolder(proj()), 'folder'],
-      ['Rename workspace', () => projectDialog(proj()), 'pencil'],
+      ['Edit workspace…', () => projectDialog(proj()), 'pencil'],
       null,
       ...S.projects.map((p) => [p.name, () => switchWorkspace(p.id), p.hue, S.current === p.id ? '✓' : '']),
     ])
@@ -350,6 +446,8 @@ function register() {
     menu(btn, [...openItems(), null, ['Tile all terminals', () => arrange('grid'), 'grid']])
   );
   for (const b of $$('[data-layout]')) b.onclick = () => arrange(b.dataset.layout);
+  // Pages and messages leave room for the alert card while it shows.
+  new MutationObserver(() => document.body.classList.toggle('cardUp', !!$('#agentNotices').childElementCount)).observe($('#agentNotices'), { childList: true });
   for (const b of $$('[data-space]'))
     b.onclick = () => goArea(b.dataset.space, b.dataset.space === 'jarvis' ? 'command' : undefined);
   on('#targets', (btn) =>
@@ -368,22 +466,27 @@ function register() {
     save();
   };
   $('#prompt').onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    if (e.key === 'Enter' && !e.shiftKey && !composing(e)) {
       e.preventDefault();
-      attempt(composerSubmit);
+      // A Return still held from choosing a prompt or a button must not paste into agents.
+      if (!e.repeat) attempt(composerSubmit);
     }
   };
   $('#composer').onsubmit = (e) => {
     e.preventDefault();
     attempt(composerSubmit);
   };
-  $('#sheet').onclose = armWake;
+  $('#sheet').onclose = () => {
+    armWake();
+    settleFocus();
+  };
   window.addEventListener('resize', () => {
-    closeMenu();
+    closeMenu(true);
     drawComposer();
     layout();
+    placeNotice();
   });
-  const ro = new ResizeObserver(() => layout());
+  const ro = new ResizeObserver(() => (layout(), placeNotice()));
   ro.observe($('#canvasSpace'));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -399,16 +502,38 @@ function register() {
   document.addEventListener(
     'keydown',
     (e) => {
-      if (e.isComposing || $('#sheet').open) return;
+      if (composing(e) || $('#sheet').open) return;
       if (
         e.key === 'Escape' &&
-        (menuButton || commandCapture || speaking || document.body.matches('.art-only,.drawer'))
+        (menuButton || (commandCapture && !(commandCapture.wake && e.target.id === 'asktext' && (lastReply || e.target.value))) || speaking || document.body.matches('.art-only,.drawer'))
       ) {
         closeMenu(true);
         hideArt();
         closeDrawer();
         endVoice();
+        settleFocus();
         e.preventDefault();
+        return;
+      }
+      if (mac && e.metaKey && !e.ctrlKey && !e.altKey) {
+        const app = !e.shiftKey && /^Digit[1-5]$/.test(e.code) && appViews[e.code.slice(-1) - 1];
+        const step = e.shiftKey && { BracketLeft: -1, BracketRight: 1 }[e.code];
+        const go = app
+          ? () => goArea(app, app === 'jarvis' ? 'command' : undefined)
+          : step
+            ? () => stepWorkspace(step)
+            : !e.shiftKey && { l: focusPrompt, n: () => taskDialog(), ',': settings }[e.key.toLowerCase()];
+        if (go) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu();
+          if (!e.repeat || step) attempt(go);
+          return;
+        }
+      }
+      if (!menuButton && ['ArrowDown', 'ArrowUp'].includes(e.key) && e.target.matches?.('[aria-haspopup="menu"]')) {
+        e.preventDefault();
+        e.target.click();
         return;
       }
       if ((systemMac ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey) {
@@ -424,13 +549,20 @@ function register() {
           return;
         }
       }
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-4]$/.test(e.code)) {
+      // Option 6 to 9 type symbols such as • in a text field, so they open tools only from elsewhere.
+      const typingText = e.target.matches?.('input:not([type="checkbox"], [type="radio"], [type="range"]), textarea') && !e.target.matches('.xterm-helper-textarea');
+      if (optionSymbol(e) && (typingText || e.target.matches?.('.xterm-helper-textarea'))) return;
+      if (e.altKey && !e.metaKey && !e.ctrlKey && (typingText ? /^Digit[0-5]$/ : /^Digit[0-9]$/).test(e.code)) {
         e.preventDefault();
         e.stopPropagation();
         const key = Number(e.code.slice(-1));
+        if (key === 5) return jumpNext();
         if (S.area !== 'station') goArea('station');
         if (key === 0) arrange('split');
-        else reveal(['claude', 'codex', 'activity', 'floor'][key - 1]);
+        else {
+          reveal(['', 'claude', 'codex', 'activity', 'floor', '', 'notes', 'tasks', 'prompts', 'pulls'][key]);
+          if (key === 4) floorFocus();
+        }
       }
     },
     true
@@ -443,6 +575,12 @@ window.jarvEvent = async (e) => {
   if (e.kind === 'view' && appViews.includes(e.view)) openView(e.view);
   if (e.kind === 'blur') endVoice();
   if (e.kind === 'bytes' || e.kind === 'exit') await terminalEvent(e);
+  if (e.kind === 'pulse') watchAgents();
+  if (e.kind === 'focus') {
+    appActive = !!e.on;
+    if (appActive) lastInput = Date.now();
+  }
+  if (e.kind === 'agent') return openAlert(e.ref);
   if (e.kind === 'notify') {
     if (e.ref?.startsWith('post.')) return openPostReminder(e.ref);
     if ($('#sheet').open)
@@ -478,12 +616,16 @@ async function start() {
       drawBrief();
       attempt(() => checkBrief());
     }
+    // Priorities change with the clock too.
+    if (S.area === 'jarvis' && assistantPage === 'command' && !document.hidden && !$('#sheet').open) updateDeck();
   }, 60000);
   if (mac)
     await attempt(async () => {
       const init = await api('ready');
       appleAI = init.intelligence;
       alertsOn = init.alerts;
+      agentAlerts = init.agentAlerts || agentAlerts;
+      appActive = init.active !== false;
       calendarOn = init.calendar;
       if (init.calendar) await attempt(() => loadCalendar(false));
       if (alertsOn && !storageLocked) await attempt(syncAlerts);

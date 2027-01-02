@@ -10,7 +10,7 @@ function appendNote(p, text) {
 function notesView(p, el) {
   el.innerHTML =
     '<textarea class="notearea" aria-label="Workspace notes" maxlength="240000" placeholder="Keep a brief, decisions, or snippets here."></textarea>' +
-    '<div class="toolfoot"><span class="state"></span><button class="mutelink useNote">Use as prompt</button>' +
+    '<div class="toolfoot"><span class="state"></span><button class="mutelink noteTask">Make task</button><button class="mutelink useNote">Use as prompt</button>' +
     iconbtn('copy', 'Copy notes') +
     '</div>';
   const field = $('.notearea', el);
@@ -22,17 +22,37 @@ function notesView(p, el) {
     update();
   };
   update();
+  const picked = () => field.value.slice(field.selectionStart, field.selectionEnd);
+  const label = () => {
+    const some = !!picked().trim();
+    $('.useNote', el).textContent = some ? 'Use selection' : 'Use as prompt';
+    buttonLabel($('.iconbutton', el), 'copy', some ? 'Copy selection' : 'Copy notes', false);
+  };
+  field.onselect = field.onkeyup = field.onpointerup = () => setTimeout(label);
+  on('.noteTask', () => {
+    const v = field.value, at = field.selectionStart;
+    const line = picked().trim() || v.slice(v.lastIndexOf('\n', at - 1) + 1, (v.indexOf('\n', at) + 1 || v.length + 1) - 1);
+    const title = line.replace(/\s+/g, ' ').replace(/^ ?(?:[-*•]|\d+\.) (?:\[[ x]\] )?/i, '').trim();
+    if (!title) throw Error('Put the cursor on a line with text first.');
+    if (title.length > 500) throw Error('Select 500 characters or fewer.');
+    p.tasks.unshift(quickTask(title));
+    planChanged();
+    field.focus();
+    toast('Added to ' + p.name + ' tasks: ' + title.slice(0, 60));
+  }, el);
   on(
     '.useNote',
     () => stageText(field.value.slice(field.selectionStart, field.selectionEnd) || field.value, p.target, p),
     el
   );
-  on('.iconbutton', () => copy(p.note), el);
+  on('.iconbutton', () => copy(picked() || p.note), el);
 }
+// Which workspaces show finished tasks. Kept in memory only.
+const doneOpen = new Set();
 function taskView(p, el) {
   const draft = $('.add-task input', el)?.value || '';
   el.innerHTML =
-    '<div class="toolarea"><form class="add-task"><input class="edit" aria-label="New workspace task" placeholder="What needs doing?" maxlength="500" required><button class="primary">Add</button></form><ul></ul></div>' +
+    '<div class="toolarea"><form class="add-task"><input class="edit" aria-label="New workspace task" placeholder="Add a task, such as Ship the build Friday at 3 pm" maxlength="500" required><button class="primary">Add</button></form><ul></ul></div>' +
     '<div class="toolfoot"><span class="state"></span><button class="mutelink">Open planner</button></div>';
   const form = $('form', el),
     input = $('input', form);
@@ -42,21 +62,31 @@ function taskView(p, el) {
     ul.replaceChildren();
     if (!p.tasks.length)
       ul.innerHTML =
-        '<li class="helptext empty">Add a task, then use its menu to draft a prompt or set a due date.</li>';
-    orderedTasks(p.tasks).forEach((t) => taskRow(ul, t, p));
+        '<li class="helptext empty">No tasks yet. End one with a day or time to set when it’s due.</li>';
+    const rows = orderedTasks(p.tasks), finished = rows.filter((t) => t.done);
+    rows.filter((t) => !t.done).forEach((t) => taskRow(ul, t, p));
+    if (p.tasks.length && finished.length === p.tasks.length) ul.innerHTML = '<li class="helptext empty">All done.</li>';
+    $('.doneTasks', el)?.remove();
+    if (finished.length) {
+      const fold = make('details', { class: 'doneTasks' }, '<summary>Done · ' + finished.length + '</summary><ul></ul>');
+      fold.open = doneOpen.has(p.id);
+      fold.ontoggle = () => (fold.isConnected && (fold.open ? doneOpen.add(p.id) : doneOpen.delete(p.id)));
+      finished.sort((a, b) => b.completed.localeCompare(a.completed)).forEach((t) => taskRow($('ul', fold), t, p));
+      ul.after(fold);
+    }
     $('.state', el).textContent = p.tasks.filter((t) => !t.done).length + ' open';
   };
   form.onsubmit = (e) => {
     e.preventDefault();
     const title = input.value.trim();
     if (!title) return;
-    const newTask = planTask(title);
-    p.tasks.unshift(newTask);
+    const added = quickTask(title);
+    p.tasks.unshift(added);
     input.value = '';
-    draw();
-    nav();
-    save();
-    input.focus();
+    planChanged();
+    $('.add-task input', el).focus();
+    // A date read from your words is said back, so a wrong one is easy to catch.
+    if (added.due) toast('Added. Due ' + taskWhen(added).replace(/^(?:Today|Tomorrow)/, (v) => v.toLowerCase()) + '.');
   };
   on('.toolfoot button', () => showPlanner(), el);
   draw();
@@ -67,6 +97,7 @@ const templates = [
   'Prepare a handoff for the other agent. Summarize the goal, decisions, changed files, test results, and unresolved risks.',
 ];
 function promptView(p, el) {
+  const kept = $('.toolarea > input', el)?.value || '';
   el.innerHTML =
     '<div class="toolarea"><input class="edit" placeholder="Filter saved prompts and templates" aria-label="Filter prompts"><div class="entries"></div></div><div class="toolfoot"><span class="state">' +
     p.prompts.length +
@@ -97,9 +128,10 @@ function promptView(p, el) {
           '<button class="chooseprompt"><span class="snippettext">' +
             esc(item.text) +
             '</span><span class="subtext">' +
+            targetNames(item.target).map(ico).join('') +
             names[item.target] +
             '</span></button>' +
-            iconbtn('more', 'Prompt actions')
+            iconbtn('more', 'Actions for ' + item.text.slice(0, 40))
         );
         entries.append(row);
         const use = () => stageText(item.text, item.target, p);
@@ -108,7 +140,9 @@ function promptView(p, el) {
           '.iconbutton',
           (btn) =>
             menu(btn, [
-              ['Use prompt', use, 'prompts'],
+              'Draft for',
+              ...['claude', 'codex', 'both'].map((k) => [names[k], () => stageText(item.text, k, p), k]),
+              null,
               ['Copy', () => copy(item.text), 'copy'],
               ...(label === 'Saved'
                 ? [
@@ -157,7 +191,21 @@ function promptView(p, el) {
     }
     if (!entries.childElementCount) entries.innerHTML = '<p class="empty subtext">No matches.</p>';
   };
-  $('input', el).oninput = draw;
+  const filter = $('input', el);
+  filter.value = kept;
+  filter.oninput = draw;
+  filter.onkeydown = (e) => {
+    if (composing(e)) return;
+    const rows = $$('.chooseprompt', entries);
+    if (e.key === 'Enter' && filter.value.trim()) { e.preventDefault(); if (!e.repeat) rows[0]?.click(); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); rows[0]?.focus(); }
+  };
+  entries.onkeydown = (e) => {
+    const rows = $$('.chooseprompt', entries), at = rows.indexOf(e.target);
+    if (at < 0 || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    e.preventDefault();
+    (rows[at + (e.key === 'ArrowDown' ? 1 : -1)] || (e.key === 'ArrowUp' ? filter : rows[at])).focus();
+  };
   draw();
 }
 function savePrompt(p, text = p.draft, target = p.target) {
@@ -184,7 +232,7 @@ function stageText(text, target = 'both', p = proj()) {
     $('#prompt').focus();
     drawComposer();
     save();
-    toast('Draft ready for ' + names[target] + '. Nothing sent.');
+    toast('Draft ready for ' + names[target] + '. Nothing sent.' + (mac ? ' Paste it, then press Return in the terminal.' : ''));
   };
   if (p.draft.trim() && p.draft !== text)
     ask(
@@ -292,6 +340,9 @@ function formatLeft(seconds) {
   return two(Math.floor(seconds / 60)) + ':' + two(seconds % 60);
 }
 function initTimer(minutes = S.duration) {
+  skipSleep();
+  // A session that has just run out still counts.
+  if (timerEnd && Date.now() >= timerEnd) tick();
   S.duration = minutes;
   remaining = minutes * 60;
   timerEnd = 0;
@@ -299,6 +350,10 @@ function initTimer(minutes = S.duration) {
   tick();
 }
 function toggleTimer() {
+  // First, so time asleep is never added to a session that starts now.
+  skipSleep();
+  // A session that has just run out still counts.
+  if (timerEnd && Date.now() >= timerEnd) return tick();
   if (timerEnd) {
     remaining = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
     timerEnd = 0;
@@ -339,7 +394,21 @@ function timerMenu(button) {
     ],
   ]);
 }
+// performance.now() stands still while the Mac sleeps and Date doesn't. The difference is time asleep,
+// even when a hidden window gets few ticks. If a system counts both, nothing changes.
+let wallAt = 0,
+  awakeAt = 0;
+function skipSleep() {
+  const wall = Date.now(),
+    awake = performance.now(),
+    slept = wallAt ? wall - wallAt - (awake - awakeAt) : 0;
+  wallAt = wall;
+  awakeAt = awake;
+  // Negative when the clock was set back.
+  if (timerEnd && Math.abs(slept) > 60000) timerEnd += slept;
+}
 function tick() {
+  skipSleep();
   const now = new Date(),
     today = dayKey(now);
   setText('#date', displayDay(today, { weekday: 'short', month: 'short', day: 'numeric' }));
@@ -347,8 +416,20 @@ function tick() {
   if (timerEnd) {
     remaining = Math.max(0, Math.ceil((timerEnd - now.getTime()) / 1000));
     if (!remaining) {
+      // Only finished sessions count, on the day they ended.
+      const day = dayKey(new Date(timerEnd)),
+        log = (S.plan.focus ||= {});
+      log[day] = Math.min(1440, (log[day] || 0) + S.duration);
       timerEnd = 0;
-      toast('Focus session complete.', 8500);
+      save();
+      // Never redraw under someone writing in the journal.
+      const cell = document.activeElement?.id === 'journal' && $('.snapshot [data-stat="timer"] b');
+      if (cell) {
+        const total = rollup(selectedPlan(), [], weekDays(plannerDate)).focus;
+        cell.textContent = total ? spanText(total) : 'No sessions';
+        cell.classList.toggle('nil', !total);
+      } else refreshAssist();
+      toast('Focus session complete. ' + spanText(log[day]) + (day === today ? ' today.' : ' on ' + displayDay(day) + '.'), 8500);
     }
   }
   const time = formatLeft(remaining);

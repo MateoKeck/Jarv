@@ -20,6 +20,8 @@ Bookmark an app link for a separate tab. Use the top-left app menu → **Show al
 4. The first build opens **Jarv.app**. Quit, move it to Applications and open it there.
 5. Choose **App shortcuts → Show in Finder** from the top-left app menu. Drag the icons you want to the Dock. Leave the original shortcuts inside the app. You can also right-click Jarv in the Dock to pick a view.
 
+Opening a pull request build for the first time? [Try this build](docs/Try-this-build.md) covers backing up, what to check first and how to go back.
+
 Use macOS 14 or later and an up-to-date Apple Command Line Tools installation. The desktop compiles on your Mac and is signed locally. It has no npm install step, cloud database, subscription or API key requirement of its own. Connected agents and services may charge for use. Obsidian is optional.
 
 The shortcuts reuse the same Mac window and keep terminal jobs running. Quitting Jarv stops the active terminal sessions. A focused shortcut hides the app switcher. It does not isolate files or permissions. Health data is never added to coding prompts automatically.
@@ -28,7 +30,7 @@ The browser and Mac keep separate data. Use the top-left menu → **Data and bac
 
 ## Pair Claude Code and Codex
 
-1. Install and sign in to the [Claude Code CLI](https://code.claude.com/docs/en/setup) and [Codex CLI](https://developers.openai.com/codex/cli/) on this Mac. Run each once in Terminal to finish sign-in. Use **Help → Coding tools → Locate CLI** if auto-detection misses one.
+1. Install and sign in to the [Claude Code CLI](https://code.claude.com/docs/en/setup) and [Codex CLI](https://developers.openai.com/codex/cli/) on this Mac. Run each once in Terminal to finish sign-in. Use **Help → Coding tools → Locate** if auto-detection misses one.
 2. Pick a workspace or create one. Choose **Workspace → Choose folder**. The preloaded Daybook, AINA, Sales Copilot and Jarv entries are names only. They do not link to repositories or accounts.
 3. Select **Pair agents**. Enter one goal. Assign planning and tests, or choose one implementer and one reviewer. Include workspace notes only if you want both to see them.
 4. Read and edit the two prompts. Choose **Review launch** to inspect the commands, folder, roles and prompts. **Start and run both** passes each prompt as an argument. Jarv saves each approved launch prompt under **Prompts** on this Mac before starting either agent. This also applies to a shared prompt attached at launch. If a CLI or its interpreter fails, check the path and reopen your saved prompt. Remove it there when finished. Launch prompts can be visible to other processes on the Mac.
@@ -39,15 +41,17 @@ For a single shared prompt, use the bottom bar and choose **Start pair**. Neithe
 - **All sessions** shows recent output across workspaces. Activity reflects terminal output. Check the actual terminal for approvals and progress.
 - Drag, tile, zoom or minimize windows. Switching views and minimizing keep processes running. **Stop session** and Quit signal the foreground command and the session group, allowing a short grace period before forcing them to stop. Processes that detach or run in other background groups may need to be stopped separately. Run additional CLI agents in **Shell** or **Second shell**.
 - Jarv starts Claude in plan or default mode and Codex in read-only or workspace-write mode with on-request approval. It restricts initial editor assignment per folder. You can change modes inside a CLI. Existing CLI settings, extensions, hooks, credentials and shell permissions still apply. Only open trusted folders and executables.
-- **⌘K** searches workspaces, commands, tasks and prompts. **⌘J** opens Jarvis. **⌥0** splits the pair. **⌥1** and **⌥2** focus agents. **⌥3** opens All sessions. **⌥4** opens the Agent floor.
+- **⌘K** searches workspaces, commands, tasks and prompts. **⌘J** opens Jarvis. **⌥0** splits the pair. **⌥1** and **⌥2** focus agents. **⌥3** opens All sessions. **⌥4** opens the Agent floor. **⌥5** jumps to the next agent to check. **⌥6** to **⌥9** open Notes, Tasks, Prompts and Pull requests, except while you type in a text field. Each replaces the last one unless you moved it. **⌘,** opens Settings. **Help → Keyboard and windows** lists them all.
 
 ### Watch every agent on the floor
 
 Choose **Agent floor** under Tools, press **⌥4** or ask Jarvis to “Show the agent floor.” It opens as its own window over the paired agents. Close or minimize it to return to them as you left them. Jarv always reopens on the split view. If the floor was open when you quit, it waits minimized.
 
 - Each workspace is a group of desks, seen from behind your chair. Claude Code and Codex always have a desk. CodeRabbit and the shells appear once they run. **Active** shows only the current workspace and those with sessions. Scroll to walk the floor.
-- A desk reads **Working** while output arrived in the last few seconds, then **Quiet**. After a minute without output it asks you to check the terminal. Labels come from output timing, the initial role and the exit code. Jarv can't tell whether an agent is thinking or waiting for your approval.
-- Select a desk to see its recent output, mode, run time and launch prompt. Type or dictate an instruction, or pick a saved prompt. **Paste** puts the text in that terminal's input. Nothing runs until you choose **Press Return** or press Return in the terminal. Read the output first in case the agent is asking for approval.
+- A desk reads **Working** while its screen changed in the last few seconds, then **Quiet**. Status dots that only blink, as Claude Code's does while it waits for you, don't count. Labels come from output timing, the initial role and the exit code. Jarv can't tell whether an agent is thinking or waiting for your approval.
+- **To check** counts agents with something new you haven't seen: output stopped after your request, no output for a minute after it, or an exit you didn't cause. It can't tell whether an agent finished or is asking for approval. Agents you never asked anything stay out of the count, and looking at one clears it. Turn on Mac notifications with the bell on the floor. They show the agent and workspace name, never terminal text. This was checked against recordings of Claude Code 2.1.358 and Codex 0.180.0, not yet with live agents on a Mac.
+- Press **⌥5** anywhere to jump to the next agent to check. On the floor, arrow keys move between desks, **Return** opens the instruction box, **O** opens the terminal and **Escape** steps back.
+- Select a desk to see its recent output, mode, run time and launch prompt. Type or dictate an instruction, or pick a saved prompt. **Paste** or **⌘Return** puts the text in that terminal's input. Nothing runs until you press Return again. Jarv moves you to **Press Return** only once your text shows in the terminal, since an agent that is asking for approval can ignore a paste. If the agent prints something new in between, Jarv moves you to that output first. Up arrow in an empty box brings back earlier instructions. Read the output first in case the agent is asking for approval.
 - **Start** opens the usual launch review in that workspace. **Open terminal** jumps to the real window. **Stop session** asks first.
 - Say “Tell Codex in Jarv to run the tests” to open the floor on that agent with the text ready. Jarvis never pastes or sends it.
 - The browser preview fills the floor with labeled sample agents. Nothing runs there.
@@ -67,7 +71,7 @@ For a review before you push, install and sign in to the current [CodeRabbit CLI
 
 To monitor submitted work, install the [GitHub CLI](https://cli.github.com/) and run `gh auth login`. Open **Pull requests → Link repository** in the appropriate Mac workspace. Enter the owner and repository, then **Link and read**. The panel shows the 12 most recently updated open PRs and checks on each displayed commit. **Load up to 60** reads a larger list. **Load next 60** adds older PRs, up to 240 total. Each click makes a separate request. Adding a page leaves the time of the first reading unchanged. If the count changes, a PR repeats or the list is over five minutes old, choose **Refresh newest 60** and load more again. Automatic refreshes return to 12.
 
-Use **CodeRabbit unconfirmed** to find PRs without a verified completion on the current commit. This includes rate-limited and skipped reviews and incomplete check lists. **Failed checks** filters on GitHub's aggregate status. These filters cover the loaded PRs. **CodeRabbit only** means GitHub returned only CodeRabbit checks or statuses. Legacy statuses alone cannot confirm a review or a build. Skipped, mixed and incomplete checks have distinct labels. Expand the checks to see what ran. A finished review can still contain open findings. **Draft handoff** prepares an investigation prompt. Review the repository, commit and roles before starting either agent. This connection cannot merge PRs, publish comments or rerun jobs.
+Use **CodeRabbit unconfirmed** to find PRs without a verified completion on the current commit. This includes rate-limited and skipped reviews and incomplete check lists. **Failed checks** filters on GitHub's aggregate status. These filters cover the loaded PRs. **CodeRabbit only** means GitHub returned only CodeRabbit checks or statuses. Legacy statuses alone cannot confirm a review or a build. Skipped, mixed and incomplete checks have distinct labels. Expand the checks to see what ran. A finished review can still contain open findings. **Needs action** shows failed checks and requested changes. **Pair on this…** prepares an investigation prompt. Review the repository, commit and roles before starting either agent. This connection cannot merge PRs, publish comments or rerun jobs.
 
 ## Use Jarvis
 
@@ -81,6 +85,8 @@ Try typing or saying any of these.
 - “Remind me to review the build tomorrow at 10 am”
 - “Remind me in 20 minutes to take a walk”
 - “Pair agents to add a calendar view”
+- “Who needs me?”
+- “What is Codex doing in Jarv?”
 - “Show the agent floor”
 - “Open AINA”
 - “Add a habit Read”
@@ -93,13 +99,13 @@ Try typing or saying any of these.
 - “What is the ten-year Treasury yield?”
 - “Quote Bitcoin”
 
-Reminders open a task draft. Check the suggested local date and time, then save it. Questions about individual fitness readings show the date, source and seven-day average over recorded days. “Last night” uses today's wake date. Jarvis never fills gaps with example readings.
+Reminders open a task draft. Check the suggested local date and time, then save it. A spoken reminder asks “Save it?” instead. Only “save” or “yes” saves it, and you can undo. Questions about individual fitness readings show the date, source and seven-day average over recorded days. “Last night” uses today's wake date. Jarvis never fills gaps with example readings.
 
 **Daily brief** ranks up to three actions from upcoming events, tasks, local posting reminders and linked PRs. A missed posting reminder stays available until you clear the plan or mark it posted. Open the draft to see its content. You can opt in to exercise progress and select individual market events to include. **Find time** looks for three openings between 8 am and 8 pm over the next three days, starting today. To narrow the search, request today, tomorrow or a weekday, or pick a single day in the coming week. It checks timed tasks, planned posts and, when connected, Apple Calendar events. A post or a timed task without a duration reserves 15 minutes. Choose a suggestion, review the task and save. The resulting block lives in your Jarv planner.
 
-**Planner** has dated tasks, linked goals, habit check-ins, energy, journal entries and a weekly report. **Memory** lets you search what you saved and name a command as a routine. You can export Markdown for Obsidian or a routine as `SKILL.md`. No vault access is required. **Example week** and **Example data** are separate from your saved records.
+**Planner** has dated tasks, linked goals, habit check-ins with streaks, a note of what's due after this week, energy, journal entries and a weekly report. **Memory** lets you search what you saved and name a command as a routine. You can export Markdown for Obsidian or a routine as `SKILL.md`. No vault access is required. **Example week** and **Example data** are separate from your saved records.
 
-In **Connections**, enable only what you want.
+In **Connections** and **Settings**, enable only what you want. Voice and alerts are under Settings.
 
 | Feature | What it uses |
 | --- | --- |

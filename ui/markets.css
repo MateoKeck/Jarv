@@ -21,25 +21,14 @@
     radial-gradient(ellipse at 22% 5%, #234748, transparent 50%),
     radial-gradient(ellipse at 96% 92%, #11243e, transparent 58%), #0c141d;
 }
-body[data-scene='markets'] .primary {
-  background: #a7ecd9;
-  color: #063436;
-}
 .dashboard.finance {
-  width: min(93%, 84rem);
-  padding: clamp(1.5rem, 4vh, 3.1rem) 0 3rem;
   font-variant-numeric: tabular-nums;
-}
-.finance h1 {
-  font-size: clamp(1.9rem, 3vw, 2.5rem);
-  letter-spacing: -0.047em;
-  font-weight: 550;
 }
 .finance h2,
 .instrumentHeading h2 {
-  font-size: 1.3rem;
+  font-size: var(--fs-h2);
   letter-spacing: -0.02em;
-  font-weight: 600;
+  font-weight: 700;
 }
 .deskBar,
 .symbolHead,
@@ -67,12 +56,13 @@ body[data-scene='markets'] .primary {
 }
 .panel,
 .summaryQuote {
-  background: linear-gradient(132deg, #1a303bdb, #101b28e6);
-  border-radius: 1.15rem;
-  border: 1px solid #abdbe32b;
+  background: var(--card);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--card-line);
   box-shadow: 0 1rem 2rem #0001;
 }
 .summaryQuote {
+  position: relative;
   display: grid;
   gap: 0.42rem;
   justify-content: start;
@@ -81,18 +71,23 @@ body[data-scene='markets'] .primary {
   white-space: normal;
   line-height: 1.22;
 }
+/* The same small line as in the watchlist, where there is room for it. */
+.summaryQuote .symLine { position: absolute; top: 1.06rem; right: 1.28rem; width: min(4.5rem, 29%); }
+@media (max-width: 1100px) {
+  .summaryQuote .symLine { display: none; }
+}
 .summaryQuote:hover,
 .tickerRow:hover {
   background: #2d434d;
 }
 .summaryQuote b {
-  font-size: 0.93rem;
+  font-size: var(--fs-md);
   color: #c5d9e0;
-  font-weight: 535;
+  font-weight: 700;
 }
 .summaryQuote strong {
   font-size: clamp(1.28rem, 2.5vw, 1.92rem);
-  font-weight: 540;
+  font-weight: 700;
   letter-spacing: -0.025em;
 }
 .quoteDetail,
@@ -102,7 +97,7 @@ body[data-scene='markets'] .primary {
 .plotRange,
 .snapshotDate,
 .disclosures {
-  font-size: 0.91rem;
+  font-size: var(--fs-md);
   color: #bfd0db;
   line-height: 1.5;
 }
@@ -115,29 +110,30 @@ body[data-scene='markets'] .primary {
 .marketNav {
   margin: 1.1rem 0;
 }
-.marketNav button.chosen {
-  background: #a5f6e024;
-  color: #b0fbe1;
-}
 .returnWindow {
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
   color: var(--mute);
 }
 .finance select {
   width: auto;
-  font-size: 0.915rem;
+  font-size: var(--fs-md);
   padding-top: 0.4rem;
   padding-bottom: 0.4rem;
 }
 .priceArea {
   display: grid;
   grid-template-columns: minmax(0, 1.54fr) minmax(21.8rem, 1fr);
-  gap: 1.12rem;
-  align-items: start;
+  gap: 1rem;
+  align-items: stretch;
 }
 .marketChart {
   padding: clamp(1.05rem, 2.1vw, 1.8rem);
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.marketChart .emptyState {
+  flex: 1;
 }
 .instrumentHeading,
 .instrumentPrice {
@@ -146,14 +142,14 @@ body[data-scene='markets'] .primary {
 .instrumentHeading span,
 .instrumentHeading b {
   color: #b0c3cc;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .instrumentPrice {
   margin: 0.72rem 0 0.3rem;
 }
 .instrumentPrice strong {
   font-size: clamp(1.64rem, 3.1vw, 2.27rem);
-  font-weight: 570;
+  font-weight: 700;
   letter-spacing: -0.04em;
 }
 .pricePlot {
@@ -163,7 +159,7 @@ body[data-scene='markets'] .primary {
 }
 .pricePlot output {
   justify-self: end;
-  font-weight: 550;
+  font-weight: 700;
   color: #cbf8ee;
 }
 .pricePlot svg {
@@ -177,8 +173,20 @@ body[data-scene='markets'] .primary {
   accent-color: #69d0ba;
   cursor: pointer;
 }
+.pricePlot, .trendBox { --levels: 3.6rem; }
+.pricePlot input[type='range'] { width: calc(100% - var(--levels)); }
+.plotBox, .trendBox { display: grid; grid-template-columns: minmax(0, 1fr) var(--levels); min-height: 0; }
+.pricePlot .plotAxis { margin-right: var(--levels); }
+.plotLevels { position: relative; color: #aebfca; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.plotLevels span { position: absolute; right: 0; line-height: 1; transform: translateY(-50%); white-space: nowrap; }
+.plotAxis.tenors { position: relative; display: block; height: 1.3rem; }
+.tenors span { position: absolute; transform: translateX(-50%); }
+.tenors span:first-child { transform: none; }
+@media (max-width: 470px) { .tenors span:nth-child(odd) { display: none; } }
+.oldLine { display: inline-block; width: 1.5rem; margin-right: 0.5rem; vertical-align: 0.25em; border-top: 2px dashed #b9b4ec; }
+.tickerRow:not(.termRow) { grid-template-columns: minmax(0, 1fr) minmax(0, 5rem) minmax(4.6rem, auto); }
 .plotAxis {
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
   color: #bfd0db;
 }
 .plotRange {
@@ -188,23 +196,6 @@ body[data-scene='markets'] .primary {
 }
 .pricePlot + .helptext {
   margin: 0.8rem 0 0.2rem;
-}
-.quotesEmpty {
-  display: grid;
-  text-align: center;
-  justify-items: center;
-  gap: 1rem;
-  align-content: center;
-  min-height: 15rem;
-}
-.quotesEmpty .ico {
-  color: #8de7d2;
-  width: 2.5rem;
-  height: 2.5rem;
-}
-.quotesEmpty p {
-  color: var(--soft);
-  max-width: 24rem;
 }
 .symbols {
   padding: 1.05rem;
@@ -222,17 +213,16 @@ body[data-scene='markets'] .primary {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0.8rem;
-  border-top: 1px solid #97afdc28;
   border-radius: 0.56rem;
 }
 .tickerRow b {
   font-size: 1rem;
-  font-weight: 575;
+  font-weight: 700;
 }
 .tickerRow small {
   display: block;
   color: #adc0c8;
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
   margin-top: 0.2rem;
 }
 .tickerRow span:first-child {
@@ -257,7 +247,7 @@ body[data-scene='markets'] .primary {
 }
 .termRow b {
   text-align: left;
-  font-size: 0.91rem;
+  font-size: var(--fs-md);
 }
 .disclosures {
   margin: 1.2rem 0;
@@ -324,6 +314,10 @@ body[data-scene='markets'] .primary {
   display: grid;
   gap: 1rem;
 }
+.keyNumbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.2rem, 1fr)); gap: 0.5rem; margin: 0; }
+.keyNumbers div { display: grid; gap: 0.2rem; padding: 0.55rem 0.7rem; border: 1px solid var(--card-line); border-radius: var(--r-md, 0.6rem); }
+.keyNumbers dt { font-size: var(--fs-sm); color: #b9cdd4; }
+.keyNumbers dd { margin: 0; font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; }
 .callDraft textarea {
   font: inherit;
   line-height: 1.56;
@@ -342,7 +336,7 @@ body[data-scene='markets'] .primary {
   gap: 0.36rem;
   grid-template-columns: 1fr minmax(3rem, 1.4fr) 1fr;
   padding: 0.6rem 0.2rem;
-  font-size: 0.93rem;
+  font-size: var(--fs-md);
   text-align: right;
 }
 .relativeQuote:hover {
@@ -353,7 +347,7 @@ body[data-scene='markets'] .primary {
   color: #eaedfa;
 }
 .relativeQuote b {
-  font-weight: 520;
+  font-weight: 700;
   white-space: normal;
 }
 .relativeQuote i {
@@ -397,7 +391,7 @@ body[data-scene='markets'] .primary {
 }
 .eventReading span {
   color: #b2cbd8;
-  font-size: 0.87rem;
+  font-size: var(--fs-md);
 }
 .eventReading:hover {
   color: #a7ecd9;
@@ -420,11 +414,11 @@ body[data-scene='markets'] .primary {
 .pitchMoves div {
   display: grid;
   gap: 0.38rem;
-  font-size: 1.1rem;
+  font-size: var(--fs-h2);
   overflow-wrap: anywhere;
 }
 .pitchMoves b {
-  font-size: 0.89rem;
+  font-size: var(--fs-md);
   color: #c2d6dc;
 }
 .pitchCue {
@@ -444,7 +438,7 @@ body[data-scene='markets'] .primary {
     radial-gradient(closest-side, #122631 88%, transparent 91%),
     conic-gradient(#a7ecd9 var(--angle), #a7ecd91c 0);
   font-variant-numeric: tabular-nums;
-  font-size: 1.32rem;
+  font-size: var(--fs-h2);
 }
 .pitchCue h3 {
   color: #c1f7e7;

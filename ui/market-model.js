@@ -171,6 +171,16 @@ function makeMarket({ isDay, dayKey, shiftDay }) {
           : 100 * (recent[1] / prior[1] - 1),
     };
   }
+  // Round values for a chart axis: steps of 1, 2 or 5, up to five of them.
+  function ticks(lo, hi) {
+    if (!(hi > lo)) return [];
+    const rough = (hi - lo) / 4,
+      ten = 10 ** Math.floor(Math.log10(rough)),
+      step = [1, 2, 5, 10].map((n) => n * ten).find((n) => n >= rough * 0.999),
+      out = [];
+    for (let i = Math.ceil(lo / step - 1e-9); i * step <= hi + step * 1e-9; i++) out.push(Number((i * step).toPrecision(12)));
+    return out;
+  }
   function excess(tape, s, horizon = 1, benchmark = 'SPY') {
     if (kind(s) !== 'equity' || kind(benchmark) !== 'equity' || s === benchmark) return null;
     const a = move(tape, s, horizon),
@@ -235,6 +245,7 @@ function makeMarket({ isDay, dayKey, shiftDay }) {
     apply,
     manual,
     move,
+    ticks,
     spread,
     excess,
     relative,

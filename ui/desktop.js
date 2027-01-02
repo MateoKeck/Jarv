@@ -97,11 +97,10 @@ async function chooseFolder(p) {
   return true;
 }
 function details(p, button) {
-  const path = folders[p.id] || 'Choose project folder…';
   menu(button, [
-    p.name,
-    ['Edit workspace', () => projectDialog(p), 'pencil'],
-    [path, () => chooseFolder(p), 'folder'],
+    folders[p.id] ? p.name + ' · ' + folders[p.id] : p.name,
+    ['Edit workspace…', () => projectDialog(p), 'pencil'],
+    [folders[p.id] ? 'Change folder…' : 'Choose folder…', () => chooseFolder(p), 'folder'],
     ...(mac && folders[p.id] ? [['Show in Finder', () => api('finder', { project: p.id }), 'folder']] : []),
     [
       'Workspace notes',
@@ -149,6 +148,9 @@ function removeProject(p) {
   );
 }
 function nav() {
+  keepFocus($('#side'), drawNav);
+}
+function drawNav() {
   const list = $('#workspaces'),
     p = proj();
   list.replaceChildren();
@@ -165,7 +167,9 @@ function nav() {
         '<span class="trunc">' +
         esc(x.name) +
         '</span>' +
-        (x !== p && projectBusy(x) ? '<span class="dot" title="Running session"></span>' : '') +
+        (x !== p && (projectBusy(x) || Floor.waiting(watch).some((f) => f.key.startsWith(x.id + ':')))
+          ? '<span class="dot ' + placeDot(x) + '" role="img" aria-label="' + dotText(placeDot(x)) + '" data-place="' + x.id + '"></span>'
+          : '') +
         '</button>' +
         iconbtn('more', 'Options for ' + x.name)
     );
@@ -190,9 +194,12 @@ function nav() {
           '<span>' +
           names[k] +
           '</span>' +
-          (live
-            ? '<span class="dot" title="Running"></span>'
-            : '<span>' + (!visible ? '+' : k === 'claude' ? '⌥1' : k === 'codex' ? '⌥2' : '') + '</span>')
+          (session(p, k) && (live || watch[p.id + ':' + k]?.flag)
+            ? '<span class="dot ' + dotState(session(p, k)) + '" role="img" aria-label="' + dotText(dotState(session(p, k))) + '" data-dot="' + p.id + ':' + k + '"></span>'
+            : '') +
+          '<span>' +
+          (!visible && !live ? '+' : k === 'claude' ? '⌥1' : k === 'codex' ? '⌥2' : '') +
+          '</span>'
       );
       b.onclick = () => reveal(k);
       nest.append(b);
@@ -205,6 +212,7 @@ function nav() {
   pair.onclick = () => pairAgents(p);
   toolBox.append(pair);
   const counts = {
+    floor: Floor.waiting(watch).length,
     tasks: p.tasks.filter((t) => !t.done).length,
     prompts: p.prompts.length,
     activity: [...sessionMap.values()].filter((s) => s.live).length,
@@ -217,8 +225,12 @@ function nav() {
         '<span class="label">' +
         names[k] +
         '</span>' +
-        (counts[k] ? '<span class="count">' + counts[k] + '</span>' : '')
+        (counts[k] ? '<span class="count' + (k === 'floor' ? ' due' : '') + '">' + counts[k] + '</span>' : '')
     );
+    if (keyHint[k]) b.title = names[k] + ' ' + keyHint[k];
+    b.dataset.focus = 'tool-' + k;
+    const unit = { floor: 'to check', activity: 'running', tasks: 'open', prompts: 'saved' }[k];
+    if (counts[k] && unit) b.setAttribute('aria-label', names[k] + ', ' + counts[k] + ' ' + unit);
     b.onclick = () => reveal(k);
     toolBox.append(b);
   }
@@ -226,7 +238,7 @@ function nav() {
 }
 function titleLabel(p, k) {
   return agents.includes(k)
-    ? titleSlug(p) + '  —  ' + k
+    ? names[k] + '  —  ' + titleSlug(p)
     : k === 'activity' || k === 'floor'
       ? names[k]
       : p.name + '  —  ' + names[k];
@@ -256,7 +268,7 @@ function ensurePane(p, k) {
         )
         .join('') +
       '</div><div class="window-title">' +
-      ico(agents.includes(k) ? 'folder' : k) +
+      ico(k) +
       '<span class="trunc"></span></div>' +
       iconbtn('more', 'More options for ' + names[k]) +
       '</div>' +
@@ -266,7 +278,12 @@ function ensurePane(p, k) {
   );
   const header = $('.titlebar', el);
   el.addEventListener('pointerdown', () => bringForward(p, k), true);
-  el.addEventListener('focusin', () => bringForward(p, k));
+  // Plain classes. A :has() rule here makes every line of output restyle the page.
+  el.addEventListener('focusin', (e) => {
+    bringForward(p, k);
+    el.classList.toggle('hasKeys', e.target.matches('.xterm-helper-textarea'));
+  });
+  el.addEventListener('focusout', () => el.classList.remove('hasKeys'));
   on('.traffic button:first-child', () => closePane(p, k), el);
   on('.traffic button:nth-child(2)', () => hidePane(p, k, true), el);
   on('.traffic button:last-child', () => zoom(k), el);
@@ -298,7 +315,11 @@ function ensurePane(p, k) {
   };
   header.onpointerdown = (e) => dragPane(e, p, k, false);
   $('.grip', el).onpointerdown = (e) => dragPane(e, p, k, true);
-  $('#canvasSpace').append(el);
+  // Tab order follows the sidebar, not the order the windows first opened.
+  const later = [...$('#canvasSpace').children].find(
+    (w) => w.dataset.project === p.id && kinds.indexOf(w.dataset.kind) > kinds.indexOf(k)
+  );
+  $('#canvasSpace').insertBefore(el, later || null);
   windows.set(paneKey(p, k), el);
   fillPane(p, k);
   return el;
@@ -307,6 +328,11 @@ function fillPane(p, k) {
   const element = getPane(p, k);
   if (!element) return;
   const inner = $('.winbody', element);
+  // A terminal decides its own focus, so a redraw can never move typing into one.
+  if (terminals.includes(k)) return drawPane(p, k, inner);
+  keepFocus(inner, () => drawPane(p, k, inner));
+}
+function drawPane(p, k, inner) {
   if (terminals.includes(k)) {
     renderAgent(p, k, inner);
     return;
@@ -340,6 +366,7 @@ function hidePane(p, k, min = false) {
     if (z && !p.zoom && p.visible.includes(z)) p.zoom = z;
   }
   if (p.id === S.current) chrome();
+  settleFocus();
   save();
 }
 function closePane(p, k) {
@@ -350,6 +377,7 @@ function closePane(p, k) {
   }
   hidePane(p, k);
 }
+const tools = ['notes', 'tasks', 'prompts', 'pulls'];
 function reveal(k, focus = true) {
   if (S.area !== 'station') goArea('station');
   hideArt();
@@ -358,6 +386,8 @@ function reveal(k, focus = true) {
   p.min = p.min.filter((v) => v !== k);
   p.visible = p.visible.filter((v) => v !== k);
   p.visible.push(k);
+  // Tools take turns in one spot, so they never pile up over the agents. One you moved stays.
+  if (tools.includes(k)) p.visible = p.visible.filter((v) => v === k || !tools.includes(v) || p.rects[v]);
   // Showing any other window is a layout choice the floor must not undo later.
   if (k !== 'floor') floorZoom.delete(p.id);
   else if (p.zoom && p.zoom !== k) floorZoom.set(p.id, p.zoom);
@@ -369,7 +399,24 @@ function reveal(k, focus = true) {
     if (session(p, k)) session(p, k).term.focus();
     else if (k === 'notes') $('.notearea', getPane(p, k)).focus();
     else if (k === 'tasks') $('.add-task input', getPane(p, k)).focus();
-  }
+    else if (k === 'prompts') $('.toolarea input', getPane(p, k)).focus();
+    else if (k === 'shell' && !mac) $('.deskConsole input', getPane(p, k))?.focus();
+    else if (k === 'floor') floorFocus();
+    else {
+      // Never leave the keyboard in a terminal that this window now covers.
+      const body = $('.winbody', getPane(p, k));
+      body.tabIndex = -1;
+      ($('.activity-tile', body) || body).focus({ preventScroll: true });
+    }
+  } else leaveCovered();
+}
+// Typing must never reach a terminal that another window now covers.
+function leaveCovered() {
+  const held = document.activeElement?.closest('.win');
+  // A window that was just put away can't keep the keyboard either.
+  if (!held || held === getPane(proj(), proj().zoom || front(proj())) || !(held.hidden || document.activeElement.matches('.xterm-helper-textarea'))) return;
+  document.activeElement.blur();
+  settleFocus();
 }
 function zoom(k) {
   const p = proj();
@@ -378,6 +425,8 @@ function zoom(k) {
   if (!p.visible.includes(k)) reveal(k, false);
   p.zoom = p.zoom === k ? '' : k;
   chrome(true);
+  leaveCovered();
+  settleFocus();
   save();
 }
 function arrange(mode) {
@@ -397,6 +446,7 @@ function arrange(mode) {
   p.zoom = '';
   for (const k of group) delete p.rects[k];
   chrome(true);
+  settleFocus();
   save();
 }
 function geo(p, k, w, h, y) {
@@ -420,7 +470,9 @@ function geo(p, k, w, h, y) {
   if (agents.includes(k)) {
     const cascade = p.layout === 'overlap',
       i = k === 'codex' ? 1 : 0;
-    const span = Math.min(w - (w > 980 ? w * 0.045 : 0), mac ? 1820 : 1510);
+    // Past a laptop's width, windows keep growing, more slowly than the screen.
+    const cap = mac ? 1820 : 1510;
+    const span = Math.min(w - (w > 980 ? w * 0.045 : 0), cap + Math.max(0, w - cap) * 0.6);
     const dx = w >= 980 ? Math.min(w * 0.24, 395) : w * 0.16,
       dy = Math.min(h * 0.19, 135);
     if (cascade) {
@@ -428,26 +480,24 @@ function geo(p, k, w, h, y) {
         ph = Math.min(h - dy, 540);
       return [(w - pw - dx) / 2 + i * dx, (h - ph - dy) * 0.62 + i * dy, pw, ph];
     }
-    const livePair = agents.some((a) => session(p, a));
-    const ph = Math.min(
-      h,
-      livePair ? Math.max(442, h * 0.85) : clamp(innerHeight * 0.51, innerHeight > 735 ? 424 : 376, 565)
-    );
-    const t = livePair ? h - ph : clamp(innerHeight * 0.323 - y, 0, h - ph);
+    // One rule for idle and live pairs, so windows never jump when a session starts.
+    const ph = Math.min(h, mac ? Math.max(900, h * 0.85) : Math.max(720, h * 0.72)),
+      t = (h - ph) / 2;
     const pw = (span - gap) / 2;
     return [(w - span) / 2 + (pw + gap) * i, t, pw, ph];
   }
   if (k === 'floor') {
     // A secondary window over the agents. It never changes the split layout.
-    const pw = Math.min(w * 0.94, 1180),
-      ph = Math.min(h * 0.97, 720);
+    const pw = Math.min(w * 0.94, Math.max(1180, w * 0.8)),
+      ph = Math.min(h * 0.97, Math.max(720, h * 0.88));
     return [(w - pw) / 2, (h - ph) * 0.4, pw, ph];
   }
-  const pw = Math.min(w * 0.92, ['activity', 'pulls', 'shell', 'aux', 'coderabbit'].includes(k) ? 812 : 552),
-    ph = Math.min(h * 0.96, k === 'activity' ? 540 : 490);
-  const stagger = kinds.indexOf(k) - 4;
+  const pw = Math.min(w * 0.92, ['activity', 'pulls', 'shell', 'aux', 'coderabbit'].includes(k) ? Math.max(812, w * 0.42) : Math.max(552, w * 0.28)),
+    ph = Math.min(h * 0.96, Math.max(k === 'activity' ? 540 : 490, h * 0.56));
+  // Tools take turns in the middle. Other windows can be open together, so they step aside.
+  const stagger = tools.includes(k) ? 0 : kinds.indexOf(k) - 4;
   return [
-    clamp((w - pw) * 0.52 + 20 * stagger, 0, w - pw),
+    clamp((w - pw) * 0.5 + 20 * stagger, 0, w - pw),
     clamp((h - ph) * 0.43 + 22 * stagger, 0, h - ph),
     pw,
     ph,
@@ -477,7 +527,13 @@ function layout(animate = false) {
     b.setAttribute('aria-pressed', String(current === b.dataset.layout));
   });
 }
+// The shared prompt bar steps back while a desk on the floor is chosen.
+function deskChosen() {
+  const on = front(proj()) === 'floor' && !!getPane(proj(), 'floor')?.querySelector('.floorApp.inspecting');
+  document.body.classList.toggle('deskChosen', on);
+}
 function stack() {
+  deskChosen();
   const p = proj();
   p.visible.forEach((k, i) => {
     const el = getPane(p, k);
@@ -524,6 +580,7 @@ function chrome(animate = false) {
   nav();
   drawComposer();
   layout(animate);
+  placeNotice();
   if (p.visible.includes('activity')) fillPane(p, 'activity');
   if (p.visible.includes('floor')) syncFloor(getPane(p, 'floor'));
 }
@@ -580,7 +637,11 @@ function toggleSidebar() {
     document.body.classList.toggle('folded', S.fold);
     layout(true);
     save();
+    if (S.fold && $('#side').contains(document.activeElement)) document.activeElement.blur();
   }
+  // The drawer covers the windows, so typing leaves them too. A button keeps its place.
+  if (document.body.classList.contains('drawer') && document.activeElement?.matches('input, textarea')) document.activeElement.blur();
+  settleFocus();
 }
 function switchWorkspace(id) {
   if (!S.projects.some((p) => p.id === id)) return;
@@ -592,5 +653,6 @@ function switchWorkspace(id) {
   $('#prompt').value = proj().draft;
   if (S.area !== 'station') goArea('station');
   else chrome();
+  settleFocus();
   save();
 }

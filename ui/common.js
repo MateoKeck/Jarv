@@ -80,7 +80,10 @@ async function attempt(action) {
   }
 }
 function toast(msg, ms = 3100) {
-  const el = $('#announcement');
+  const el = $('#announcement'),
+    bar = $('#composer');
+  // A long prompt makes the bar taller. Stay above it.
+  el.style.setProperty('--above', innerHeight - (bar?.getBoundingClientRect().top || 0) + 10 + 'px');
   el.textContent = msg;
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => (el.textContent = ''), ms);
@@ -194,10 +197,58 @@ window.jarvFlush = async () => {
   }
 };
 
+// WebKit ends a composition before its Return arrives, so isComposing is already false. 229 still marks it.
+const composing = (e) => e.isComposing || e.keyCode === 229;
+// Spanish, German and other keyboards type @, #, | and brackets with Option and a digit.
+const optionSymbol = (e) => e.altKey && !e.metaKey && !e.ctrlKey && /^Digit/.test(e.code) && /^[!-/:-@[-`{-~]$/.test(e.key);
+// Redraws replace the focused control. Find it again by name, or take its neighbor.
+const focusName = (e) =>
+  e.dataset.focus || e.dataset.keep || e.dataset.mkey || e.dataset.page || e.id ||
+  e.getAttribute('aria-label') || e.title || e.textContent.trim();
+const focusable = (root) =>
+  $$('button, input, select, textarea, a[href], summary, [tabindex="0"]', root).filter(
+    // Nothing inside a closed fold can take focus.
+    (e) => !e.disabled && !(e.tagName !== 'SUMMARY' && e.closest('details:not([open])'))
+  );
+function keepFocus(root, draw, near = true) {
+  const old = document.activeElement,
+    held = root && old !== root && root.contains(old),
+    name = held && focusName(old),
+    at = held ? focusable(root).indexOf(old) : -1;
+  const result = draw();
+  if (!held || old.isConnected || document.activeElement !== document.body) return result;
+  const all = focusable(root);
+  const next =
+    // Several controls can share a name. The one in the same place wins.
+    (all[at] && focusName(all[at]) === name ? all[at] : all.find((e) => focusName(e) === name)) ||
+    (near ? all[Math.min(Math.max(at, 0), all.length - 1)] : null);
+  next?.focus({ preventScroll: true });
+  return result;
+}
+// When the focused control is gone or hidden, rest on the view in front.
+// A terminal window gets focus on its frame, never its input, so a held Return types nothing.
+function settleFocus() {
+  const old = document.activeElement;
+  if ($('#sheet').open || (old !== document.body && old.getClientRects().length)) return;
+  const home =
+    S.area === 'station'
+      ? $('.winbody', getPane(proj(), proj().zoom || front(proj())) || document.createElement('i')) || $('#recover')
+      : S.area === 'jarvis' && assistantPage === 'command'
+        ? $('#asktext')
+        : $({ jarvis: '#assistantSpace', health: '#healthSpace', markets: '#marketSpace', creator: '#creatorSpace' }[S.area]);
+  if (!home) return;
+  if (!home.matches('button, input')) home.tabIndex = -1;
+  home.focus({ preventScroll: true });
+}
+
 function closeMenu(refocus = false) {
   if (menuButton) {
     menuButton.setAttribute('aria-expanded', 'false');
-    if (refocus) menuButton.focus({ preventScroll: true });
+    // A redraw may have replaced the button while its menu was open.
+    const same = menuButton.isConnected
+      ? menuButton
+      : focusable(document).find((e) => focusName(e) === focusName(menuButton) && e.getClientRects().length);
+    if (refocus) same?.focus({ preventScroll: true });
   }
   menuButton = null;
   $('#menuLayer').hidden = true;
@@ -220,7 +271,7 @@ function menu(anchor, rows) {
       continue;
     }
     if (typeof row === 'string') {
-      layer.append(make('div', { class: 'mhead trunc' }, esc(row)));
+      layer.append(make('div', { class: 'mhead trunc', title: row }, esc(row)));
       continue;
     }
     const [label, action, icon, extra = '', cls = ''] = row;
@@ -249,6 +300,17 @@ function menu(anchor, rows) {
       ev.stopPropagation();
       closeMenu(true);
     }
+    if (ev.key === 'Home' || ev.key === 'End') {
+      ev.preventDefault();
+      choices.at(ev.key === 'Home' ? 0 : -1)?.focus();
+    }
+    if (ev.key.length === 1 && ev.key !== ' ' && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+      ev.preventDefault();
+      const at = choices.indexOf(document.activeElement) + 1;
+      [...choices.slice(at), ...choices.slice(0, at)]
+        .find((b) => b.title.toLowerCase().startsWith(ev.key.toLowerCase()))
+        ?.focus();
+    }
     if (['ArrowUp', 'ArrowDown'].includes(ev.key)) {
       ev.preventDefault();
       const offset = ev.key === 'ArrowUp' ? choices.length - 1 : 1;
@@ -271,6 +333,8 @@ function sheet(title, html, buttons = []) {
   closeMenu();
   stopCapture();
   const box = $('#sheet');
+  box.className = '';
+  box.onclick = box.onpointerdown = null;
   box.innerHTML =
     '<header class="sheetTitle"><h2 id="sheetTitle">' +
     esc(title) +
@@ -292,9 +356,22 @@ function sheet(title, html, buttons = []) {
     };
     foot.append(btn);
   }
+  // Command Return confirms. Anything destructive, or that starts an agent or a review, needs its own press.
+  box.onkeydown = (e) => {
+    // A field that already used this press may have opened the dialog now showing.
+    if (e.key !== 'Enter' || e.repeat || composing(e) || e.defaultPrevented) return;
+    const go = $('.sheetButtons .primary:not(.danger, .deliberate)', box),
+      // Return in a one-line field confirms too, as in any Mac dialog. In a filter it does nothing.
+      line = !e.shiftKey && !e.altKey && !e.ctrlKey && e.target.matches('input:is([type=text], [type=number], [type=date], [type=time], :not([type]))') && go?.textContent !== 'Done';
+    if (!e.metaKey && !line) return;
+    e.preventDefault();
+    e.stopPropagation();
+    go?.click();
+  };
   if (!box.open) box.showModal();
-  const field = $('[autofocus]', box);
-  (field || $('.sheetTitle button', box)).focus({ preventScroll: true });
+  // Without a field, the dialog itself takes focus, so Return never fires a button by surprise.
+  box.tabIndex = -1;
+  ($('[autofocus]', box) || box).focus({ preventScroll: true });
   return $('.sheetBody', box);
 }
 const cancel = ['Cancel', hideSheet];
@@ -355,7 +432,7 @@ function textDialog(title, label, start, max, action, long = false, confirm = 'S
 }
 function enterSubmit(field) {
   field.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (e.key === 'Enter' && !composing(e)) {
       e.preventDefault();
       $('.sheetButtons .primary')?.click();
     }
@@ -388,6 +465,12 @@ function theme(night) {
     false
   );
   document.body.style.setProperty('--opacity', String(S.opacity / 100));
+  textSize();
+}
+// Everything is sized in rem, so the root size scales the whole app. Terminals have their own setting.
+function textSize() {
+  document.documentElement.style.setProperty('--text-scale', String(S.text / 100));
+  document.body.classList.toggle('largeText', S.text >= 110);
 }
 function person() {
   $('.person').textContent = S.name;
@@ -428,11 +511,18 @@ function settings() {
           S.font +
           '"></label>'
         : '') +
-      '<div class="buttonrow"><button class="secondary" id="connect">Connections</button><button class="secondary" id="backup">Data &amp; backup</button></div>',
+      '<label class="splitrow">Text size <input type="range" id="textSize" min="100" max="120" step="5" value="' +
+      S.text +
+      '"></label>' +
+      '<div class="buttonrow">' +
+      [['agents', 'Agent alerts'], ['brief', 'Briefing and task alerts'], ['voice', 'Voice'], ...(mac ? [['tools', 'Coding tools']] : []), ['connect', 'Connections'], ['backup', 'Data and backup']]
+        .map(([id, text]) => '<button class="secondary" id="set-' + id + '">' + text + '</button>')
+        .join('') +
+      '</div>',
     [done]
   );
-  on('#connect', connections);
-  on('#backup', backups);
+  const open = { agents: agentAlertSettings, brief: alertSettings, voice: voiceSettings, tools: agentSettings, connect: connections, backup: backups };
+  for (const id in open) if ($('#set-' + id, b)) on('#set-' + id, open[id], b);
   $('#prefName').oninput = (e) => {
     S.name = e.target.value.trim() || 'Mateo';
     person();
@@ -450,6 +540,13 @@ function settings() {
   $('#opacity').oninput = (e) => {
     S.opacity = +e.target.value;
     theme(S.night);
+    save();
+  };
+  // On release, so the slider does not move under the pointer while it resizes.
+  $('#textSize').onchange = (e) => {
+    S.text = +e.target.value;
+    textSize();
+    resizeTermFonts();
     save();
   };
   if (mac)
@@ -514,25 +611,31 @@ function backups() {
           '<p class="subtext">One file for all five apps and settings, including health records. Save photos separately and keep the original clips.</p>' +
           '<div class="buttonrow"><button class="primary" id="outBrowser">Export all</button>' +
           '<button class="secondary" id="inBrowser">Restore all…</button></div></section>') +
+      '<div>' +
       [
-        ['projects', 'Coding Station'],
-        ['planner', 'Jarvis planner & memory'],
-        ['records', 'Health records'],
+        ['projects', 'Coding Station', 'Tasks, notes and prompts', 'shell'],
+        ['planner', 'Jarvis', 'Planner, journal, memory', 'atom'],
+        ['records', 'Health', 'Daily summaries and targets', 'pulse'],
       ]
         .map(
-          ([k, label]) =>
-            '<div class="splitrow"><b>' +
-            label +
-            '</b><div class="buttonrow">' +
-            iconbtn('download', 'Export ' + label, 'out-' + k) +
-            iconbtn('upload', 'Import ' + label, 'in-' + k) +
-            '</div></div>'
+          ([k, label, what, sym]) =>
+            '<div class="provider">' + ico(sym) + '<div><b>' + label + '</b><small>' + what + '</small></div>' +
+            '<button class="secondary in-' + k + '" aria-label="Import ' + label + '">Import</button>' +
+            '<button class="secondary out-' + k + '" aria-label="Export ' + label + '">Export</button></div>'
         )
         .join('') +
-      '<div class="buttonrow"><button class="secondary" id="tapeBackup">Market backups</button><button class="secondary" id="studioBackup">Creator backups</button></div>' +
-      '<button class="secondary" id="mdSave">' +
-      ico('notes') +
-      'Export memory to Markdown</button>',
+      [
+        ['tapeBackup', 'Market Desk', 'Watchlist, readings, call prep', 'market', 'Manage'],
+        ['studioBackup', 'Creator Studio', 'Projects, plans, analytics', 'creator', 'Manage'],
+        ['mdSave', 'Memory as Markdown', 'For Obsidian or any text editor', 'notes', 'Export'],
+      ]
+        .map(
+          ([id, label, what, sym, act]) =>
+            '<div class="provider">' + ico(sym) + '<div><b>' + label + '</b><small>' + what + '</small></div>' +
+            '<button class="secondary" id="' + id + '" aria-label="' + act + ' ' + label + '">' + act + '</button></div>'
+        )
+        .join('') +
+      '</div>',
     [done]
   );
   on('#tapeBackup', marketSources, b);
@@ -579,6 +682,8 @@ function backups() {
               () => {
                 imported.forEach((p) => {
                   p.id = uid();
+                  // Nothing has run in this copy.
+                  delete p.ran;
                   p.name = uniqueName(p.name);
                   p.tasks.forEach((t) => (t.id = uid()));
                   S.projects.push(p);
