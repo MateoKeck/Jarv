@@ -913,6 +913,9 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
       case 'priorities':
         showPriorities();
         break;
+      case 'study':
+        studyDialog(null, c.body);
+        break;
       case 'block':
         suggestTime(slotNames[c.body], c.minutes, null, null, c.day);
         break;

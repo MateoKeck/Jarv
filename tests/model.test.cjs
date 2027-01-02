@@ -497,3 +497,32 @@ test('focus minutes survive a reload and bad values are dropped', () => {
   assert.equal(m.parseCommand('how long did I focus this week?', today).body, 'week');
   assert.equal(m.parseCommand('how much have I studied today', today).kind, 'focused');
 });
+
+test('a study plan spreads whole half hours over the weeks before an exam', () => {
+  const topics = m.studyTopics('Ethics: 3\n\n Economics : 2\nFixed income\n');
+  assert.deepEqual(topics, [{ name: 'Ethics', weight: 3 }, { name: 'Economics', weight: 2 }, { name: 'Fixed income', weight: 1 }]);
+  // Saturday Jan 2 to an exam on Wednesday Feb 24.
+  const p = m.studyPlan({ today: '2027-01-02', exam: '2027-02-24', hours: 10, review: 2, topics });
+  assert.equal(p.weeks, 9);
+  assert.equal(p.review, 2);
+  assert.ok(p.rows.every((r) => r.due >= '2027-01-02' && r.due < '2027-02-24' && Number.isInteger(r.hours * 2) && r.hours > 0));
+  assert.equal(p.rows.at(-1).due, '2027-02-23');
+  const sum = (name) => p.rows.filter((r) => r.topic === name).reduce((n, r) => n + r.hours, 0);
+  const learn = sum('Ethics') + sum('Economics') + sum('Fixed income');
+  assert.equal(learn + sum('Review and practice questions'), p.hours);
+  assert.ok(Math.abs(sum('Ethics') - learn / 2) <= 0.5);
+  assert.deepEqual(p.missing, []);
+  // Each topic finishes before the next one starts.
+  assert.deepEqual([...new Set(p.rows.filter((r) => !r.review).map((r) => r.topic))], ['Ethics', 'Economics', 'Fixed income']);
+  // Tomorrow is the exam: one day, no review week taken from it.
+  const short = m.studyPlan({ today: '2027-01-02', exam: '2027-01-03', hours: 7, review: 3 });
+  assert.deepEqual([short.weeks, short.review, short.hours], [1, 0, 1]);
+  const tight = m.studyPlan({ today: '2027-01-02', exam: '2027-01-03', hours: 3.5, topics });
+  assert.equal(tight.hours, 0.5);
+  assert.equal(tight.missing.length, 2);
+});
+test('a study plan can be asked for by name', () => {
+  assert.deepEqual(m.parseCommand('Make me a study plan for the CFA Level I exam.'), { kind: 'study', body: 'CFA Level I' });
+  assert.deepEqual(m.parseCommand('new study plan'), { kind: 'study', body: '' });
+  assert.equal(m.parseCommand('plan a study tomorrow').kind, 'block');
+});

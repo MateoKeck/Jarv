@@ -299,6 +299,8 @@ function initTimer(minutes = S.duration) {
   tick();
 }
 function toggleTimer() {
+  // A session that has just run out still counts.
+  if (timerEnd && Date.now() >= timerEnd) return tick();
   if (timerEnd) {
     remaining = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
     timerEnd = 0;
@@ -353,8 +355,14 @@ function tick() {
       log[day] = Math.min(1440, (log[day] || 0) + S.duration);
       timerEnd = 0;
       save();
-      refreshAssist();
-      toast('Focus session complete. ' + spanText(log[day]) + ' today.', 8500);
+      // Never redraw under someone writing in the journal.
+      const cell = document.activeElement?.id === 'journal' && $('.snapshot [data-stat="timer"] b');
+      if (cell) {
+        const total = rollup(selectedPlan(), [], weekDays(plannerDate)).focus;
+        cell.textContent = total ? spanText(total) : 'No sessions';
+        cell.classList.toggle('nil', !total);
+      } else refreshAssist();
+      toast('Focus session complete. ' + spanText(log[day]) + (day === today ? ' today.' : ' on ' + displayDay(day) + '.'), 8500);
     }
   }
   const time = formatLeft(remaining);

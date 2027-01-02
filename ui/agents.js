@@ -676,6 +676,8 @@ async function spawnTerminal(p, k, writer, prompt, resume = false) {
     term.attachCustomKeyEventHandler(
       (e) =>
         !(e.metaKey && ['k', 'b', 'j'].includes(e.key.toLowerCase())) &&
+        // Command-Return confirms dialogs. It never submits a prompt in the terminal behind one.
+        !(e.metaKey && e.key === 'Enter') &&
         // A Return held since before this terminal had focus must not reach it.
         !(e.key === 'Enter' && e.repeat && returnFrom !== term.textarea)
     );

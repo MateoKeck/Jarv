@@ -1757,6 +1757,20 @@ body:not([data-scene]) #surface {
   height: 4.5rem;
 }
 
+.studyPreview > p { margin: 0.9rem 0 0.4rem; }
+.studyPreview ol {
+  display: grid;
+  gap: 0.35rem;
+  max-height: 11rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  overflow: auto;
+  border-radius: 10px;
+  background: #ffffff0a;
+  list-style: none;
+}
+.studyPreview li { display: flex; gap: 1rem; justify-content: space-between; min-width: 0; }
+.studyPreview small { flex: none; color: var(--soft, inherit); font-variant-numeric: tabular-nums; }
 .slotTimes {
   display: grid;
   gap: 0.65rem;

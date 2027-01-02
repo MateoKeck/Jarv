@@ -130,7 +130,16 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 - **Recent output** shows more lines in tall windows.
 - **Checked round 13:** typing in the journal survives a focus session ending, and a session counts on the day it ended.
 
+## Round 15
+
+- **Safety fix: Command-Return could submit a prompt.** Pressing it in a focused terminal sent Return, so pressing it twice to confirm a dialog could also submit whatever was waiting in the terminal behind it. Reproduced, then fixed. Only plain Return reaches a terminal now. PR #81 found this first.
+- **Study plan:** "make a study plan for CFA Level I", or New in the planner. Enter the exam date, hours a week, review weeks and your topics. It shows the schedule, then adds one task per topic each week under one goal. Making a new plan for the same goal replaces its open tasks that are still to come and keeps finished and overdue ones. It doesn't subtract hours you've already done this week.
+- **Fifth independent review**, of rounds 13 and 14. Seven findings, all fixed: a focus timer ending moved your cursor while you wrote in the journal, pausing in the last second lost the session, typing in the journal changed the Focus time figure, and a corrected health total went back when you changed the date. In the web preview, backups from the main version were refused, and timers in two tabs could pause saving or lose minutes.
+- **Compared with #81 again.** It has changed a lot. Its Creator editor is now better than this one. See `Compare-80-81.md`.
+
 ## For Mateo to decide
+
+- A Mac asleep through a focus session still gets credit for it, because the timer runs on the clock. Keep that?
 
 - Which pull request to merge, #80 or #81.
 - "Log a 45 minute workout" replaces the day's exercise total. Should it add to it instead? For now the form shows the old total beside it.
@@ -140,8 +149,9 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 
 ## Next
 
-1. Independent review of rounds 13 and 14.
-2. Full regression pass and final screenshots.
+1. A phone preview in the Creator editor, written separately for this branch.
+2. Independent review of round 15.
+3. Full regression pass and final screenshots.
 
 ## Needs a real Mac
 

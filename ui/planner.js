@@ -299,6 +299,89 @@ function goalDialog(type, item = null, initial = '') {
     }
   );
 }
+// Weekly study tasks up to an exam. They are ordinary planner tasks under one goal.
+// Making a new plan for the same goal replaces only this plan's open tasks that are still to come.
+const studyTask = (name, r) => name + ': ' + r.topic + ', ' + r.hours + ' h';
+function studyDialog(goal = null, name = '') {
+  const today = dayKey(),
+    body = sheet(
+      'Study plan',
+      field('Exam', 'examName', goal?.title || name, goal ? 'readonly' : 'maxlength="100" placeholder="CFA Level I" autofocus') +
+        '<div class="grid2">' +
+        field('Exam date', 'examDate', '', 'type="date" min="' + shiftDay(today, 1) + '" max="' + shiftDay(today, 728) + '" required') +
+        field('Hours a week', 'examHours', 10, 'type="number" min="1" max="80" step="0.5" required') +
+        '</div><label class="field"><span>Topics in study order, one a line (optional)</span>' +
+        '<textarea class="edit" id="examTopics" rows="5" maxlength="2000" placeholder="Ethics: 3&#10;Economics: 2"></textarea></label>' +
+        '<p class="subtext">A number after a colon gives a topic more time. Ethics: 3 gets three times as much as a topic with 1.</p>' +
+        field('Review weeks at the end', 'examReview', 3, 'type="number" min="0" max="12" step="1" required') +
+        '<div class="studyPreview" aria-live="polite"></div>',
+      [cancel, ['Add plan', add, 'primary']]
+    );
+  const get = (id) => $('#' + id, body);
+  function target() {
+    const title = get('examName').value.trim();
+    return goal || S.plan.goals.find((g) => !g.done && g.title.toLowerCase() === title.toLowerCase());
+  }
+  // Only tasks with the exact wording this dialog writes, for the same goal.
+  const ahead = (g) =>
+    g ? S.plan.tasks.filter((t) => !t.done && t.goal === g.id && t.due >= today && !t.time && (t.title === g.title + ' exam' || (t.title.startsWith(g.title + ': ') && /, \d+(?:\.5)? h$/.test(t.title)))) : [];
+  function read() {
+    const title = get('examName').value.trim(),
+      exam = get('examDate').value;
+    if (!title) throw Error('Name the exam.');
+    if (!isDay(exam) || !get('examDate').validity.valid) throw Error('Choose an exam date in the next two years.');
+    if (!get('examHours').validity.valid) throw Error('Enter 1 to 80 hours a week.');
+    if (!get('examReview').validity.valid) throw Error('Enter 0 to 12 review weeks.');
+    const topics = studyTopics(get('examTopics').value);
+    if (topics.length > 60) throw Error('Use up to 60 topics.');
+    if (topics.some((t) => t.name.length > 120)) throw Error('Keep each topic under 120 characters.');
+    if (topics.some((t) => !t.weight)) throw Error('Each topic’s number must be more than 0.');
+    const plan = studyPlan({ today, exam, hours: Number(get('examHours').value), review: Number(get('examReview').value), topics });
+    if (!plan.rows.length) throw Error('There isn’t enough time before the exam for half an hour of study.');
+    return { exam, plan };
+  }
+  function draw() {
+    const box = $('.studyPreview', body);
+    box.replaceChildren();
+    if (!get('examDate').value || !get('examName').value.trim()) return;
+    try {
+      const { plan } = read(),
+        old = ahead(target()).length;
+      const many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+      box.append(
+        make('p', {}, '<b>' + many(plan.hours, 'hour') + '</b> over ' + many(plan.weeks, 'week') + (plan.review ? ', the last ' + (plan.review === 1 ? 'one' : plan.review) + ' for review' : ''))
+      );
+      const list = make('ol');
+      for (const r of plan.rows) list.append(make('li', {}, '<span class="trunc">' + esc(r.topic) + '</span><small>' + r.hours + ' h · by ' + esc(displayDay(r.due, { month: 'short', day: 'numeric' })) + '</small>'));
+      box.append(list);
+      if (plan.missing.length) box.append(make('p', { class: 'warn' }, 'No time left for ' + esc(plan.missing.join(', ')) + '. Add hours or cut review weeks.'));
+      if (old) box.append(make('p', { class: 'subtext' }, 'Replaces ' + many(old, 'open study task') + ' for this goal. Finished and overdue tasks stay.'));
+    } catch (e) {
+      box.append(make('p', { class: 'subtext' }, esc(e.message)));
+    }
+  }
+  function add() {
+    const { exam, plan } = read();
+    let g = target();
+    const old = new Set(ahead(g));
+    if (!g) {
+      g = { id: uid(), title: get('examName').value.trim(), done: false };
+      S.plan.goals.push(g);
+    }
+    S.plan.tasks = S.plan.tasks.filter((t) => !old.has(t));
+    S.plan.tasks.push(...plan.rows.map((r) => planTask(studyTask(g.title, r), r.due, '', g.id)));
+    S.plan.tasks.push(planTask(g.title + ' exam', exam, '', g.id));
+    hideSheet();
+    examplePlan = null;
+    plannerDate = today;
+    planChanged();
+    showPlanner();
+    toast('Study plan saved. ' + plan.rows.length + ' tasks, up to ' + displayDay(exam) + '.', 6000);
+  }
+  body.addEventListener('input', draw);
+  draw();
+  return body;
+}
 function planMenu(anchor, mode) {
   const add = () => taskDialog(null, null, { due: examplePlan ? dayKey() : plannerDate });
   menu(anchor, [
@@ -306,6 +389,7 @@ function planMenu(anchor, mode) {
     ['Find time for a task', () => suggestTime(), 'timer'],
     ['New daily habit', () => goalDialog('habit'), 'reset'],
     ['New goal', () => goalDialog('goal'), 'target'],
+    ['Study plan for an exam', () => studyDialog(), 'target'],
     [
       'Journal entry',
       () => {
@@ -374,6 +458,7 @@ function goalMenu(g, btn) {
   }
   menu(btn, [
     ['Add task to goal', () => taskDialog(null, null, { goal: g.id, due: plannerDate }), 'plus'],
+    ['Study plan for this goal', () => studyDialog(g), 'calendar'],
     [
       g.done ? 'Reopen' : 'Mark achieved',
       () => {
@@ -575,7 +660,7 @@ function renderPlanner(root) {
   ];
   summary.innerHTML = numbers
     .map(
-      ([lbl, value, sym]) => '<div><span>' + ico(sym) + esc(lbl) + '</span><b' + (/^N/.test(value) ? ' class="nil"' : '') + '>' + esc(value) + '</b></div>'
+      ([lbl, value, sym]) => '<div data-stat="' + sym + '"><span>' + ico(sym) + esc(lbl) + '</span><b' + (/^N/.test(value) ? ' class="nil"' : '') + '>' + esc(value) + '</b></div>'
     )
     .join('');
   const map = dashboardCard('Recent activity', 'grid', 'heatcard');
@@ -807,7 +892,7 @@ function journalView(card, plan, select, rerender) {
       // Update only the aggregates. Keep the caret and IME in place.
       const pairs = plan === S.plan ? allTasks() : plan.tasks.map((t) => [t, null]),
         ds = weekDays(slot);
-      setText('.snapshot div:nth-child(3) b', rollup(plan, pairs, ds).journals);
+      setText('.snapshot [data-stat="notes"] b', rollup(plan, pairs, ds).journals);
       const heat = $('.heatcard .cardplace');
       heat.replaceChildren();
       activityCalendar(heat, plan, pairs, ds[6], select);

@@ -41,6 +41,63 @@ function daysEnding(day, n) {
 function weekDays(day) {
   return daysEnding(shiftDay(day, (7 - fromKey(day).getDay()) % 7), 7);
 }
+// One topic a line, in study order. "Ethics: 3" gets three times the hours of "Ethics".
+function studyTopics(text) {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const m = line.match(/^(.*\S)\s*:\s*(\d{1,3}(?:\.\d+)?)$/);
+      return { name: m ? m[1] : line, weight: m ? Number(m[2]) : 1 };
+    });
+}
+// Spread study hours over the weeks before an exam, in half hours. The exam day isn't a study day.
+// A short first or last week gets its share. Returns one entry per week and topic.
+function studyPlan({ today, exam, hours, review = 0, topics = [] }) {
+  const weeks = [];
+  for (let day = today; day < exam && weeks.length < 105; day = shiftDay(day, 1)) {
+    const end = weekDays(day)[6],
+      last = weeks.at(-1);
+    if (last?.end === end) last.days++;
+    else weeks.push({ end, due: day, days: 1 });
+    weeks.at(-1).due = day;
+  }
+  const back = Math.min(review, Math.max(0, weeks.length - 1)),
+    learn = weeks.slice(0, weeks.length - back);
+  for (const w of weeks) w.half = Math.round((hours * 2 * w.days) / 7);
+  const rows = [],
+    list = topics.length ? topics : [{ name: 'Study', weight: 1 }],
+    total = learn.reduce((n, w) => n + w.half, 0),
+    weight = list.reduce((n, t) => n + t.weight, 0);
+  // Whole half hours for each topic that add up to the total.
+  let passed = 0,
+    used = 0;
+  const left = list.map((t) => {
+    passed += t.weight;
+    const upto = Math.round((total * passed) / weight),
+      n = upto - used;
+    used = upto;
+    return n;
+  });
+  let at = 0;
+  for (const w of learn)
+    for (let room = w.half; room > 0 && at < list.length; ) {
+      const n = Math.min(room, left[at]);
+      if (n) rows.push({ due: w.due, topic: list[at].name, hours: n / 2 });
+      room -= n;
+      left[at] -= n;
+      if (!left[at]) at++;
+    }
+  for (const w of weeks.slice(weeks.length - back)) if (w.half) rows.push({ due: w.due, topic: 'Review and practice questions', hours: w.half / 2, review: true });
+  return {
+    weeks: weeks.length,
+    review: back,
+    rows,
+    hours: rows.reduce((n, r) => n + r.hours, 0),
+    missing: list.filter((t) => !rows.some((r) => r.topic === t.name && !r.review)).map((t) => t.name),
+  };
+}
 function wordCount(s) {
   return s.trim().match(/\S+/g)?.length || 0;
 }
@@ -646,7 +703,7 @@ function addressed(body, names) {
 const commandGroups = {
   'Your day': ['Good morning', 'Wrap up my day', 'What should I work on next?', "What's on my calendar tomorrow?", 'When is my next meeting?', 'Am I free tomorrow at 3 pm?', 'Find time for a 30 minute workout tomorrow', 'Start a 25 minute focus timer', 'How long did I focus this week?', 'How much time is left?'],
   Agents: ['Who needs me?', 'What are my agents doing?', 'What is Codex doing?', 'Tell Codex in Jarv to run the tests', 'Ask both agents to plan a new feature', 'Start Codex in Jarv', 'Start my agents', 'Pair agents to add a voice shortcut', 'Show the agent floor', 'Check my pull requests', 'Review my changes'],
-  Planner: ['Remind me to call Sam tomorrow at 9 am', 'Remind me in 20 minutes to take a walk', 'Remind me Friday at 3 pm to send the invoice', 'Add a habit Read', 'Add a goal Launch AINA', 'Check off Read', 'Journal Today I learned…', 'Weekly review'],
+  Planner: ['Remind me to call Sam tomorrow at 9 am', 'Remind me in 20 minutes to take a walk', 'Remind me Friday at 3 pm to send the invoice', 'Add a habit Read', 'Add a goal Launch AINA', 'Check off Read', 'Journal Today I learned…', 'Make a study plan for CFA Level I', 'Weekly review'],
   Markets: ['Read my market brief', 'How did NVIDIA do versus SPY?', 'What is the ten-year Treasury yield?', 'Quote Bitcoin'],
   Health: ['How did I sleep?', 'How many steps did I take yesterday?', 'I slept 7.5 hours', 'Log a 45 minute workout'],
   Creator: ['Reel idea sunrise over Koh Tao', 'Photo idea gym mirror in black and white'],
@@ -848,6 +905,8 @@ function parseCommand(text, today = dayKey()) {
     const tenor = { two: '2', ten: '10', thirty: '30' }[m[1].toLowerCase()] || m[1];
     return action('market', 'US' + tenor + 'Y');
   }
+  if ((m = t.match(say('(?:(?:make|build|create|set up|start) (?:me )?(?:a |my )?|new )study (?:plan|schedule)(?: for (?:my |the )?(.+?))?'))))
+    return action('study', (m[1] || '').replace(/ (?:exam|test)$/i, ''));
   if (
     (m = t.match(
       /^(?:plan (?:a |my )?|find time (?:to |for (?:a |my )?))(?:(\d{1,3})[- ]min(?:ute)?s? )?(focus(?: block)?|workout|work out|walk|exercise|run|film|study)(?: (?:on )?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday))?[.!?]?$/i
@@ -913,6 +972,8 @@ if (typeof module !== 'undefined' && module.exports)
     shiftDay,
     daysEnding,
     weekDays,
+    studyTopics,
+    studyPlan,
     streak,
     validId,
     checkTask,
