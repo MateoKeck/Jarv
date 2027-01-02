@@ -214,6 +214,9 @@ function closeMenu(refocus = false) {
   menuButton = null;
   $('#menuLayer').hidden = true;
 }
+// Rows: a string is a section header, null a separator, { note } a muted line such as a path,
+// and [label, action, icon, extra, cls] an item. extra '✓' (or cls 'mitem-on') marks the current
+// choice, 'Live' (or cls 'mitem-live') a running session; any other extra is a shortcut hint.
 function menu(anchor, rows) {
   if (anchor === menuButton) {
     closeMenu();
@@ -228,20 +231,41 @@ function menu(anchor, rows) {
   layer.setAttribute('role', 'menu');
   for (const row of rows) {
     if (!row) {
-      layer.append(make('div', { class: 'sep' }));
+      layer.append(make('div', { class: 'sep', role: 'separator' }));
       continue;
     }
     if (typeof row === 'string') {
       layer.append(make('div', { class: 'mhead trunc' }, esc(row)));
       continue;
     }
+    if (!Array.isArray(row)) {
+      layer.append(make('div', { class: 'mnote trunc', title: row.note }, esc(row.note)));
+      continue;
+    }
     const [label, action, icon, extra = '', cls = ''] = row;
+    const mark =
+      extra === '✓' || /\bmitem-on\b/.test(cls)
+        ? 'on'
+        : extra === 'Live' || /\bmitem-live\b/.test(cls)
+          ? 'live'
+          : '';
+    const hint = extra === '✓' || extra === 'Live' ? '' : extra;
     const b = make('button', { class: 'mitem ' + cls, role: 'menuitem' });
     if (icon !== undefined) b.innerHTML = typeof icon === 'number' ? chip(icon) : ico(icon);
     b.innerHTML +=
-      '<span class="trunc">' + esc(label) + '</span>' + (extra ? '<kbd>' + esc(extra) + '</kbd>' : '');
-    b.title = label;
+      '<span class="trunc">' +
+      esc(label) +
+      '</span>' +
+      (mark === 'on'
+        ? '<span class="mcheck" aria-hidden="true">' + ico('check') + '</span>'
+        : mark === 'live'
+          ? '<span class="mlive">Live</span>'
+          : '') +
+      (hint ? '<kbd>' + esc(hint) + '</kbd>' : '');
+    if (mark) b.setAttribute('aria-current', 'true');
+    b.title = label + (mark === 'live' ? ' · running' : '');
     b.disabled = !action;
+    onRelease(b);
     b.onclick = () => {
       closeMenu(true);
       attempt(action);
@@ -255,17 +279,36 @@ function menu(anchor, rows) {
   layer.scrollTop = 0;
   const choices = $$('button:not([disabled])', layer);
   choices[0]?.focus({ preventScroll: true });
+  // The pointer and the arrow keys move one highlight, as in a Mac menu.
+  layer.onpointermove = (ev) => {
+    const b = ev.target.closest?.('.mitem');
+    if (b && !b.disabled && document.activeElement !== b) b.focus({ preventScroll: true });
+  };
   layer.onkeydown = (ev) => {
     if (ev.key === 'Escape' || ev.key === 'Tab') {
       ev.preventDefault();
       ev.stopPropagation();
       closeMenu(true);
+      return;
     }
-    if (['ArrowUp', 'ArrowDown'].includes(ev.key)) {
-      ev.preventDefault();
-      const offset = ev.key === 'ArrowUp' ? choices.length - 1 : 1;
-      choices[(choices.indexOf(document.activeElement) + offset) % choices.length]?.focus();
+    const at = choices.indexOf(document.activeElement);
+    let next = -1;
+    if (['ArrowUp', 'ArrowDown'].includes(ev.key))
+      next = (at + (ev.key === 'ArrowUp' ? choices.length - 1 : 1)) % choices.length;
+    else if (ev.key === 'Home' || ev.key === 'PageUp') next = 0;
+    else if (ev.key === 'End' || ev.key === 'PageDown') next = choices.length - 1;
+    else if (ev.key.length === 1 && /\S/.test(ev.key) && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+      // Type a letter to jump to the next item that starts with it.
+      const key = ev.key.toLowerCase();
+      for (let i = 1; i <= choices.length && next < 0; i++) {
+        const c = choices[(at + i) % choices.length];
+        if (c.textContent.trim().toLowerCase().startsWith(key)) next = choices.indexOf(c);
+      }
     }
+    if (next < 0) return;
+    ev.preventDefault();
+    choices[next]?.focus();
+    choices[next]?.scrollIntoView({ block: 'nearest' });
   };
 }
 document.addEventListener(
@@ -279,10 +322,14 @@ function hideSheet() {
   if ($('#sheet').open) $('#sheet').close();
 }
 // Dialog data is escaped by the caller. Closing or pressing Escape never approves an action.
+// A button whose class includes 'lead' sits on the left of the footer, away from the main action.
 function sheet(title, html, buttons = []) {
   closeMenu();
   stopCapture();
   const box = $('#sheet');
+  // A variant class (such as the search palette's) belongs to one dialog only.
+  box.removeAttribute('class');
+  box.onpointerdown = box.onclick = null;
   box.innerHTML =
     '<header class="sheetTitle"><h2 id="sheetTitle">' +
     esc(title) +
@@ -291,11 +338,11 @@ function sheet(title, html, buttons = []) {
     '</header><div class="sheetBody">' +
     html +
     '</div><footer class="sheetButtons"></footer>';
-  $('.sheetTitle button', box).onclick = hideSheet;
+  onRelease($('.sheetTitle button', box)).onclick = hideSheet;
   const foot = $('.sheetButtons', box);
   foot.hidden = !buttons.length;
   for (const [text, fn, cls = 'secondary', symbol] of buttons) {
-    const btn = make('button', { class: cls }, (symbol ? ico(symbol) : '') + esc(text));
+    const btn = onRelease(make('button', { class: cls }, (symbol ? ico(symbol) : '') + esc(text)));
     btn.onclick = async () => {
       if (btn.disabled) return;
       btn.disabled = true;
@@ -365,13 +412,40 @@ function textDialog(title, label, start, max, action, long = false, confirm = 'S
   );
   if (!long) enterSubmit($('input', body));
 }
+// Return in a dialog field submits when the key is released, so holding it can't repeat into
+// whatever takes focus after the dialog closes.
 function enterSubmit(field) {
+  let armed = false;
   field.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
-      $('.sheetButtons .primary')?.click();
+      if (!e.repeat) armed = true;
     }
   };
+  field.onkeyup = (e) => {
+    if (e.key !== 'Enter' || !armed) return;
+    armed = false;
+    $('.sheetButtons .primary')?.click();
+  };
+  field.onblur = () => (armed = false);
+}
+// Buttons that open, close or stage something act when Return is released, not pressed. A held
+// Return then can't auto-repeat into what takes focus next: the shared bar, a dialog or a terminal.
+// Space already works this way; clicks are unchanged.
+function onRelease(btn) {
+  let armed = false;
+  btn.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    if (!e.repeat) armed = true;
+  });
+  btn.addEventListener('keyup', (e) => {
+    if (e.key !== 'Enter' || !armed) return;
+    armed = false;
+    btn.click();
+  });
+  btn.addEventListener('blur', () => (armed = false));
+  return btn;
 }
 async function copy(text, onDenied) {
   try {

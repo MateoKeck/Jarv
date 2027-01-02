@@ -1644,17 +1644,407 @@ select option {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* Menus, sheets, and palette */
+/* ---- Tool windows (Notes, Tasks, Prompts, Pull requests, All sessions, web Console).
+   Scoped to .win.toolbox so Jarvis, Health and the other apps keep their own lists. */
+.win.toolbox .toolarea {
+  padding: 1rem 1.125rem 1.25rem;
+}
+.toolfoot .mutelink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+:is(.toolfoot, .winfoot) .mutelink:disabled {
+  color: rgb(255 255 255 / 0.3);
+}
+.toolfoot .iconbutton {
+  width: 1.83rem;
+  height: 1.83rem;
+  border-radius: var(--r-xs);
+}
+.toolfoot .iconbutton .ico {
+  width: 1.03rem;
+  height: 1.03rem;
+}
+/* One empty state for every tool window: badge, line, next step. */
+.toolEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 27rem;
+  margin: 0 auto;
+  padding: 2.25rem 1.25rem;
+  text-align: center;
+  list-style: none;
+}
+.toolEmpty .emptyMark {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.5rem;
+  border-radius: 12px;
+  background: var(--fill-2);
+  box-shadow: inset 0 0 0 1px var(--fill-2);
+  color: var(--soft);
+}
+.toolEmpty .emptyMark .ico {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.toolEmpty b {
+  font-size: var(--t-body);
+  color: var(--text);
+}
+.toolEmpty > span,
+.toolEmpty > .subtext {
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+.toolEmpty > button,
+.toolEmpty > .buttonrow {
+  margin-top: 0.75rem;
+}
+.toolEmpty > .buttonrow {
+  justify-content: center;
+}
+.toolEmpty.bad .emptyMark {
+  background: rgb(255 138 125 / 0.12);
+  box-shadow: inset 0 0 0 1px rgb(255 138 125 / 0.28);
+  color: var(--err);
+}
+.toolEmpty.busy .emptyMark {
+  animation: busy 1.1s ease-in-out infinite alternate;
+}
+@keyframes busy {
+  to {
+    opacity: 0.45;
+  }
+}
+/* An empty state sits in the middle of the window; auto margins never clip when it overflows. */
+.toolarea.centered {
+  display: flex;
+  flex-direction: column;
+}
+.toolarea.centered > .toolEmpty {
+  margin-block: auto;
+}
+/* Eyebrow section labels in lists (Prompts: Saved / Templates; Tasks: Done). */
+.win.toolbox .psect {
+  margin: 1.125rem 0.5rem 0.375rem;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.5);
+  list-style: none;
+}
+.win.toolbox .psect span {
+  margin-left: 0.25rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+/* Search fields with a leading icon (Prompts filter). */
+.findField {
+  position: relative;
+  display: block;
+}
+.findField > .ico,
+.add-task > .ico {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  translate: 0 -50%;
+  width: 1rem;
+  height: 1rem;
+  color: var(--mute);
+  pointer-events: none;
+}
+.win.toolbox .findField input {
+  padding-left: 2.25rem;
+  font-size: var(--t-md);
+}
+.win.toolbox input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  cursor: pointer;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffffff' fill-opacity='.22'/%3E%3Cpath d='m5.6 5.6 4.8 4.8m0-4.8-4.8 4.8' stroke='%23ffffff' stroke-opacity='.85' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+/* Notes */
+.win.toolbox .notearea {
+  padding: 1.125rem 1.25rem;
+  font-size: var(--t-body);
+  line-height: 1.65;
+}
+.win.toolbox .notearea:focus-visible {
+  outline: none;
+}
+.win.toolbox .notearea::placeholder {
+  color: rgb(255 255 255 / 0.4);
+}
+/* Tasks: quick add, then rows that highlight as a whole. */
+.add-task {
+  position: relative;
+}
+.win.toolbox .add-task input {
+  padding-left: 2.25rem;
+}
+.win.toolbox .add-task button {
+  align-self: stretch;
+  min-height: 0;
+}
+.win.toolbox .taskList {
+  margin-top: 0.625rem;
+}
+.win.toolbox .taskrow {
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.5rem 0.375rem 0.5rem 0.625rem;
+  border: 0;
+  border-radius: var(--r-sm);
+}
+.win.toolbox .taskrow + .taskrow {
+  margin-top: 1px;
+}
+.win.toolbox .taskrow:hover {
+  background: var(--fill-1);
+}
+.win.toolbox .taskrow input[type='checkbox'] {
+  margin-top: 0.2rem;
+}
+.win.toolbox .taskrow .checktext {
+  padding: 0;
+  font-size: var(--t-body);
+  line-height: 1.4;
+  background: none;
+}
+.win.toolbox .taskrow .checktext:active {
+  transform: none;
+}
+.win.toolbox .taskrow .checktext small {
+  margin-top: 0.125rem;
+  font-size: var(--t-xs);
+}
+.win.toolbox .taskrow.done .checktext span {
+  color: var(--mute);
+}
+:is(.win.toolbox .taskrow, .win.toolbox .promptrow) > .iconbutton {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--r-xs);
+  color: var(--mute);
+  opacity: 0.6;
+}
+:is(.win.toolbox .taskrow, .win.toolbox .promptrow):is(:hover, :focus-within) > .iconbutton,
+:is(.win.toolbox .taskrow, .win.toolbox .promptrow) > .iconbutton[aria-expanded='true'] {
+  opacity: 1;
+  color: var(--text);
+}
+/* Prompts */
+.promptHint {
+  padding: 0.125rem 0.5rem 0.25rem;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--mute);
+}
+.win.toolbox .promptrow {
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.25rem 0 0;
+  border: 0;
+  border-radius: var(--r-sm);
+}
+.win.toolbox .promptrow + .promptrow {
+  margin-top: 1px;
+}
+.win.toolbox .promptrow:hover {
+  background: var(--fill-1);
+}
+.win.toolbox .promptrow > .chooseprompt {
+  padding: 0.5rem 0.5rem 0.5625rem;
+  font-size: var(--t-md);
+  line-height: 1.45;
+  color: var(--soft);
+  background: none;
+}
+.win.toolbox .promptrow > .chooseprompt:hover {
+  color: white;
+}
+.win.toolbox .promptrow > .chooseprompt:active {
+  transform: none;
+}
+.win.toolbox .promptrow .snippettext {
+  -webkit-line-clamp: 2;
+}
+.win.toolbox .promptrow .subtext {
+  display: inline-flex;
+  margin-top: 0.375rem;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  font-size: var(--t-xs);
+  color: var(--soft);
+  background: var(--fill-2);
+}
+.win.toolbox .promptrow .target-claude {
+  color: var(--coral);
+  background: color-mix(in srgb, var(--coral) 13%, transparent);
+}
+.win.toolbox .promptrow .target-codex {
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 13%, transparent);
+}
+.win.toolbox .entries > .toolEmpty {
+  padding-top: 2.75rem;
+}
+/* All sessions (agents.js sessionView markup; styling only). The window title already names it. */
+.win.activity .toolarea > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.win.activity .toolarea > .helptext {
+  font-size: var(--t-sm);
+  color: var(--mute);
+}
+.win.activity .activity-grid {
+  margin-top: 0.75rem;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+}
+.win.activity .activity-tile {
+  padding: 0.75rem 0.875rem 0.6875rem;
+  border-radius: var(--r-md);
+  background: var(--fill-1);
+  border: 1px solid var(--fill-2);
+  color: var(--soft);
+}
+.win.activity .activity-tile:hover {
+  background: var(--fill-2);
+  border-color: var(--fill-3);
+  color: white;
+}
+.win.activity .activity-tile:active {
+  transform: scale(0.985);
+}
+.win.activity .activity-tile .formrow {
+  gap: 0.5rem;
+  font-size: var(--t-md);
+}
+.win.activity .activity-tile .formrow .ico {
+  width: 1rem;
+  height: 1rem;
+}
+.win.activity .activity-tile .formrow .subtext {
+  font-size: var(--t-xs);
+}
+.win.activity .activity-tile pre {
+  height: calc(3.6em + 0.75rem);
+  margin: 0.5rem 0;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--r-xs);
+  background: var(--sunk);
+  font-size: var(--t-xs);
+  line-height: 1.2;
+  color: var(--mute);
+}
+.win.activity .activity-tile small[data-status] {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.win.activity .activity-tile small[data-status].need::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 0 2px rgb(242 207 134 / 0.2);
+}
+/* No sessions: centre the message under a badge and make the footer action the next step. */
+.win.activity .toolarea:has(> .activity-grid:empty) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+.win.activity .toolarea:has(> .activity-grid:empty) > .helptext {
+  max-width: 24rem;
+  margin: 0 auto;
+  font-size: var(--t-body);
+  color: var(--soft);
+}
+.win.activity .toolarea:has(> .activity-grid:empty) > .helptext::before {
+  content: '';
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0 auto 0.875rem;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--fill-2);
+  background: var(--fill-2)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e3e0de' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 1.8a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 1 1 0-6.4ZM5 15a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 1 1 5 15Zm14 0a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 1 1 0-6.4ZM12 8.2V12H5v3m7-3h7v3'/%3E%3C/svg%3E")
+    center / 1.25rem no-repeat;
+}
+.win.activity .toolarea:has(> .activity-grid:empty) > .activity-grid {
+  display: none;
+}
+.win.activity:has(.activity-grid:empty) .toolfoot .mutelink {
+  padding: 0.3125rem 0.75rem;
+  background: var(--app);
+  color: var(--on-app);
+  font-weight: 700;
+}
+/* Web preview console (tools.js consolePane). */
+.toolarea:has(> .log) {
+  background: rgb(0 0 0 / 0.16);
+}
+.toolarea > .log {
+  font-size: var(--t-sm);
+  line-height: 1.6;
+  color: var(--soft);
+}
+.deskConsole {
+  gap: 0.625rem;
+  padding: 0.4375rem 0.625rem 0.4375rem 1.125rem;
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+  background: rgb(0 0 0 / 0.1);
+}
+.deskConsole .marker {
+  color: var(--mute);
+}
+.deskConsole input {
+  padding: 0.375rem 0;
+  font-size: var(--t-md);
+  outline: none;
+}
+.deskConsole .secondary {
+  min-height: 1.875rem;
+  padding: 0.25rem 0.75rem;
+  font-size: var(--t-sm);
+}
+/* Menus, sheets, and palette
+   One material for every floating surface: menus, dialogs and the search palette. */
 #menuLayer,
 #sheet {
-  background-color: rgba(var(--material), 0.94);
+  background-color: rgba(var(--material), 0.95);
   border: 1px solid var(--edge-strong);
   box-shadow:
     inset 0 1px rgb(255 255 255 / 0.08),
     0 0 0 0.5px rgb(0 0 0 / 0.5),
     0 24px 56px -8px rgb(0 0 0 / 0.6);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
   color: var(--text);
 }
 #menuLayer {
@@ -1662,14 +2052,15 @@ select option {
   padding: 0.3125rem;
   border-radius: 12px;
   z-index: 50;
-  min-width: 13.3rem;
+  min-width: 14rem;
   max-width: min(95vw, 24rem);
   max-height: calc(100% - 18px);
   overflow-y: auto;
   animation: menu-in 0.13s var(--enter);
 }
 .mitem {
-  padding: 0.4375rem 0.625rem;
+  min-height: 1.875rem;
+  padding: 0.3125rem 0.625rem;
   gap: 0.625rem;
   border-radius: var(--r-xs);
   font-size: var(--t-md);
@@ -1679,15 +2070,46 @@ select option {
   display: flex;
   align-items: center;
   justify-content: flex-start;
+  color: var(--soft);
+}
+.mitem > .ico {
+  color: var(--mute);
 }
 .mitem .ico,
 .mitem .chip {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 1.05rem;
+  height: 1.05rem;
+}
+/* The pointer and the arrow keys share one highlight (common.js focuses the hovered item). */
+.mitem:is(:hover, :focus-visible):not(:disabled) {
+  background-color: rgb(255 255 255 / 0.1);
+  color: white;
+  outline: none;
+}
+.mitem:is(:hover, :focus-visible):not(:disabled) > .ico {
+  color: white;
+}
+.mitem:active:not(:disabled) {
+  transform: none;
+  background-color: rgb(255 255 255 / 0.15);
+}
+.mitem.danger,
+.mitem.danger > .ico {
+  color: #ffa792;
+}
+.mitem.danger:is(:hover, :focus-visible):not(:disabled) {
+  background-color: rgb(255 138 125 / 0.14);
+  color: #ffc0b4;
 }
 .mitem kbd {
   margin-left: auto;
-  padding-left: 1rem;
+  padding: 0 0 0 1rem;
+  font: var(--t-xs) var(--ui);
+  letter-spacing: 0.06em;
+  color: rgb(255 255 255 / 0.42);
+}
+.mitem:is(:hover, :focus-visible) kbd {
+  color: rgb(255 255 255 / 0.62);
 }
 .mitem:focus-visible {
   outline-offset: -2px;
@@ -1695,18 +2117,53 @@ select option {
 .mitem .chip .ico {
   width: 75%;
 }
+/* State follows the label (a check for the current choice, Live for a running session);
+   shortcut hints stay right-aligned in their own column. */
+.mcheck {
+  flex: none;
+  margin-left: -0.125rem;
+  display: inline-flex;
+  color: var(--text);
+}
+.mcheck .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.mlive {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--t-xs);
+  color: var(--ok);
+}
+.mlive::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px rgb(126 226 168 / 0.2);
+}
 .mhead {
-  color: rgb(255 255 255 / 0.55);
+  color: rgb(255 255 255 / 0.5);
   font-size: var(--t-2xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 0.5rem 0.625rem 0.25rem;
 }
+/* A path or other detail under a menu header. */
+.mnote {
+  padding: 0 0.625rem 0.375rem;
+  font: var(--t-xs) / 1.4 var(--mono);
+  color: var(--mute);
+  max-width: 22rem;
+}
 .sep {
   height: 1px;
-  background-color: var(--line);
-  margin: 0.33rem 0.4rem;
+  background-color: rgb(255 255 255 / 0.09);
+  margin: 0.3125rem 0.5rem;
 }
 .clockline {
   display: flex;
@@ -1721,7 +2178,7 @@ select option {
 #sheet {
   padding: 0;
   border-radius: var(--r-xl);
-  width: min(31rem, calc(100vw - 26px));
+  width: min(32rem, calc(100vw - 26px));
   max-width: none;
   max-height: calc(100% - 26px);
   overscroll-behavior: contain;
@@ -1732,47 +2189,85 @@ select option {
   flex-direction: column;
 }
 #sheet::backdrop {
-  background-color: rgba(8, 7, 13, 0.4);
+  background-color: rgba(8, 7, 13, 0.42);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
 .sheetTitle {
-  padding: 1.17rem 1.18rem 0.88rem 1.48rem;
+  flex: none;
+  padding: 1.125rem 1rem 0.75rem 1.5rem;
   display: flex;
   align-items: center;
   gap: 1rem;
   justify-content: space-between;
 }
+.sheetTitle h2 {
+  font: 700 var(--t-lg) / 1.3 var(--ui);
+  letter-spacing: -0.02em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sheetTitle .iconbutton {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  color: var(--mute);
+  background: var(--fill-1);
+}
+.sheetTitle .iconbutton .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.sheetTitle .iconbutton:focus-visible {
+  outline: 1.5px solid rgb(255 255 255 / 0.45);
+  outline-offset: 1px;
+}
 .sheetBody {
-  padding: 0 1.5rem 1.44rem;
+  padding: 0.25rem 1.5rem 1.375rem;
   min-height: 0;
   overflow: auto;
 }
 .sheetBody > * + *:not(.sep) {
-  margin-top: 1rem;
+  margin-top: 0.875rem;
 }
 .sheetBody p {
-  font-size: 1rem;
+  font-size: var(--t-body);
   color: var(--soft);
-  line-height: 1.53;
+  line-height: 1.55;
 }
-.sheetBody .subtext {
-  font-size: 0.85rem;
+.sheetBody .subtext,
+.sheetBody p.subtext {
+  font-size: var(--t-sm);
+  line-height: 1.5;
   color: var(--mute);
 }
 .sheetBody code {
   font-size: 0.87em;
   overflow-wrap: anywhere;
 }
+.sheetBody :is(p, li) > code {
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+  background: var(--fill-2);
+}
 .sheetButtons {
-  padding: 1rem 1.5rem 1.25rem;
+  padding: 0.75rem 1rem 0.875rem 1.5rem;
   flex: none;
-  border-top: 1px solid var(--line);
+  background: rgb(0 0 0 / 0.12);
+  border-top: 1px solid rgb(255 255 255 / 0.07);
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.5rem;
   justify-content: flex-end;
   flex-wrap: wrap;
+}
+.sheetButtons :is(.primary, .secondary) {
+  min-height: 2.125rem;
+  padding: 0.375rem 0.875rem;
+}
+/* A secondary way out (Disconnect, Search…) sits on the left, away from the main action. */
+.sheetButtons .lead {
+  margin-right: auto;
 }
 .sheetButtons .ico {
   width: 1rem;
@@ -1787,6 +2282,81 @@ select option {
   font-size: 0.9rem;
   margin-bottom: 0.46rem;
 }
+.sheetBody .field > span:first-child,
+.sheetBody .inlineLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--soft);
+  font-size: var(--t-sm);
+  font-weight: 700;
+  letter-spacing: -0.006em;
+  margin-bottom: 0.375rem;
+}
+.sheetBody .field > span:first-child .ico {
+  width: 1rem;
+  height: 1rem;
+}
+/* Fields in dialogs and tool windows: a sunk well with a soft focus ring, no white outline.
+   :where() keeps dialog rules at class weight so an app's own field rules (search icons) still win. */
+:where(#sheet) :is(.edit, .select),
+.win.toolbox :is(.edit, .select) {
+  background-color: var(--sunk);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: var(--r-sm);
+  font-size: var(--t-body);
+  padding: 0.5rem 0.75rem;
+  transition:
+    border-color 0.13s,
+    box-shadow 0.13s;
+}
+:where(#sheet) :is(.edit, .select):hover,
+.win.toolbox :is(.edit, .select):hover {
+  border-color: rgb(255 255 255 / 0.18);
+}
+:where(#sheet) :is(.edit, .select):focus,
+.win.toolbox :is(.edit, .select):focus {
+  border-color: rgb(255 255 255 / 0.34);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app) 12%, transparent);
+  outline: none;
+}
+:where(#sheet) select.select,
+.win.toolbox select.select {
+  min-height: 2.375rem;
+  padding-right: 2rem;
+}
+#sheet textarea.edit {
+  resize: vertical;
+}
+#sheet input[type='number'].edit {
+  font-variant-numeric: tabular-nums;
+}
+/* Checkboxes in dialogs and tool windows take the app accent. */
+:where(#sheet) input[type='checkbox'],
+.win.toolbox input[type='checkbox'] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border-radius: 4px;
+  border: 1.5px solid rgb(255 255 255 / 0.38);
+  background: rgb(0 0 0 / 0.15) center / 0.75rem no-repeat;
+  transition:
+    background-color 0.13s,
+    border-color 0.13s;
+}
+:where(#sheet) input[type='checkbox']:hover,
+.win.toolbox input[type='checkbox']:hover {
+  border-color: rgb(255 255 255 / 0.6);
+}
+:where(#sheet) input[type='checkbox']:checked,
+.win.toolbox input[type='checkbox']:checked {
+  border-color: var(--app);
+  background-color: var(--app);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6l4.6-5.1' fill='none' stroke='%231d1b20' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
 .splitrow {
   display: flex;
   align-items: center;
@@ -1797,11 +2367,23 @@ select option {
   font-size: 0.84rem;
   color: var(--soft);
 }
+.sheetBody .splitrow {
+  font-size: var(--t-body);
+  color: var(--soft);
+}
 .buttonrow {
   display: flex;
   align-items: center;
   gap: 0.54rem;
   flex-wrap: wrap;
+}
+.sheetBody .buttonrow {
+  gap: 0.5rem;
+}
+.sheetBody .buttonrow :is(.secondary, .primary) {
+  min-height: 2rem;
+  padding: 0.3125rem 0.75rem;
+  font-size: var(--t-sm);
 }
 .sheetBody textarea {
   min-height: 7rem;
@@ -1810,17 +2392,101 @@ select option {
 .warn {
   color: #ffbb9f !important;
 }
+/* Errors shown inside a dialog (common.js problem()). */
+.sheetBody .dialogError {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--r-sm);
+  background: rgb(255 138 125 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(255 138 125 / 0.32);
+  color: #ffc2b8 !important;
+  font-size: var(--t-sm);
+  line-height: 1.45;
+}
+.sheetBody .dialogError::before {
+  content: '!';
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.05rem;
+  border-radius: 50%;
+  background: var(--err);
+  color: #341211;
+  font-weight: 700;
+  font-size: var(--t-2xs);
+}
 .island {
   padding: 0.86rem 1rem;
   border-radius: 0.74rem;
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.07);
 }
+.sheetBody .island {
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--r-md);
+  background: var(--fill-1);
+  border: 1px solid var(--fill-2);
+}
+/* Launch and review dialogs: the folder reads first, then each command on its own line. */
+.sheetBody .island > .ico:first-child {
+  width: 1rem;
+  height: 1rem;
+  color: var(--mute);
+  vertical-align: -0.2rem;
+}
+.sheetBody .island > code {
+  font-size: var(--t-sm);
+  color: var(--text);
+}
+.sheetBody .island > .subtext {
+  margin-top: 0.375rem;
+}
+.sheetBody .island > .subtext > code:only-child {
+  display: block;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--r-xs);
+  background: var(--sunk);
+  color: var(--soft);
+  font-size: var(--t-xs);
+}
+.sheetBody .island > .subtext > code:only-child::before {
+  content: '› ';
+  color: var(--mute);
+}
+.sheetBody .island > h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--t-body);
+}
+.sheetBody .island > h3 + code {
+  display: block;
+  margin-top: 0.375rem;
+  color: var(--mute);
+  font-size: var(--t-xs);
+}
 .island .helptext {
   margin-top: 0.54rem;
 }
 .island .mono {
   font-size: 0.87rem;
+}
+.sheetBody .promptDetail {
+  margin-top: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--r-sm);
+  background: var(--sunk);
+  border: 1px solid var(--fill-2);
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  max-height: 9rem;
+}
+.sheetBody > b:has(+ .promptDetail) {
+  display: block;
+  font-size: var(--t-sm);
 }
 .inst-list {
   padding-left: 1.2rem;
@@ -1876,28 +2542,188 @@ select option {
 .sheetBody .choiceRow {
   display: flex;
   align-items: center;
-  gap: 0.57rem;
+  gap: 0.625rem;
+  font-size: var(--t-body);
+  color: var(--soft);
+  cursor: pointer;
 }
 .sheetBody .choiceRow .chip {
   align-self: flex-start;
   margin-top: 0.16rem;
 }
+/* Keycaps: the help sheet, the palette's hints and empty states. */
+kbd.cap {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  margin: 0;
+  padding: 0 0.3125rem;
+  border-radius: 5px;
+  background: var(--fill-2);
+  box-shadow:
+    inset 0 -1px 0 rgb(0 0 0 / 0.35),
+    inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  font: 700 var(--t-2xs) / 1 var(--ui);
+  letter-spacing: 0.02em;
+  color: var(--soft);
+}
+.keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1875rem;
+  flex: none;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+/* Keyboard shortcuts sheet (start.js help()). */
+.keyGroup h3 {
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.5);
+  margin: 0 0 0.25rem;
+}
+.keyGroup + .keyGroup {
+  margin-top: 1.125rem;
+}
+.keyrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2rem;
+  font-size: var(--t-md);
+  color: var(--soft);
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+}
+.keyrow:last-child {
+  border-bottom: 0;
+}
+/* Search palette (start.js palette()): a Spotlight-style panel pinned near the top. */
+#sheet.palette {
+  width: min(40rem, calc(100vw - 26px));
+  margin-top: min(14vh, 8rem);
+  animation-duration: 0.14s;
+}
+#sheet.palette .sheetTitle {
+  display: none;
+}
+#sheet.palette .sheetBody {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#sheet.palette .sheetBody > * + * {
+  margin-top: 0;
+}
+.findRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 0.875rem 0.875rem 1.125rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+}
+.findRow > .ico {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--mute);
+}
+#sheet .findRow input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  font-size: var(--t-lg);
+  outline: none;
+  box-shadow: none;
+}
+#sheet .findRow input::-webkit-search-cancel-button {
+  display: none;
+}
+.findRow .escKey {
+  flex: none;
+  border-radius: 5px;
+}
 #paletteList {
-  max-height: 40vh;
+  max-height: min(52vh, 27rem);
   overflow: auto;
+  padding: 0.375rem;
+  scroll-padding: 0.375rem;
 }
 #paletteList > button {
-  padding: 0.63rem;
+  min-height: 2.375rem;
+  padding: 0.4375rem 0.625rem;
+  gap: 0.75rem;
   width: 100%;
+  color: var(--soft);
 }
-#paletteList .cur {
-  background: #ffffff23;
+#paletteList > button:hover:not(.cur) {
+  background-color: rgb(255 255 255 / 0.05);
+}
+#paletteList .cur,
+#paletteList .cur:hover {
+  background-color: color-mix(in srgb, var(--app) 14%, rgb(255 255 255 / 0.07));
+  color: white;
+}
+#paletteList .cur > .ico {
+  color: white;
+}
+#paletteList mark {
+  background: none;
+  color: white;
+  font-weight: 700;
 }
 #paletteList .cat {
   margin-left: auto;
   flex: none;
-  font-size: 0.77rem;
+  font-size: var(--t-xs);
   color: var(--mute);
+}
+#paletteList .enter {
+  display: none;
+}
+#paletteList .cur .enter {
+  display: inline-grid;
+  margin-left: 0.125rem;
+}
+.paletteEmpty {
+  padding: 1.75rem 1rem 2rem;
+  text-align: center;
+}
+.paletteEmpty b {
+  display: block;
+  font-size: var(--t-body);
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.paletteEmpty span {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: var(--t-sm);
+  color: var(--mute);
+}
+.paletteHints {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5625rem 1.125rem;
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+  background: rgb(0 0 0 / 0.14);
+}
+.paletteHints .count {
+  margin-left: auto;
+  font-size: var(--t-xs);
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .paletteHints .keys:not(:first-child) {
+    display: none;
+  }
 }
 /* Toasts sit under the menu bar so they never cover window footers or the composer. */
 #announcement {
@@ -2312,58 +3138,305 @@ select option {
   }
 }
 
+/* Pull requests (pulls.js pullView): repo header, one segmented filter, compact PR cards. */
 .pullbody,
 .pritem {
   overflow-wrap: anywhere;
 }
-.pullbody header,
-.pritem header {
+.pullHead {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.875rem;
+}
+.pullHead > .ico {
+  width: 1.05rem;
+  height: 1.05rem;
+  color: var(--mute);
+}
+.pullHead h2 {
+  margin: 0;
+  min-width: 0;
+  font: 700 var(--t-body) / 1.3 var(--ui);
+  letter-spacing: -0.01em;
+}
+.pullHead .secondary,
+.prActions .secondary {
+  min-height: 1.875rem;
+  padding: 0.25rem 0.625rem;
+  gap: 0.375rem;
+  font-size: var(--t-sm);
+}
+:is(.pullHead, .prActions) .secondary .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.prFilter {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 2px;
+  padding: 3px;
+  overflow-x: auto;
+  border-radius: var(--r-md);
+  background: var(--sunk);
+  border: 1px solid var(--fill-2);
+  scrollbar-width: none;
+}
+.prFilter button {
+  min-height: 1.75rem;
+  padding: 0 0.625rem;
+  gap: 0.375rem;
+  border-radius: 7px;
+  font-size: var(--t-sm);
+  color: var(--mute);
+  white-space: nowrap;
+}
+.prFilter button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--app) 14%, rgb(255 255 255 / 0.07));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    0 1px 2px rgb(0 0 0 / 0.3);
+  color: white;
+}
+.prFilter button:focus-visible {
+  outline-width: 1.5px;
+  outline-offset: 0;
+}
+.prFilter .short {
+  display: none;
+}
+@container (max-width: 520px) {
+  .prFilter .long {
+    display: none;
+  }
+  .prFilter .short {
+    display: inline;
+  }
+}
+.prFilter .n {
+  font-size: var(--t-xs);
+  color: rgb(255 255 255 / 0.45);
+  font-variant-numeric: tabular-nums;
+}
+.prList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.pritem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--r-md);
+  background: var(--fill-1);
+  border: 1px solid var(--fill-2);
+}
+@container (min-width: 600px) {
+  .pritem {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1rem;
+  }
+}
+.prTop {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.46rem;
-}
-.pullbody h2,
-.pritem h3 {
-  margin: 0;
-  line-height: 1.35;
-  font-size: 1.07rem;
-}
-.pritem h3 {
-  margin-top: 0.6rem;
-}
-.pullbody p {
-  margin: 0.75rem 0;
-  line-height: 1.55;
-  font-size: 0.925rem;
-}
-.pritem {
-  margin: 0.8rem 0 0;
-}
-.pritem .buttonrow {
-  margin-top: 1rem;
-}
-.pritem details {
-  font-size: 0.93rem;
-}
-.pritem summary {
-  cursor: pointer;
+  gap: 0.375rem;
 }
 .prState {
-  padding: 0.25rem 0.52rem;
-  background: #1319248c;
-  color: #e4e8f6;
-  border-radius: 0.4rem;
-  font-size: 0.885rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--fill-2);
+  color: var(--soft);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
+.prState::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .prState.failed {
-  color: #ffc4b2;
-}
-.prState.passed {
-  color: #b3ffd8;
+  color: var(--err);
+  background: rgb(255 138 125 / 0.12);
 }
 .prState.pending {
-  color: #ffee93;
+  color: var(--warn);
+  background: rgb(242 207 134 / 0.12);
+}
+.prState.passed {
+  color: var(--ok);
+  background: rgb(126 226 168 / 0.12);
+}
+.prTag {
+  padding: 0.0625rem 0.45rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--fill-3);
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.prTag.warn {
+  color: var(--warn) !important;
+  box-shadow: inset 0 0 0 1px rgb(242 207 134 / 0.35);
+}
+.prNum {
+  margin-left: 0.125rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.pritem h3 {
+  margin-top: 0.4375rem;
+  font-size: var(--t-body);
+  line-height: 1.35;
+}
+.prMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
+  font-size: var(--t-sm);
+  color: var(--mute);
+}
+.prMeta .ico {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.prChecks {
+  margin-top: 0.375rem;
+  font-size: var(--t-sm);
+}
+.prChecks summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: -0.25rem;
+  padding: 0.125rem 0.375rem 0.125rem 0.25rem;
+  border-radius: var(--r-xs);
+  color: var(--soft);
+  cursor: pointer;
+  list-style: none;
+}
+.prChecks summary::-webkit-details-marker {
+  display: none;
+}
+.prChecks summary::before {
+  content: '';
+  width: 0.875rem;
+  height: 0.875rem;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m6 4 4 4-4 4' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m6 4 4 4-4 4' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: transform 0.13s;
+}
+.prChecks[open] summary::before {
+  transform: rotate(90deg);
+}
+.prChecks summary:hover {
+  background: var(--fill-2);
+}
+.prChecks ul {
+  display: grid;
+  gap: 2px;
+  margin: 0.375rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.prChecks li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--r-xs);
+  background: var(--sunk);
+}
+.prChecks li::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mute);
+}
+.prChecks li.tone-ok::before {
+  background: var(--ok);
+}
+.prChecks li.tone-err::before {
+  background: var(--err);
+}
+.prChecks li.tone-warn::before {
+  background: var(--warn);
+}
+.prChecks li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--soft);
+}
+.prChecks li small {
+  flex: none;
+  font-size: var(--t-xs);
+}
+.prChecks li.tone-err small {
+  color: var(--err);
+}
+.prActions {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.pullCaveat {
+  margin-top: 1rem;
+  font-size: var(--t-xs) !important;
+  line-height: 1.5;
+}
+.pullNone {
+  margin-top: 0.75rem;
+  font-size: var(--t-sm);
+  color: var(--mute);
+}
+.pullAlert {
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--r-sm);
+  background: rgb(255 138 125 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(255 138 125 / 0.3);
+  color: #ffc2b8;
+  font-size: var(--t-sm);
+}
+/* Pair agents review: each prompt is labelled with its agent and role. */
+.sheetBody .roleTag {
+  margin-left: 0.125rem;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  font: 700 var(--t-xs) var(--ui);
+  font-style: normal;
+  color: var(--soft);
+  background: var(--fill-2);
+}
+.sheetBody .agentField.claude .roleTag {
+  color: var(--coral);
+  background: color-mix(in srgb, var(--coral) 14%, transparent);
+}
+.sheetBody .agentField.codex .roleTag {
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+}
+.sheetBody .agentField textarea {
+  min-height: 8.5rem;
+  font-size: var(--t-md);
+  line-height: 1.5;
 }
 
 /* ---- Attention across Jarv (assist.js): sidebar counts, Jarvis Agents tile, All sessions.
@@ -2378,7 +3451,7 @@ select option {
   background: rgb(242 207 134 / 0.16);
   box-shadow: inset 0 0 0 1px rgb(242 207 134 / 0.34);
   color: var(--warn);
-  font: 600 var(--t-2xs) / 1.15rem var(--mono);
+  font: 700 var(--t-2xs) / 1.15rem var(--mono);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }

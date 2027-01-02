@@ -102,16 +102,17 @@ function reviewPair(p, editor, drafts) {
       agents
         .map(
           (k) =>
-            '<label class="field"><span>' +
+            '<label class="field agentField ' +
+            k +
+            '"><span>' +
             ico(k) +
-            ' ' +
             names[k] +
-            ' · ' +
+            '<em class="roleTag">' +
             role(k) +
-            '</span>' +
+            '</em></span>' +
             '<textarea id="draft-' +
             k +
-            '" class="edit" rows="5" maxlength="24000"></textarea></label>'
+            '" class="edit" rows="6" maxlength="24000"></textarea></label>'
         )
         .join(''),
     actions

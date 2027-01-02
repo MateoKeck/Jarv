@@ -7,44 +7,104 @@ function appendNote(p, text) {
   fillPane(p, 'notes');
   toast('Added to ' + p.name + ' notes');
 }
+// Shared empty state for tool windows: a badge, a line of text and an optional next step.
+function toolEmpty(icon, title, text, tag = 'div') {
+  return (
+    '<' +
+    tag +
+    ' class="toolEmpty"><span class="emptyMark">' +
+    ico(icon) +
+    '</span><b>' +
+    esc(title) +
+    '</b><span>' +
+    esc(text) +
+    '</span></' +
+    tag +
+    '>'
+  );
+}
+const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 function notesView(p, el) {
   el.innerHTML =
-    '<textarea class="notearea" aria-label="Workspace notes" maxlength="240000" placeholder="Keep a brief, decisions, or snippets here."></textarea>' +
-    '<div class="toolfoot"><span class="state"></span><button class="mutelink useNote">Use as prompt</button>' +
+    '<textarea class="notearea" aria-label="Workspace notes" maxlength="240000" placeholder="Keep a brief, decisions, commands or snippets for ' +
+    esc(p.name) +
+    '. Select part of a note to use only that part as a prompt."></textarea>' +
+    '<div class="toolfoot"><span class="state"></span><button class="mutelink useNote" title="Put this text in the shared bar. Nothing is sent.">' +
+    ico('prompts') +
+    '<span>Use as prompt</span></button>' +
     iconbtn('copy', 'Copy notes') +
     '</div>';
-  const field = $('.notearea', el);
+  const field = $('.notearea', el),
+    use = $('.useNote', el),
+    copyButton = $('.iconbutton', el);
   field.value = p.note;
-  const update = () => ($('.state', el).textContent = wordCount(p.note) + ' words');
+  // The footer says whether the button takes the selection or the whole note.
+  const sync = () => {
+    const picked = field.selectionEnd > field.selectionStart;
+    $('span', use).textContent = picked ? 'Use selection as prompt' : 'Use as prompt';
+    use.disabled = !field.value.trim();
+    copyButton.disabled = !field.value;
+  };
+  const update = () => {
+    $('.state', el).textContent = p.note.trim() ? plural(wordCount(p.note), 'word') : 'Empty';
+    sync();
+  };
   field.oninput = () => {
     p.note = field.value;
     save();
     update();
   };
+  field.onselect = field.onkeyup = field.onmouseup = sync;
   update();
-  on(
-    '.useNote',
-    () => stageText(field.value.slice(field.selectionStart, field.selectionEnd) || field.value, p.target, p),
-    el
+  onRelease(
+    on(
+      '.useNote',
+      () =>
+        stageText(field.value.slice(field.selectionStart, field.selectionEnd) || field.value, p.target, p),
+      el
+    )
   );
   on('.iconbutton', () => copy(p.note), el);
 }
 function taskView(p, el) {
   const draft = $('.add-task input', el)?.value || '';
   el.innerHTML =
-    '<div class="toolarea"><form class="add-task"><input class="edit" aria-label="New workspace task" placeholder="What needs doing?" maxlength="500" required><button class="primary">Add</button></form><ul></ul></div>' +
-    '<div class="toolfoot"><span class="state"></span><button class="mutelink">Open planner</button></div>';
+    '<div class="toolarea"><form class="add-task">' +
+    ico('plus') +
+    '<input class="edit" aria-label="New workspace task" placeholder="Add a task to ' +
+    esc(p.name) +
+    '" maxlength="500" required><button class="secondary">Add</button></form><ul class="taskList"></ul></div>' +
+    '<div class="toolfoot"><span class="state"></span><button class="mutelink">' +
+    ico('calendar') +
+    'Open planner</button></div>';
   const form = $('form', el),
-    input = $('input', form);
+    input = $('input', form),
+    add = $('button', form);
   input.value = draft;
+  const ready = () => (add.disabled = !input.value.trim());
+  input.oninput = ready;
+  ready();
   const draw = () => {
     const ul = $('ul', el);
     ul.replaceChildren();
     if (!p.tasks.length)
-      ul.innerHTML =
-        '<li class="helptext empty">Add a task, then use its menu to draft a prompt or set a due date.</li>';
-    orderedTasks(p.tasks).forEach((t) => taskRow(ul, t, p));
-    $('.state', el).textContent = p.tasks.filter((t) => !t.done).length + ' open';
+      ul.innerHTML = toolEmpty(
+        'tasks',
+        'No tasks in ' + p.name + ' yet',
+        'Type one above and press Return. Each task’s menu can draft a prompt, find time or set a due date.',
+        'li'
+      );
+    let doneHeader = false;
+    orderedTasks(p.tasks).forEach((t) => {
+      if (t.done && !doneHeader) {
+        doneHeader = true;
+        ul.append(make('li', { class: 'psect', 'aria-hidden': 'true' }, 'Done'));
+      }
+      taskRow(ul, t, p);
+    });
+    const open = p.tasks.filter((t) => !t.done).length;
+    $('.state', el).textContent =
+      open + ' open' + (p.tasks.length > open ? ' · ' + (p.tasks.length - open) + ' done' : '');
   };
   form.onsubmit = (e) => {
     e.preventDefault();
@@ -53,6 +113,7 @@ function taskView(p, el) {
     const newTask = planTask(title);
     p.tasks.unshift(newTask);
     input.value = '';
+    ready();
     draw();
     nav();
     save();
@@ -68,14 +129,17 @@ const templates = [
 ];
 function promptView(p, el) {
   el.innerHTML =
-    '<div class="toolarea"><input class="edit" placeholder="Filter saved prompts and templates" aria-label="Filter prompts"><div class="entries"></div></div><div class="toolfoot"><span class="state">' +
-    p.prompts.length +
-    ' saved</span><button class="mutelink newP">' +
+    '<div class="toolarea"><label class="findField">' +
+    ico('search') +
+    '<input class="edit" type="search" placeholder="Filter saved prompts and templates" aria-label="Filter prompts" spellcheck="false"></label><div class="entries"></div></div><div class="toolfoot"><span class="state">' +
+    plural(p.prompts.length, 'saved prompt') +
+    '</span><button class="mutelink newP">' +
     ico('plus') +
     'New prompt</button></div>';
   on(
     '.newP',
-    () => textDialog('Save a prompt', names[p.target], '', 24000, (t) => savePrompt(p, t), true),
+    () =>
+      textDialog('Save a prompt', 'Prompt · ' + names[p.target], '', 24000, (t) => savePrompt(p, t), true),
     el
   );
   const entries = $('.entries', el);
@@ -83,27 +147,33 @@ function promptView(p, el) {
     const q = $('input', el).value.trim().toLowerCase();
     entries.replaceChildren();
     const options = [samples[p.seed].q, ...templates].map((t) => ({ text: t, target: 'both' }));
+    if (!p.prompts.length && !q)
+      entries.innerHTML =
+        '<p class="psect">Saved</p><p class="promptHint">' +
+        'No saved prompts yet. Choose New prompt, or the bookmark in the shared bar, to keep one here.</p>';
     for (const [label, list] of [
       ['Saved', p.prompts],
       ['Templates', options],
     ]) {
       const filtered = list.filter((x) => x.text.toLowerCase().includes(q));
       if (!filtered.length) continue;
-      entries.append(make('p', { class: 'psect' }, label));
+      entries.append(make('p', { class: 'psect' }, label + ' <span>' + filtered.length + '</span>'));
       for (const item of filtered) {
         const row = make(
           'div',
           { class: 'promptrow' },
-          '<button class="chooseprompt"><span class="snippettext">' +
+          '<button class="chooseprompt" title="Put this prompt in the shared bar. Nothing is sent."><span class="snippettext">' +
             esc(item.text) +
-            '</span><span class="subtext">' +
+            '</span><span class="subtext target-' +
+            item.target +
+            '">' +
             names[item.target] +
             '</span></button>' +
             iconbtn('more', 'Prompt actions')
         );
         entries.append(row);
         const use = () => stageText(item.text, item.target, p);
-        on('.chooseprompt', use, row);
+        onRelease(on('.chooseprompt', use, row));
         on(
           '.iconbutton',
           (btn) =>
@@ -117,7 +187,7 @@ function promptView(p, el) {
                       () =>
                         textDialog(
                           'Edit prompt',
-                          names[item.target],
+                          'Prompt · ' + names[item.target],
                           item.text,
                           24000,
                           (txt) => {
@@ -155,7 +225,16 @@ function promptView(p, el) {
         );
       }
     }
-    if (!entries.childElementCount) entries.innerHTML = '<p class="empty subtext">No matches.</p>';
+    if (!entries.childElementCount) {
+      entries.innerHTML = toolEmpty('search', 'No prompts match', 'Try fewer words, or clear the filter.');
+      const clear = make('button', { class: 'secondary' }, 'Clear filter');
+      clear.onclick = () => {
+        $('input', el).value = '';
+        draw();
+        $('input', el).focus();
+      };
+      $('.toolEmpty', entries).append(clear);
+    }
   };
   $('input', el).oninput = draw;
   draw();

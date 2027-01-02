@@ -97,11 +97,11 @@ async function chooseFolder(p) {
   return true;
 }
 function details(p, button) {
-  const path = folders[p.id] || 'Choose project folder…';
   menu(button, [
     p.name,
-    ['Edit workspace', () => projectDialog(p), 'pencil'],
-    [path, () => chooseFolder(p), 'folder'],
+    ...(mac ? [{ note: folders[p.id] || 'No project folder yet' }] : []),
+    ['Edit workspace…', () => projectDialog(p), 'pencil'],
+    [folders[p.id] ? 'Change folder…' : 'Choose folder…', () => chooseFolder(p), 'folder'],
     ...(mac && folders[p.id] ? [['Show in Finder', () => api('finder', { project: p.id }), 'folder']] : []),
     [
       'Workspace notes',
@@ -114,6 +114,31 @@ function details(p, button) {
     null,
     ['Remove workspace…', () => removeProject(p), 'trash', '', 'danger'],
   ]);
+}
+// Quick actions at the top of a tool window's "…" menu. The same actions as the window's own buttons.
+function toolMenu(p, k) {
+  const rows = [];
+  if (k === 'notes')
+    rows.push(
+      ['Use as prompt', p.note.trim() ? () => stageText(p.note, p.target, p) : null, 'prompts'],
+      ['Copy notes', p.note ? () => copy(p.note) : null, 'copy']
+    );
+  if (k === 'tasks') rows.push(['Open planner', () => showPlanner(), 'calendar']);
+  if (k === 'prompts')
+    rows.push([
+      'New prompt…',
+      () =>
+        textDialog('Save a prompt', 'Prompt · ' + names[p.target], '', 24000, (t) => savePrompt(p, t), true),
+      'plus',
+    ]);
+  if (k === 'pulls' && mac)
+    rows.push(...(watched[p.id] ? [['Refresh', () => refreshPull(p, true), 'reset']] : []), [
+      watched[p.id] ? 'Repository settings…' : 'Link repository…',
+      () => linkGitHub(p),
+      'pulls',
+    ]);
+  if (k === 'activity') rows.push(['Next agent that needs you', () => floorNext(), 'bolt', '⌥ 5']);
+  return rows.length ? [...rows, null] : [];
 }
 let removingWorkspace = false;
 function removeProject(p) {
@@ -282,9 +307,9 @@ function ensurePane(p, k) {
     (btn) =>
       menu(btn, [
         names[k],
-        ...(terminals.includes(k) ? agentMenu(p, k) : []),
+        ...(terminals.includes(k) ? agentMenu(p, k) : toolMenu(p, k)),
         ['Minimize', () => hidePane(p, k, true), 'minus'],
-        ['Toggle zoom', () => zoom(k), 'maximize'],
+        [p.zoom === k ? 'Restore size' : 'Zoom', () => zoom(k), 'maximize'],
         [
           'Reset position',
           () => {

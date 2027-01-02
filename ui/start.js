@@ -115,26 +115,63 @@ function summonJarvis() {
   goArea('jarvis', 'command');
   $('#asktext').focus();
 }
+// Keys render as keycaps. Option and Shift read as Alt and Shift outside macOS, like the handlers.
+function keycaps(keys) {
+  return (
+    '<span class="keys">' +
+    keys.map((k) => (k === 'or' ? '<span>or</span>' : '<kbd class="cap">' + esc(k) + '</kbd>')).join('') +
+    '</span>'
+  );
+}
 function help() {
-  const rows = [
-    ['Search and jump', mod + ' K'],
-    ['Open Jarvis', mod + ' J'],
-    ['Show or hide sidebar', mod + ' B'],
-    ['Split agents', '⌥ 0'],
-    ['Focus Claude Code', '⌥ 1'],
-    ['Focus Codex', '⌥ 2'],
-    ['All sessions', '⌥ 3'],
-    ['Agent floor', '⌥ 4'],
-    ['Next agent that needs you', '⌥ 5'],
-    ['Next or previous workspace', '⌘ ⇧ ] or ['],
-    ['New line in shared prompt', 'Shift Return'],
-    ['Restore wallpaper view', 'Esc'],
+  const opt = systemMac ? '⌥' : 'Alt',
+    shift = systemMac ? '⇧' : 'Shift';
+  const groups = [
+    [
+      'Find and switch',
+      [
+        ['Search and jump', [mod, 'K']],
+        ['Open Jarvis', [mod, 'J']],
+        ['Next workspace', [mod, shift, ']']],
+        ['Previous workspace', [mod, shift, '[']],
+      ],
+    ],
+    [
+      'Agents',
+      [
+        ['Split Claude Code and Codex', [opt, '0']],
+        ['Focus Claude Code', [opt, '1']],
+        ['Focus Codex', [opt, '2']],
+        ['Next agent that needs you', [opt, '5']],
+        ['New line in the shared prompt', [shift, 'Return']],
+      ],
+    ],
+    [
+      'Windows',
+      [
+        ['All sessions', [opt, '3']],
+        ['Agent floor', [opt, '4']],
+        ['Show or hide the sidebar', [mod, 'B']],
+        ['Close a menu or the wallpaper view', ['Esc']],
+      ],
+    ],
   ];
   sheet(
-    'Keyboard and windows',
-    rows.map(([t, k]) => '<div class="splitrow">' + t + '<kbd>' + k + '</kbd></div>').join('') +
-      '<p class="subtext">Drag a title bar to move a window. Resize from the lower right. Double-click the title bar to zoom. The yellow control keeps live sessions running.</p>',
-    [done]
+    'Keyboard shortcuts',
+    groups
+      .map(
+        ([title, rows]) =>
+          '<section class="keyGroup"><h3>' +
+          title +
+          '</h3>' +
+          rows
+            .map(([t, k]) => '<div class="keyrow"><span>' + t + '</span>' + keycaps(k) + '</div>')
+            .join('') +
+          '</section>'
+      )
+      .join('') +
+      '<p class="subtext">Drag a title bar to move a window and its lower-right corner to resize. Double-click the title bar to zoom. The yellow control minimizes a window and keeps its live session running.</p>',
+    [['Search commands', palette, 'secondary lead', 'search'], done]
   );
 }
 function macGuide() {
@@ -190,25 +227,53 @@ function appMenu(btn) {
     ...(mac ? [] : [null, ['Get the Mac app', macGuide, 'laptop']]),
   ]);
 }
+// Window rows: a check for windows on screen, Live for running sessions, and the Option shortcut.
+const windowKeys = { claude: '⌥ 1', codex: '⌥ 2', activity: '⌥ 3', floor: '⌥ 4' };
 function openItems() {
-  return presented.map((k) => [
-    names[k],
-    () => reveal(k),
-    k,
-    running(proj(), k) ? 'Live' : proj().visible.includes(k) ? '✓' : '',
-  ]);
+  return presented.map((k) => {
+    const state = running(proj(), k) ? 'live' : proj().visible.includes(k) ? 'on' : '';
+    return [names[k], () => reveal(k), k, windowKeys[k] || '', state ? 'mitem-' + state : ''];
+  });
 }
+const sidebarHidden = () => (drawer() ? !document.body.classList.contains('drawer') : S.fold);
 function windowMenu(btn) {
+  const p = proj();
   menu(btn, [
     ['Split agents', () => arrange('split'), 'split', '⌥ 0'],
     ['Cascade agents', () => arrange('overlap'), 'overlap'],
     ['Tile all terminals', () => arrange('grid'), 'grid'],
-    ['Zoom current window', () => zoom(), 'maximize'],
+    [p.zoom ? 'Restore window size' : 'Zoom current window', () => zoom(), 'maximize'],
+    null,
+    ['Next agent that needs you', () => floorNext(), 'bolt', '⌥ 5'],
+    [sidebarHidden() ? 'Show sidebar' : 'Hide sidebar', toggleSidebar, 'sidebar', mod + ' B'],
     ['Show wallpaper', wallpaper, 'picture'],
     ['Full screen', full, 'maximize'],
-    ['Toggle sidebar', toggleSidebar, 'sidebar', mod + ' B'],
     null,
+    'Windows in ' + p.name,
     ...openItems(),
+  ]);
+}
+function workspaceMenu(btn) {
+  const p = proj(),
+    step = (d) => () =>
+      switchWorkspace(
+        cycle(
+          S.projects.map((x) => x.id),
+          S.current,
+          d
+        )
+      );
+  menu(btn, [
+    ['New workspace…', () => projectDialog(), 'plus'],
+    ['Edit workspace…', () => projectDialog(p), 'pencil'],
+    [folders[p.id] ? 'Change folder…' : 'Choose folder…', () => chooseFolder(p), 'folder'],
+    ...(mac && folders[p.id] ? [['Show in Finder', () => api('finder', { project: p.id }), 'folder']] : []),
+    null,
+    ['Next workspace', S.projects.length > 1 ? step(1) : null, 'next', mod + ' ⇧ ]'],
+    ['Previous workspace', S.projects.length > 1 ? step(-1) : null, 'prev', mod + ' ⇧ ['],
+    null,
+    'Workspaces',
+    ...S.projects.map((x) => [x.name, () => switchWorkspace(x.id), x.hue, S.current === x.id ? '✓' : '']),
   ]);
 }
 function palette() {
@@ -251,47 +316,120 @@ function palette() {
   ];
   const body = sheet(
     'Find in Jarv',
-    '<input autofocus id="find" type="search" class="edit" aria-label="Find commands" placeholder="Search apps, projects, tasks, and prompts…"><div id="paletteList"></div>'
+    '<div class="findRow">' +
+      ico('search') +
+      '<input autofocus id="find" type="search" aria-label="Find commands" aria-controls="paletteList" autocomplete="off" spellcheck="false" placeholder="Search apps, workspaces, windows, tasks and prompts">' +
+      '<button type="button" class="escKey" aria-label="Close search" title="Close (Esc)"><kbd class="cap">esc</kbd></button></div>' +
+      '<div id="paletteList" role="listbox" aria-label="Results"></div>' +
+      '<div class="paletteHints" aria-hidden="true">' +
+      keycaps(['↑', '↓']).replace('</span>', ' Move</span>') +
+      keycaps(['↩']).replace('</span>', ' Open</span>') +
+      keycaps(['esc']).replace('</span>', ' Close</span>') +
+      '<span class="count"></span></div>'
   );
+  $('#sheet').classList.add('palette');
+  // Like Spotlight, a click outside the palette closes it. Nothing runs.
+  let downOutside = false;
+  $('#sheet').onpointerdown = (e) => (downOutside = e.target === $('#sheet'));
+  $('#sheet').onclick = (e) => {
+    if (downOutside && e.target === $('#sheet')) hideSheet();
+  };
+  onRelease($('.escKey', body));
+  on('.escKey', hideSheet, body);
   const field = $('#find', body),
-    list = $('#paletteList', body);
+    list = $('#paletteList', body),
+    count = $('.paletteHints .count', body);
   let i = 0;
-  const highlightChoice = () => {
-    $$('button', list).forEach((x, index) => x.classList.toggle('cur', index === i));
-    list.children[i]?.scrollIntoView({ block: 'nearest' });
+  const highlightChoice = (scroll = true) => {
+    $$('button', list).forEach((x, index) => {
+      x.classList.toggle('cur', index === i);
+      x.setAttribute('aria-selected', String(index === i));
+    });
+    if (scroll) list.children[i]?.scrollIntoView({ block: 'nearest' });
+  };
+  // Bold the words that matched. Every piece of text is escaped on its own.
+  const marked = (text, query) => {
+    const lower = text.toLowerCase(),
+      spans = [];
+    for (const word of query.toLowerCase().trim().split(/\s+/).filter(Boolean)) {
+      const at = lower.indexOf(word);
+      if (at >= 0) spans.push([at, at + word.length]);
+    }
+    spans.sort((a, b) => a[0] - b[0]);
+    let html = '',
+      from = 0;
+    for (const [a, b] of spans) {
+      if (b <= from) continue;
+      const start = Math.max(a, from);
+      html += esc(text.slice(from, start)) + '<mark>' + esc(text.slice(start, b)) + '</mark>';
+      from = b;
+    }
+    return html + esc(text.slice(from));
   };
   const draw = () => {
     list.replaceChildren();
     i = 0;
-    for (const [text, fn, icon, cat] of rows.filter((r) => matchesQuery(r[0], field.value)).slice(0, 55)) {
+    const found = rows.filter((r) => matchesQuery(r[0], field.value));
+    for (const [text, fn, icon, cat] of found.slice(0, 55)) {
       const b = make(
         'button',
-        { class: 'mitem' },
+        { class: 'mitem', role: 'option', tabindex: '-1' },
         (typeof icon === 'number' ? chip(icon) : ico(icon)) +
           '<span class="trunc">' +
-          esc(text) +
+          marked(text, field.value) +
           '</span><span class="cat">' +
           cat +
-          '</span>'
+          '</span><kbd class="cap enter" aria-hidden="true">↩</kbd>'
       );
+      b.title = text;
       b.onclick = () => {
         hideSheet();
         attempt(fn);
       };
       list.append(b);
     }
-    if (!list.childElementCount) list.textContent = 'No results';
+    if (!list.childElementCount) {
+      const none = make('div', { class: 'paletteEmpty', role: 'status' }, '<b></b><span></span>');
+      $('b', none).textContent = 'No matches for “' + field.value.trim() + '”';
+      $('span', none).textContent = 'Try an app, a workspace, a window, a task or a saved prompt.';
+      list.append(none);
+    }
+    count.textContent =
+      found.length && field.value.trim()
+        ? found.length +
+          (found.length === 1 ? ' result' : ' results') +
+          (found.length > 55 ? ', first 55 shown' : '')
+        : '';
     highlightChoice();
   };
+  // The pointer moves the same highlight as the arrow keys.
+  list.onpointermove = (e) => {
+    const b = e.target.closest('button');
+    const at = $$('button', list).indexOf(b);
+    if (at >= 0 && at !== i) {
+      i = at;
+      highlightChoice(false);
+    }
+  };
   field.oninput = draw;
+  // Return opens the highlighted row when released, so a held key can't repeat into the
+  // shared bar or a terminal once the palette closes.
+  let armed = false;
+  field.onkeyup = (e) => {
+    if (e.key !== 'Enter' || !armed) return;
+    armed = false;
+    $$('button', list)[i]?.click();
+  };
+  field.onblur = () => (armed = false);
   field.onkeydown = (e) => {
+    const choices = $$('button', list);
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
-      list.children[i]?.click();
+      if (!e.repeat) armed = true;
     }
-    if (/Arrow(Down|Up)/.test(e.key) && list.children.length) {
+    if (/Arrow(Down|Up)/.test(e.key) && choices.length) {
       e.preventDefault();
-      i = (i + list.children.length + (e.key === 'ArrowDown' ? 1 : -1)) % list.children.length;
+      i = (i + choices.length + (e.key === 'ArrowDown' ? 1 : -1)) % choices.length;
       highlightChoice();
     }
   };
@@ -301,19 +439,12 @@ function register() {
   on('#brand', appMenu);
   on('#search', palette);
   on('#newWs', () => projectDialog());
-  on('#projectMenu', (btn) =>
-    menu(btn, [
-      ['New workspace…', () => projectDialog(), 'plus'],
-      ['Choose folder…', () => chooseFolder(proj()), 'folder'],
-      ['Rename workspace', () => projectDialog(proj()), 'pencil'],
-      null,
-      ...S.projects.map((p) => [p.name, () => switchWorkspace(p.id), p.hue, S.current === p.id ? '✓' : '']),
-    ])
-  );
+  on('#projectMenu', workspaceMenu);
   on('#windowMenu', windowMenu);
   on('#helpMenu', (btn) =>
     menu(btn, [
-      ['Keyboard and windows', help, 'command'],
+      ['Search commands…', palette, 'search', mod + ' K'],
+      ['Keyboard shortcuts', help, 'command'],
       ['Jarvis commands', showCommands, 'chat'],
       [mac ? 'Coding tools' : 'Mac setup', mac ? agentSettings : macGuide, 'shell'],
       ['iPhone setup', phoneHelp, 'phone'],
@@ -374,6 +505,8 @@ function register() {
   $('#prompt').onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
+      // A Return held down elsewhere that moved focus here must not paste the draft.
+      if (e.repeat && enterFrom !== e.target) return;
       attempt(composerSubmit);
     }
   };
