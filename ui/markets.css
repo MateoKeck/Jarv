@@ -26,9 +26,9 @@
 }
 .finance h2,
 .instrumentHeading h2 {
-  font-size: 1.3rem;
+  font-size: var(--fs-h2);
   letter-spacing: -0.02em;
-  font-weight: 600;
+  font-weight: 700;
 }
 .deskBar,
 .symbolHead,
@@ -75,13 +75,13 @@
   background: #2d434d;
 }
 .summaryQuote b {
-  font-size: 0.93rem;
+  font-size: var(--fs-md);
   color: #c5d9e0;
-  font-weight: 535;
+  font-weight: 700;
 }
 .summaryQuote strong {
   font-size: clamp(1.28rem, 2.5vw, 1.92rem);
-  font-weight: 540;
+  font-weight: 700;
   letter-spacing: -0.025em;
 }
 .quoteDetail,
@@ -91,7 +91,7 @@
 .plotRange,
 .snapshotDate,
 .disclosures {
-  font-size: 0.91rem;
+  font-size: var(--fs-md);
   color: #bfd0db;
   line-height: 1.5;
 }
@@ -105,12 +105,12 @@
   margin: 1.1rem 0;
 }
 .returnWindow {
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
   color: var(--mute);
 }
 .finance select {
   width: auto;
-  font-size: 0.915rem;
+  font-size: var(--fs-md);
   padding-top: 0.4rem;
   padding-bottom: 0.4rem;
 }
@@ -136,14 +136,14 @@
 .instrumentHeading span,
 .instrumentHeading b {
   color: #b0c3cc;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .instrumentPrice {
   margin: 0.72rem 0 0.3rem;
 }
 .instrumentPrice strong {
   font-size: clamp(1.64rem, 3.1vw, 2.27rem);
-  font-weight: 570;
+  font-weight: 700;
   letter-spacing: -0.04em;
 }
 .pricePlot {
@@ -153,7 +153,7 @@
 }
 .pricePlot output {
   justify-self: end;
-  font-weight: 550;
+  font-weight: 700;
   color: #cbf8ee;
 }
 .pricePlot svg {
@@ -168,7 +168,7 @@
   cursor: pointer;
 }
 .plotAxis {
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
   color: #bfd0db;
 }
 .plotRange {
@@ -200,12 +200,12 @@
 }
 .tickerRow b {
   font-size: 1rem;
-  font-weight: 575;
+  font-weight: 700;
 }
 .tickerRow small {
   display: block;
   color: #adc0c8;
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
   margin-top: 0.2rem;
 }
 .tickerRow span:first-child {
@@ -230,7 +230,7 @@
 }
 .termRow b {
   text-align: left;
-  font-size: 0.91rem;
+  font-size: var(--fs-md);
 }
 .disclosures {
   margin: 1.2rem 0;
@@ -315,7 +315,7 @@
   gap: 0.36rem;
   grid-template-columns: 1fr minmax(3rem, 1.4fr) 1fr;
   padding: 0.6rem 0.2rem;
-  font-size: 0.93rem;
+  font-size: var(--fs-md);
   text-align: right;
 }
 .relativeQuote:hover {
@@ -326,7 +326,7 @@
   color: #eaedfa;
 }
 .relativeQuote b {
-  font-weight: 520;
+  font-weight: 700;
   white-space: normal;
 }
 .relativeQuote i {
@@ -370,7 +370,7 @@
 }
 .eventReading span {
   color: #b2cbd8;
-  font-size: 0.87rem;
+  font-size: var(--fs-md);
 }
 .eventReading:hover {
   color: #a7ecd9;
@@ -393,11 +393,11 @@
 .pitchMoves div {
   display: grid;
   gap: 0.38rem;
-  font-size: 1.1rem;
+  font-size: var(--fs-h2);
   overflow-wrap: anywhere;
 }
 .pitchMoves b {
-  font-size: 0.89rem;
+  font-size: var(--fs-md);
   color: #c2d6dc;
 }
 .pitchCue {
@@ -417,7 +417,7 @@
     radial-gradient(closest-side, #122631 88%, transparent 91%),
     conic-gradient(#a7ecd9 var(--angle), #a7ecd91c 0);
   font-variant-numeric: tabular-nums;
-  font-size: 1.32rem;
+  font-size: var(--fs-h2);
 }
 .pitchCue h3 {
   color: #c1f7e7;

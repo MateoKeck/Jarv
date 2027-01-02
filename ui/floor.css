@@ -1000,7 +1000,7 @@
   display: grid; place-items: center; position: absolute; left: 92px; bottom: 130px;
   width: calc(24px * var(--lx)); height: calc(24px * var(--lx)); transform: translateX(-50%);
   border: 2px solid #241512; border-radius: 50%; background: var(--state); color: #241512;
-  font: 800 calc(16px * var(--lx)) / 1 var(--ui);
+  font: 700 calc(16px * var(--lx)) / 1 var(--ui);
   animation: floorFlag 2.4s var(--enter) infinite;
 }
 @keyframes floorFlag { 0%, 70%, 100% { transform: translateX(-50%); } 82% { transform: translate(-50%, -6px); } }

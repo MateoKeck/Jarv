@@ -33,13 +33,26 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 - **Dock icon** shows the number of agents to check.
 - **Floor art:** skyline with lit windows, new plants. **Markets:** the chart card matches the watchlist.
 
+## Round 4
+
+- **Search (Command-K)** is a launcher near the top of the window, ranks titles that start with your words first, and closes with a click outside.
+- **Jarvis:** commands are grouped with a filter, a missed request suggests close commands you can edit, and three quick questions sit under the ask bar. The spoken brief drops zero counts and mentions agents to check.
+- **Dates** read Yesterday, Today and Tomorrow. Overdue tasks say so in words.
+- **Dialogs:** opening one no longer highlights Close. Backup, Coding tools and Connections share one row style. A missing CLI says "Not found on this Mac". An unclear time offers a one-click am/pm switch.
+- **Controls:** fields, menus and checkboxes match the buttons beside them. Text uses four sizes instead of about 40 near-duplicates.
+- **Fixed:** "at 5" said just after midnight picked 5 am.
+
+## For Mateo to decide
+
+- Opening several tools (Notes, Tasks, Prompts) stacks a window for each and hides the agents. Proposal: a new tool replaces the front one unless you moved it.
+
 ## Next
 
-1. Fresh director panel on the current build. Look at Planner, Memory, Pull requests, All sessions, Notes, Tasks, Prompts and every dialog, which no round has reviewed yet.
-2. One spoken brief that matches the Daily brief page (assistant item 6). Never speak health values, PR titles or terminal text.
-3. Finish by voice and no dead ends (assistant items 7 and 8).
-4. Row dividers curl at the ends in Sources and the watchlist (product item 14).
-5. Font sizes and weights that don't exist in the shipped fonts (product item 13).
+1. Review screens with data in them: Health example, Market simulation, Creator with drafts, analytics, a linked pull request list, example week, All sessions with live sessions.
+2. Narrow widths and small windows (800 x 500 is the smallest the Mac app allows), keyboard-only use, contrast and reduced motion.
+3. Finish by voice: save, edit or cancel a reminder by speaking (assistant item 7).
+4. Row dividers curl at the ends in Sources and the watchlist (product item 14). Stray dash in the Health chart footer.
+5. Performance: what runs every second, and the cost of the floor and the Jarvis orb while hidden.
 6. Status text truncates with seven or more workspaces. A hover bubble can cover the workspace name.
 
 ## Needs a real Mac

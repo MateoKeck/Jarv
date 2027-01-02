@@ -10,15 +10,15 @@
 .creator h2,
 .creator h3 {
   letter-spacing: -0.02em;
-  font-weight: 550;
+  font-weight: 700;
   line-height: 1.21;
   margin: 0;
 }
 .creator h2 {
-  font-size: 1.34rem;
+  font-size: var(--fs-h2);
 }
 .creator h3 {
-  font-size: 1.075rem;
+  font-size: 1rem;
 }
 .creator button.mutelink {
   color: var(--peach);
@@ -44,8 +44,8 @@
   color: #fcd4c5;
   letter-spacing: 0.105em;
   text-transform: uppercase;
-  font-weight: 550;
-  font-size: 0.846rem;
+  font-weight: 700;
+  font-size: var(--fs-md);
 }
 .filmStrip {
   position: absolute;
@@ -104,14 +104,14 @@
   padding: 0.5rem 0;
   gap: 0.3rem;
   color: #ddd3e7;
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
   line-height: 1.21;
   border-radius: 0.86rem;
   font-variant-numeric: tabular-nums;
 }
 .postWeek button b {
-  font-size: 1.22rem;
-  font-weight: 560;
+  font-size: var(--fs-h2);
+  font-weight: 700;
 }
 .postWeek button span:last-child {
   font-size: 0.6875rem;
@@ -141,7 +141,7 @@
   line-height: 1.4;
 }
 .dayProject b {
-  font-size: 0.96rem;
+  font-size: var(--fs-md);
 }
 .dayProject:hover {
   color: var(--peach);
@@ -152,7 +152,7 @@
 }
 .searchDraft .edit {
   width: min(15rem, 48vw);
-  font-size: 0.95rem;
+  font-size: var(--fs-md);
 }
 #postDeck {
   display: grid;
@@ -178,15 +178,15 @@
   letter-spacing: 0.075em;
 }
 .draftCard strong {
-  font-weight: 560;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 .draftCard em {
   font-style: normal;
-  font-size: 0.89rem;
+  font-size: var(--fs-md);
   color: #e2dbea;
 }
 .coverArt {
@@ -214,7 +214,7 @@
   background: none;
   color: #fff;
   font-size: clamp(1.6rem, 3.6vw, 2.5rem);
-  font-weight: 535;
+  font-weight: 700;
   letter-spacing: -0.035em;
 }
 .platformTabs {
@@ -229,7 +229,7 @@
   padding: 0.59rem 0.2rem;
   border-radius: 0.72rem;
   color: #cfbdd9;
-  font-weight: 530;
+  font-weight: 700;
 }
 .platformTabs [aria-pressed='true'] {
   color: white;
@@ -255,7 +255,7 @@
 }
 #capLength {
   color: var(--lilac);
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .studioPanel > .subtext:last-child {
   margin-bottom: 0;
@@ -310,7 +310,7 @@
   color: #ffcfb1;
 }
 .postStats strong {
-  font-weight: 520;
+  font-weight: 700;
   letter-spacing: -0.04em;
   font-size: 1.8rem;
   overflow-wrap: anywhere;
@@ -318,7 +318,7 @@
 .postStats span,
 .insightRow small {
   color: #d0bedf;
-  font-size: 0.87rem;
+  font-size: var(--fs-md);
 }
 .insightRow {
   justify-content: space-between;
@@ -343,7 +343,7 @@
   white-space: normal;
 }
 .insightRow b {
-  font-weight: 555;
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -424,11 +424,11 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-  font-weight: 500;
+  font-weight: 400;
   max-width: 7rem;
 }
 .cutBtn b {
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .cutBtn small {
   color: #f4d5ca;
@@ -457,7 +457,7 @@
   background: #0a1323ba;
   color: white;
   border-radius: 0.36rem;
-  font-size: 0.89rem;
+  font-size: var(--fs-md);
   line-height: 1.48;
 }
 .wrapFile,
@@ -506,7 +506,7 @@
   display: flex;
   align-items: center;
   gap: 0.58rem;
-  font-size: 0.885rem;
+  font-size: var(--fs-md);
 }
 .canvasFrame {
   overflow: auto;
