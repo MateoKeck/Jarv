@@ -3560,7 +3560,7 @@ kbd.cap {
   color: var(--warn);
 }
 /* Quiet long enough to look at: amber text only, quieter than a desk that needs you. */
-.hudrow > small[data-desk].check {
+.hudrow:not(.twoLine) > small[data-desk].check:last-child:not(.mono) {
   color: var(--warn);
 }
 

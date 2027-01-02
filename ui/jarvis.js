@@ -1054,11 +1054,23 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
       case 'pair':
         pairAgents(proj(), c.body || proj().draft);
         break;
-      case 'theme':
-        theme(c.body === 'night');
+      case 'theme': {
+        // A workspace named like the theme ("Moonrise") keeps its command.
+        if (S.projects.some((p) => p.name.toLowerCase() === c.name)) {
+          await navigateTo(c.name);
+          break;
+        }
+        const night = c.body === 'night',
+          label = night ? 'Moonrise' : 'Golden Hour';
+        if (!!S.night === night) {
+          answer(label + ' is already on.');
+          break;
+        }
+        theme(night);
         save();
-        answer(c.body === 'night' ? 'Switched to Moonrise.' : 'Switched to Golden Hour.');
+        answer('Switched to ' + label + '.');
         break;
+      }
       case 'wrap': {
         const tomorrow = shiftDay(dayKey(), 1),
           needs = floorQueue.length;

@@ -576,7 +576,7 @@ function parseCommand(text, today = dayKey()) {
     .replace(/^(?:hey |okay |ok )?jarvis\b[,\s!.:]*/i, '')
     // Voice often puts the name last: "Good night, Jarvis" (only after a comma, so "what is
     // Jarvis" keeps its last word).
-    .replace(/,\s*jarvis[.!?]*$/i, '')
+    .replace(/^([^:]*?),\s*jarvis[.!?]*$/i, '$1')
     .trim();
   let m;
   const action = (kind, body = '') => ({ kind, body });
@@ -612,8 +612,8 @@ function parseCommand(text, today = dayKey()) {
   ) {
     const hours =
       m[2] && (/^(?:an?|one)$/i.test(m[2]) ? 1 : { two: 2, three: 3 }[m[2].toLowerCase()] || +m[2]);
-    // "Plan a 0 hour study": no length to plan, so it goes to the assistant instead.
-    if (m[2] !== undefined && !hours) return action('ask', t);
+    // "Plan a 0 hour study" or "0 minute": no length to plan, so it goes to the assistant instead.
+    if ((m[2] !== undefined && !hours) || /^0+$/.test(m[1] || '')) return action('ask', t);
     return {
       ...action('block', m[3].toLowerCase()),
       // A study block defaults to 50 minutes, like the Jarvis starter; the rest to 25.
@@ -682,13 +682,17 @@ function parseCommand(text, today = dayKey()) {
     const agent = (name) => (name.toLowerCase().startsWith('codex') ? 'codex' : 'claude');
     if (!m[1] || agent(m[1]) !== agent(m[2])) return { ...action('passAgent'), target: agent(m[2]) };
   }
-  // "Switch to Moonrise", "dark mode", "use Golden Hour": the wallpaper theme.
+  // "Switch to Moonrise", "dark mode", "use Golden Hour", "switch to night": the wallpaper theme.
+  // name keeps the words, so a workspace called "Moonrise" still wins (see navigateTo).
   if (
     (m = t.match(
-      /^(?:switch to|use|turn on|go to) (?:the )?(moonrise|golden hour|dark mode|night mode|light mode|day mode)(?: theme| wallpaper)?[.!?]?$/i
+      /^(?:(?:switch to|use|turn on|go to|change to) (?:the )?)?(moonrise|golden hour|(?:dark|night|light|day) (?:mode|theme))(?: theme| wallpaper)?[.!?]?$|^(?:switch|change) to (?:the )?(night|day)[.!?]?$/i
     ))
   )
-    return action('theme', /^(?:moonrise|dark|night)/i.test(m[1]) ? 'night' : 'day');
+    return {
+      ...action('theme', /^(?:moonrise|dark|night)/i.test(m[1] || m[2]) ? 'night' : 'day'),
+      name: (m[1] || m[2]).toLowerCase(),
+    };
   if (
     /^log (?:a |my |today's |today )?(?:workout|day|health|exercise|training|lift|workout day)[.!?]?$/i.test(
       t

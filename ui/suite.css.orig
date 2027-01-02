@@ -1,0 +1,3387 @@
+@font-face {
+  font-family: Space;
+  src: url(fonts/SpaceGrotesk_400Regular.ttf);
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Space;
+  src: url(fonts/SpaceGrotesk_700Bold.ttf);
+  font-weight: 700;
+  font-display: swap;
+}
+:root {
+  --menu: 3rem;
+  --head: Space, -apple-system, Inter, sans-serif;
+  --lime: #ceefa1;
+  --ice: #afeefc;
+}
+#brand {
+  font: 700 1.08rem var(--head);
+  gap: 0.48rem;
+}
+#switcher {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--fill-2);
+  background: var(--sunk);
+  border-radius: var(--r-md);
+}
+#switcher button {
+  height: 1.75rem;
+  padding: 0 0.75rem;
+  gap: 0.4rem;
+  border-radius: 7px;
+  color: var(--soft);
+  font-size: var(--t-sm);
+  line-height: 1;
+}
+#switcher button:not(.chosen):hover {
+  background: var(--fill-1);
+}
+#switcher button .ico {
+  width: 1rem;
+  height: 1rem;
+}
+#switcher [data-space='jarvis'].chosen .ico {
+  color: var(--ice);
+}
+#switcher [data-space='health'].chosen .ico {
+  color: var(--lime);
+}
+/* Each app's selected icon takes that app's accent, like a tinted SF Symbol. */
+#switcher [data-space='markets'].chosen .ico {
+  color: #a7ecd9;
+}
+#switcher [data-space='creator'].chosen .ico {
+  color: #ffcfb1;
+}
+#switcher button:not(.chosen) .ico {
+  opacity: 0.8;
+}
+body:not([data-scene='station']) #projectMenu,
+body:not([data-scene='station']) #windowMenu {
+  display: none;
+}
+body:not([data-scene='station']) .menubar {
+  background: #070c15c4;
+}
+body:not([data-scene='station']) {
+  --material: 16, 22, 33;
+  --text: #f7fcff;
+  --mute: #bcc5d0;
+  --soft: #dae5ec;
+  --line: rgba(196, 214, 255, 0.14);
+  /* Jarvis, Brief, Planner and Memory share the ice accent. */
+  --app: #b4eafc;
+  --on-app: #0f2633;
+}
+body:is([data-scene='health'], [data-scene='planner'], [data-scene='memory']) {
+  --app: #d2efad;
+  --on-app: #192918;
+}
+.observatory {
+  background: #061929 url(assets/observatory.webp) center center/100% 100% no-repeat;
+  display: none;
+}
+body:not([data-scene='station']) .golden,
+body:not([data-scene='station']) .moonlit {
+  display: none;
+}
+[data-scene='command'] .observatory {
+  display: block;
+}
+[data-scene='command'] #shade {
+  background: radial-gradient(ellipse at center, transparent 26%, #02061546 91%);
+}
+[data-scene='planner'] #shade,
+[data-scene='memory'] #shade {
+  background:
+    radial-gradient(ellipse at 76% 100%, #254843 0%, transparent 54%),
+    radial-gradient(ellipse at 18% 19%, #39434c, transparent 65%), #192029;
+}
+[data-scene='health'] #shade {
+  background:
+    radial-gradient(ellipse at 17% 92%, #20443b 0%, transparent 48%),
+    radial-gradient(ellipse at 90% 10%, #282f48, transparent 58%), #0d131c;
+}
+.altspace {
+  position: absolute;
+  inset: var(--menu) 0 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.subheader {
+  height: 4.36rem;
+  max-width: 97rem;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 3vw;
+  width: 100%;
+  flex: none;
+}
+.viewlinks {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--r-md);
+  background-color: rgb(10 16 24 / 0.6);
+  border: 1px solid var(--fill-2);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.viewlinks button {
+  height: 1.875rem;
+  padding: 0 0.75rem;
+  border-radius: 7px;
+  font-size: var(--t-md);
+  color: var(--soft);
+}
+.links-app {
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  font-size: var(--t-md);
+}
+.viewlinks .ico {
+  width: 1rem;
+  height: 1rem;
+}
+.links-app {
+  color: var(--soft);
+  background: rgb(10 16 24 / 0.6);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--fill-2);
+  border-radius: var(--r-md);
+}
+.provider {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  border-bottom: 1px solid var(--line);
+  padding: 0.75rem 0;
+}
+.provider:first-child {
+  padding-top: 0.25rem;
+}
+.provider:last-child {
+  border-bottom: 0;
+}
+.provider div {
+  flex: 1;
+  min-width: 0;
+}
+.provider small {
+  display: block;
+  line-height: 1.45;
+  margin-top: 0.125rem;
+}
+.provider b {
+  font-size: var(--t-body);
+}
+.provider button {
+  font-size: var(--t-sm);
+  min-height: 2rem;
+  padding: 0.375rem 0.75rem;
+}
+/* Icon chip per source. A live source gets the accent and a green dot, like Brief's sources. */
+.provIcon {
+  position: relative;
+  flex: none;
+  width: 2.125rem;
+  height: 2.125rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--soft);
+  background: var(--fill-1);
+  box-shadow: inset 0 0 0 1px var(--fill-2);
+}
+.provIcon .ico {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.provider.on .provIcon {
+  color: var(--app);
+  background: color-mix(in srgb, var(--app) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app) 26%, transparent);
+}
+.provider.on .provIcon::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px rgb(var(--material));
+}
+.provider.on small {
+  color: color-mix(in srgb, var(--ok) 80%, white);
+}
+.sheetBody .provSummary {
+  font-size: var(--t-md);
+  color: var(--mute);
+}
+.activity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 0.7rem;
+  margin-top: 1.15rem;
+}
+.activity-tile {
+  display: block;
+  text-align: left;
+  align-self: stretch;
+  min-width: 0;
+}
+.activity-tile pre,
+.promptDetail {
+  max-height: 22vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--soft);
+  font-size: 0.86rem;
+}
+.activity-tile pre {
+  height: 3.2rem;
+  overflow: hidden;
+  margin: 0.65rem 0;
+}
+.activity-tile b,
+.goalBtn small {
+  flex: none;
+}
+.lines {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.67rem;
+}
+.island .buttonrow {
+  margin-top: 0.72rem;
+}
+.island small {
+  display: block;
+}
+.mutelink {
+  color: var(--soft);
+  padding: 0.28rem 0.5rem;
+}
+.repository {
+  font-size: 0.89rem;
+  margin-left: 0.35rem;
+}
+.command {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.command .subheader {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+.command .subheader > * {
+  pointer-events: auto;
+}
+#deck {
+  position: relative;
+  width: 100%;
+  max-width: 100rem;
+  margin: 0 auto;
+  flex: 1;
+  min-height: 31rem;
+  --core-size: min(57.8vh, 42.6vw, 46rem);
+  --accent: #8feaff;
+  --hmargin: clamp(1.2rem, 4.2vw, 5rem);
+}
+#greeting {
+  position: absolute;
+  top: -1.93rem;
+  left: 50%;
+  translate: -50%;
+  text-align: center;
+  width: 40%;
+  pointer-events: none;
+}
+#greeting h1 {
+  margin: 0;
+  color: #f4fcff;
+  background: radial-gradient(ellipse 4.3em 1.2em at center, #05121fb3 49%, transparent);
+  text-indent: 0.37em;
+  font: 400 clamp(1.65rem, 3.65vh, 3.4rem) / 1.27 var(--head);
+  letter-spacing: 0.37em;
+  text-shadow:
+    0 0 3px #04141c,
+    0 1px 18px #9aeaff85;
+}
+#greeting p {
+  margin: 0.28rem auto 0;
+  padding: 0.22rem 0.84rem;
+  width: fit-content;
+  max-width: 100%;
+  font-size: 0.94rem;
+  color: #d4eaf5;
+  background: #061522ce;
+  border-radius: 1.5rem;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#centerField {
+  position: absolute;
+  top: 39%;
+  left: 50%;
+  translate: -50% -50%;
+  width: var(--core-size);
+  height: var(--core-size);
+  display: grid;
+  place-items: center;
+  transition:
+    height 0.5s var(--enter),
+    width 0.5s var(--enter),
+    top 0.5s var(--enter);
+}
+#orbButton,
+#orbButton:hover:not(:disabled) {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: none;
+}
+#orbButton:focus-visible {
+  outline-offset: -5%;
+}
+#core {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px #35a4ff70);
+}
+#orbButton:hover #core {
+  filter: drop-shadow(0 0 5px #39baff9e);
+}
+#coreStatus {
+  position: absolute;
+  top: 95%;
+  left: 50%;
+  translate: -50% 0;
+  color: var(--accent);
+  /* Status words share the HUD eyebrow style (mono is reserved for commands and timers). */
+  font: 700 var(--t-2xs) / 1.3 var(--ui);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  text-shadow: 0 0 4px #002641;
+  background: rgba(5, 26, 41, 0.84);
+  border: 1px solid #77d5fb52;
+  border-radius: 3rem;
+  padding: 0.43rem 0.95rem;
+  box-shadow: 0 6px 20px #06172e6b;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#coreStatus .ico {
+  width: 1.1rem;
+}
+#deck[data-state='listening'] {
+  --accent: #87f9cd;
+}
+#deck[data-state='thinking'] {
+  --accent: #d7c4ff;
+}
+#deck[data-state='listening'] #coreStatus {
+  border-color: #82ffc39e;
+}
+.hudpane {
+  position: absolute;
+  /* Both columns share a top edge (was centered per column, so the tiles started at different heights). */
+  top: max(0.5rem, calc(40% - 14.5rem));
+  width: clamp(16.4rem, 22vw, 21rem);
+  max-height: 76%;
+  overflow: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.91rem;
+  filter: drop-shadow(0 14px 38px #02081924);
+}
+.hudpane::-webkit-scrollbar {
+  display: none;
+}
+.hudpane.left {
+  left: var(--hmargin);
+}
+.hudpane.right {
+  right: var(--hmargin);
+}
+.hudtile,
+.has-reply #answer {
+  position: relative;
+  padding: 1.09rem 1.28rem 1.2rem;
+  background: linear-gradient(135deg, #26475894, #081727ba 70%), #0917257a;
+  border: 1px solid #90d8fb33;
+  border-radius: var(--r-xl);
+  box-shadow:
+    inset 0 1px 0 #9be4ff26,
+    inset 0 -1px #06091966;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.hudtile > header {
+  height: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ice);
+}
+.hudtile > header > .ico {
+  width: 1.04rem;
+  height: 1.04rem;
+}
+.hudtile header .iconbutton {
+  margin-left: auto;
+  color: #bbd9e7;
+}
+.hudtile header .iconbutton + .iconbutton {
+  margin-left: 0;
+}
+.hudtile > .text-small {
+  color: #a9c0cf;
+  padding: 0.25rem 0 0.125rem;
+}
+.hudtile :is(h2, h3) {
+  font: 700 1.46rem/1.24 var(--head);
+  letter-spacing: -0.03em;
+}
+.hudtile :is(h2, h3) small {
+  display: block;
+  font: 400 0.91rem var(--ui);
+  letter-spacing: -0.017em;
+  margin: 0.31rem 0 0.14rem;
+}
+.text-small {
+  color: var(--soft);
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+h3 + .text-small {
+  margin-top: 0.65rem;
+}
+.thinButton {
+  background: rgba(92, 206, 246, 0.1);
+  border: 1px solid #a6ebff30;
+  min-height: 2rem;
+  padding: 0 0.75rem;
+  font-size: var(--t-sm);
+  color: var(--ice);
+}
+.hudtile .thinButton {
+  margin-top: 1.08rem;
+}
+.thinButton .ico {
+  width: 1rem;
+  height: 1rem;
+}
+.appointment,
+.hudrow {
+  display: flex;
+  width: calc(100% + 0.9rem);
+  margin-left: -0.45rem;
+  align-items: center;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 0.54rem 0.45rem;
+  gap: 0.67rem;
+  letter-spacing: -0.022em;
+}
+.appointment {
+  flex-direction: column;
+  gap: 0.15rem;
+  align-items: flex-start;
+}
+.appointment time {
+  font: 0.77rem var(--mono);
+  color: var(--ice);
+}
+.appointment span,
+.twoLine > * {
+  max-width: 100%;
+}
+.hudrow span {
+  min-width: 0;
+}
+.hudrow small {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.hudrow .ico {
+  color: #d8e4f1;
+}
+.hudrow span small {
+  display: block;
+  max-width: 100%;
+}
+/* Agent state as a quiet pill (Idle, Preview, live status). The focus timer keeps its mono digits. */
+.hudrow:not(.twoLine) > small:last-child:not(.mono) {
+  font-size: var(--t-xs);
+  line-height: 1.4;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  color: #c3d6e2;
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  max-width: 6.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hudrow > small.mono {
+  color: var(--ice);
+  font-size: var(--t-sm);
+}
+.hudrow:hover:not(:disabled) {
+  background: rgb(160 220 255 / 0.08);
+}
+.hudrow + .hudrow,
+.appointment + .appointment {
+  border-top: 1px solid var(--line);
+}
+.twoLine {
+  flex-direction: column;
+  gap: 0.28rem;
+  align-items: flex-start;
+}
+.twoLine small {
+  margin-left: 0;
+}
+.voicebar {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(0.92rem, 3.6vh, 3rem);
+  translate: -50%;
+  width: min(38rem, 72%);
+  z-index: 2;
+}
+#askbar {
+  display: flex;
+  align-items: center;
+  gap: 0.54rem;
+  padding: 0.62rem;
+  border: 1px solid #a0ecff77;
+  border-radius: 1.72rem;
+  background: linear-gradient(115deg, #163449b5, #05111fb8), #04101bd0;
+  box-shadow:
+    inset 0 1px #bbf3ff2f,
+    0 0 22px -4px #4be5ff36,
+    0 12px 32px #02051696;
+}
+#askbar:focus-within {
+  border-color: #b8ebffd9;
+}
+#talk {
+  border-radius: 50%;
+  width: 2.52rem;
+  height: 2.52rem;
+  color: var(--accent);
+  background: #9fddfb1a;
+}
+#talk .ico {
+  width: 1.24rem;
+  height: 1.24rem;
+}
+#deck[data-state='listening'] #talk {
+  background: #abf5c92e;
+}
+#asktext {
+  flex: 1;
+  font-size: 1rem;
+  outline: none;
+  padding: 0 0.16rem;
+}
+#asktext::placeholder {
+  color: #afc6d9;
+}
+#askbtn {
+  min-height: 2.45rem;
+  padding: 0.45rem 1.2rem;
+  border-radius: 1.15rem;
+  background: #b4eafc;
+  box-shadow:
+    0 0 20px -6px #b2f3ff69,
+    inset 0 1px #fff6;
+  color: #122735;
+}
+.voicefoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.58rem;
+  text-shadow: 0 1px 4px #0007;
+  color: #d3e6ef;
+  gap: 0.24rem;
+}
+.voicefoot button,
+.voicefoot span {
+  font-size: 0.83rem;
+}
+.voicefoot button {
+  padding: 0.27rem 0.6rem;
+}
+.voicefoot .ico {
+  width: 1rem;
+  height: 1rem;
+}
+#deck.has-reply #centerField {
+  width: calc(var(--core-size) * 0.74);
+  height: calc(var(--core-size) * 0.74);
+  top: 25%;
+}
+#deck.has-reply #greeting p {
+  display: none;
+}
+#deck.has-reply #coreStatus {
+  top: 91%;
+}
+.has-reply #answer {
+  position: absolute;
+  width: min(44%, 38rem);
+  max-height: 32%;
+  left: 50%;
+  translate: -50%;
+  bottom: calc(clamp(0.92rem, 3.6vh, 3rem) + 7.4rem);
+  padding: 0.66rem 1rem 0.53rem;
+  display: flex;
+  flex-direction: column;
+  z-index: 1;
+  animation: reveal 0.2s var(--enter);
+  background: linear-gradient(#122537e6, #071522d9);
+}
+#answer > .splitrow {
+  margin-bottom: 0.4rem;
+}
+.question {
+  color: var(--ice);
+  font-size: 0.84rem;
+}
+.replyText {
+  font-size: 1rem;
+  line-height: 1.5;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 0.5rem;
+}
+.replyFoot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  color: var(--mute);
+  font-size: 0.81rem;
+  justify-content: flex-end;
+  gap: 0.46rem;
+  margin-top: 0.44rem;
+}
+.replyFoot span {
+  margin-right: auto;
+}
+.replyFoot .thinButton {
+  padding: 0.34rem 0.59rem;
+}
+
+/* Personal records */
+.dashboard {
+  width: min(94vw, 89rem);
+  margin: 0 auto;
+  padding: 0.65rem 0 3rem;
+  color: #f6faf4;
+  --green: #d2efad;
+  --focus: #a2e8d6;
+}
+.dashboard .secondary {
+  min-height: 2.25rem;
+}
+.dashboard > p {
+  margin: 0.64rem 0;
+}
+.dashTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.1rem;
+  flex-wrap: wrap;
+}
+/* One page-title style for Brief, Health, Markets and Creator. */
+.dashboard h1 {
+  font: 700 var(--t-3xl) / 1.1 var(--head);
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+/* A missing reading is a calm caption, never a bold numeral-sized dash. */
+.novalue {
+  font: 400 var(--t-body) / 1.35 var(--ui);
+  letter-spacing: -0.01em;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.period {
+  display: flex;
+  align-items: center;
+  gap: 0.53rem;
+  margin: 1.17rem 0 1rem;
+  font-size: 0.97rem;
+}
+.period .iconbutton,
+.go-today {
+  background-color: #ffffff0a;
+  border: 1px solid var(--line);
+}
+.go-today {
+  font-size: 0.83rem;
+  height: 2rem;
+  padding: 0 0.75rem;
+}
+.go-today:disabled {
+  opacity: 0.55;
+}
+.dayReadout {
+  margin-left: 0.5rem;
+  color: var(--soft);
+  font-size: var(--t-md);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.example {
+  color: #f9e5be;
+  background: #fbc76a12;
+  border: 1px solid #ffdc9e4d;
+  border-radius: var(--r-sm);
+  padding: 0.5rem 0.875rem;
+  font-size: var(--t-md);
+  min-height: var(--control);
+}
+.dashCard {
+  min-width: 0;
+  background: linear-gradient(125deg, #ffffff10, #ffffff05), rgba(26, 32, 41, 0.34);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  padding: 1.25rem;
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    0 10px 23px -10px #060a152d;
+  display: flex;
+  flex-direction: column;
+}
+.cardtop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.62rem;
+  min-height: 1.63rem;
+  margin-bottom: 0.76rem;
+}
+.cardtop :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--t-body);
+  line-height: 1.45;
+  letter-spacing: -0.015em;
+}
+.cardtop .ico {
+  color: var(--focus);
+}
+.cardtop .iconbutton {
+  margin: -0.22rem -0.32rem -0.22rem 0;
+}
+.cardplace {
+  flex: 1;
+  min-width: 0;
+}
+.cardplace .empty {
+  padding: 0.25rem 0.09rem 1rem 0;
+  font-size: 0.96rem;
+}
+.weekdash {
+  display: grid;
+  grid-template-columns: 1fr 1.26fr 0.94fr;
+  grid-template-areas: 'stats stats map' 'tasks habits goals' 'energy journal journal';
+  gap: 0.83rem;
+}
+.snapshot {
+  grid-area: stats;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.54rem;
+  background:
+    radial-gradient(120% 170% at 0% 0%, color-mix(in srgb, var(--app) 12%, transparent), transparent 62%),
+    linear-gradient(125deg, #ffffff10, #ffffff05), rgba(26, 32, 41, 0.34);
+}
+.snapshot > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 0.16rem 0.66rem;
+  gap: 0.67rem;
+}
+.snapshot > div + div {
+  border-left: 1px solid #ffffff22;
+  padding-left: 1rem;
+}
+.snapshot > div > span {
+  display: flex;
+  align-items: center;
+  color: #dae7e2;
+  gap: 0.42rem;
+  white-space: nowrap;
+  font-size: var(--t-sm);
+}
+.snapshot > div > small {
+  margin-top: -0.4rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* "No ratings" sits on the numeral baseline row instead of a bold dash. */
+.snapshot b.novalue {
+  display: flex;
+  align-items: center;
+  min-height: 2.55rem;
+  font: 400 var(--t-body) var(--ui);
+  letter-spacing: -0.01em;
+}
+.snapshot .ico {
+  color: var(--green);
+}
+.snapshot b,
+.metcard strong,
+.nowval strong {
+  font: 400 2rem var(--head);
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+}
+.duecard {
+  grid-area: tasks;
+}
+.habitscard {
+  grid-area: habits;
+}
+.goalscard {
+  grid-area: goals;
+}
+.heatcard {
+  grid-area: map;
+  padding-top: 0.88rem;
+  padding-bottom: 0.88rem;
+}
+.energycard {
+  grid-area: energy;
+}
+.journalcard {
+  grid-area: journal;
+}
+.heatmap {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  grid-template-columns: repeat(24, 1fr);
+  grid-auto-flow: column;
+  gap: 3px;
+}
+.heat {
+  height: clamp(8px, 1.04vh, 12px);
+  border-radius: 2px;
+}
+.heat0 {
+  background: #bce6c617;
+}
+.heat1 {
+  background: #679b81;
+}
+.heat2 {
+  background: #80bb91;
+}
+.heat3 {
+  background: #b4d98a;
+}
+.heat4 {
+  background: #e5f5a7;
+}
+.heat.current,
+.heat:hover:not(:disabled) {
+  outline: 1px solid #fff;
+  background: var(--green);
+}
+.heat:focus-visible {
+  outline-color: #fff;
+}
+.taskList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.taskrow .checktext {
+  display: block;
+  font-size: 0.95rem;
+}
+.taskrow .checktext span,
+.taskrow .checktext small {
+  display: block;
+}
+.taskrow .checktext small {
+  margin-top: 0.23rem;
+  font-size: 0.8rem;
+  color: var(--mute);
+}
+.taskrow.done .checktext {
+  text-decoration: none;
+}
+.taskrow.done .checktext span {
+  text-decoration: line-through;
+}
+.dashboard .taskrow input {
+  accent-color: var(--green);
+  margin: 0;
+}
+.taskrow:last-child,
+.promptrow:last-child {
+  border: 0;
+}
+.weekdash .taskrow {
+  padding: 0.57rem 0;
+}
+.weekdash :is(.duecard, .habitscard, .goalscard) .cardplace {
+  min-height: 12.4rem;
+  max-height: 19rem;
+  overflow: auto;
+}
+.weekdash .taskrow:first-child {
+  padding-top: 0.3rem;
+}
+.habitgrid {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 1fr) repeat(7, minmax(1.5rem, 1.875rem));
+  gap: 0.5rem 0.375rem;
+  align-items: center;
+}
+/* Weekday letter over the date, so "S" is never ambiguous. */
+.habitgrid b {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+  color: var(--mute);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
+.habitgrid b small {
+  font-size: var(--t-2xs);
+  font-weight: 400;
+  color: var(--mute);
+}
+.habitgrid b.today-mark,
+.habitgrid b.today-mark small {
+  color: var(--green);
+}
+.habitName {
+  display: grid;
+  justify-self: stretch;
+  justify-items: start;
+  justify-content: start;
+  gap: 0.0625rem;
+  min-width: 0;
+  text-align: left;
+  font-size: var(--t-body);
+  padding: 0.25rem 0.375rem;
+  margin-left: -0.375rem;
+}
+/* Long habit names wrap to two lines instead of cutting to "Read 20 pa…". */
+.habitName .trunc {
+  max-width: 100%;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.3;
+}
+.habitName small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--t-xs);
+  color: var(--warn);
+}
+.habitName small .ico {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+.checkHabit {
+  justify-self: center;
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 1.875rem;
+  background-color: #ffffff0b;
+  border: 1px solid #d3f0db2d;
+  border-radius: var(--r-sm);
+}
+/* Today's column is the one to tick: a lime rim until it is checked. */
+.checkHabit.today:not(.checked) {
+  border-color: color-mix(in srgb, var(--green) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 12%, transparent);
+}
+.checkHabit .ico {
+  width: 75%;
+  height: 75%;
+}
+.checkHabit path {
+  stroke-width: 2.35;
+}
+.checkHabit.checked,
+.checkHabit.checked:hover:not(:disabled) {
+  background: var(--green);
+  color: #1d3529;
+  box-shadow: inset 0 1px #fff5;
+}
+.checkHabit:disabled {
+  opacity: 0.4;
+  background: none;
+  border-style: dashed;
+}
+.goalBtn {
+  text-align: left;
+  display: block;
+  width: 100%;
+  padding: 0.65rem 0.12rem 0.8rem;
+  font-size: 0.94rem;
+}
+.progress {
+  margin-top: 0.69rem;
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  background: #ffffff16;
+  border-radius: 1rem;
+}
+.progress i {
+  display: block;
+  background: linear-gradient(90deg, #a8dbcb, #d9f299);
+  border-radius: inherit;
+  height: 100%;
+}
+.energybars {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.3rem;
+  width: 100%;
+  height: 100%;
+}
+.energybars button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.24rem 0;
+  min-width: 0;
+  flex: 1;
+  font-size: 0.81rem;
+}
+.energybars button.chosen {
+  background: #ffffff11;
+  color: var(--green);
+}
+.stick {
+  height: 6.56rem;
+  border-radius: 0.35rem;
+  position: relative;
+  width: 60%;
+  max-width: 1.9rem;
+  background: #b4d5d822;
+  overflow: hidden;
+}
+.stick span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background: linear-gradient(#e2f3a7, #8fd0b2);
+  border-radius: 0.35rem;
+}
+.energybars .no-data .stick {
+  background: none;
+  box-shadow: inset 0 0 0 1px #ffffff1f;
+}
+.energybars small {
+  min-height: 1.2em;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.energybars button.today > span:last-child {
+  color: var(--green);
+  font-weight: 700;
+}
+.dateField {
+  font: 0.88rem var(--ui);
+  color: var(--soft);
+  max-width: 12rem;
+  padding: 0.25rem 0.35rem;
+  background: #ffffff0a;
+}
+.rate {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  font-size: 0.9rem;
+  color: var(--soft);
+}
+.rate button {
+  border-radius: 0.48rem;
+  height: 1.82rem;
+  width: 2.44rem;
+  background: #ffffff10;
+}
+.rate button.chosen {
+  background: var(--green);
+  color: #203121;
+}
+#journal {
+  margin-top: 0.79rem;
+  min-height: 6.55rem;
+  resize: vertical;
+  padding: 0.78rem 0.9rem;
+}
+.memFind,
+.cmdFind {
+  position: relative;
+  display: block;
+}
+.memFind {
+  max-width: 34rem;
+  margin-top: 0.875rem;
+}
+:is(.memFind, .cmdFind) > .ico {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  translate: 0 -50%;
+  width: 1rem;
+  height: 1rem;
+  color: var(--mute);
+  pointer-events: none;
+}
+:is(.memFind, .cmdFind) > input {
+  padding-left: 2.25rem;
+}
+.memoColumns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.memrow {
+  padding: 0.75rem 0 0.875rem;
+  border-top: 1px solid var(--line);
+}
+.cardplace > .memrow:first-child {
+  border-top: 0;
+  padding-top: 0.125rem;
+}
+/* A memory's day is a quiet eyebrow; a routine's name is its title. */
+.memrow b {
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.memrow.routine b {
+  font-size: var(--t-body);
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--text);
+}
+.memrow .splitrow {
+  min-height: 2rem;
+}
+.memrow p {
+  margin-top: 0.125rem;
+  font-size: var(--t-body);
+  line-height: 1.5;
+}
+/* The saved request is a command, so it reads as one (mono, sunk chip). */
+.routineText {
+  display: block;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  font-size: var(--t-md);
+  line-height: 1.5;
+  color: var(--soft);
+  border-radius: var(--r-sm);
+  background: var(--sunk);
+  border: 1px solid var(--fill-2);
+}
+.routineFoot {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.625rem;
+}
+.routineFoot small {
+  font-size: var(--t-xs);
+}
+.healthdash {
+  padding-top: clamp(1.48rem, 4vh, 3rem);
+  width: min(91vw, 84rem);
+}
+.healthdash .period {
+  margin-top: 1.87rem;
+}
+.healthdash .cardtop {
+  margin-bottom: 1.06rem;
+}
+.healthdash .cardtop .ico,
+.metcard .ico {
+  color: var(--tone, var(--focus));
+}
+.healthpanels {
+  display: grid;
+  grid-template-columns: 0.85fr 1fr;
+  gap: 1.08rem;
+}
+.healthpanels .dashCard {
+  padding: 1.35rem 1.53rem;
+}
+.healthpanels .movement {
+  background: radial-gradient(at 35% 58%, #caff8308, transparent 70%), #ffffff09;
+}
+.ringspan {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.2rem, 1vw, 1rem);
+  flex: 1;
+  width: 100%;
+  justify-content: space-around;
+}
+.rings {
+  width: 52%;
+  max-width: 18rem;
+  filter: drop-shadow(0 0 15px rgba(118, 213, 177, 0.09));
+}
+.rings svg {
+  width: 100%;
+  display: block;
+}
+/* Neutral groove plus a faint tint: no olive/brown mud over the dark gradient. */
+.rings .ringTrack {
+  stroke: rgb(255 255 255 / 0.075);
+}
+.ringdata {
+  display: flex;
+  flex-direction: column;
+  gap: 0.54rem;
+}
+.ringmetric {
+  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  padding: 0.32rem 0.6rem;
+  text-align: left;
+}
+.ringmetric > span {
+  display: flex;
+  gap: 0.46rem;
+  color: var(--tone);
+  font-size: 0.91rem;
+  align-items: center;
+}
+.ringmetric b {
+  font: 400 1.54rem var(--head);
+  letter-spacing: -0.05em;
+}
+.ringmetric > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  min-height: 2rem;
+}
+.ringmetric small {
+  white-space: nowrap;
+}
+.goalsbutton {
+  font-size: 0.88rem;
+}
+.metricSel {
+  font-size: 1rem;
+  letter-spacing: -0.025em;
+  color: var(--text);
+  margin-left: -0.45rem;
+}
+.metricSel .ico:last-child {
+  width: 1rem;
+  color: var(--mute);
+}
+.periodswitch {
+  display: flex;
+  gap: 2px;
+  border-radius: var(--r-md);
+  background: var(--sunk);
+  border: 1px solid var(--fill-2);
+  padding: 3px;
+}
+.periodswitch button {
+  min-height: 1.625rem;
+  padding: 0 0.625rem;
+  border-radius: 7px;
+  font-size: var(--t-sm);
+  color: var(--soft);
+}
+.trend .cardtop {
+  margin-bottom: 0.49rem;
+}
+.nowval {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-height: 3rem;
+}
+.nowval strong {
+  font-size: 2.2rem;
+}
+.nowval.empty {
+  align-items: center;
+}
+.nowval.empty strong {
+  font: 400 var(--t-body) / 1.35 var(--ui);
+  letter-spacing: -0.01em;
+  color: var(--mute);
+}
+.chartEmpty {
+  align-items: center;
+}
+.trend.noValues :is(.nowval, .statsFoot) {
+  display: none;
+}
+.healthEmpty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.5rem;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 0.5rem 0 0.75rem;
+}
+.healthEmpty :is(h3, h4) {
+  margin: 0.35rem 0 0;
+  font: 700 var(--t-lg) / 1.3 var(--ui);
+  letter-spacing: -0.015em;
+}
+.healthEmpty .helptext {
+  color: var(--mute);
+  font-size: var(--t-md);
+}
+.healthEmpty .buttonrow {
+  justify-content: center;
+  margin-top: 0.5rem;
+}
+.emptyBadge {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--tone, var(--app));
+  background: color-mix(in srgb, var(--tone, var(--app)) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone, var(--app)) 28%, transparent);
+}
+.emptyBadge .ico {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.chartFrame {
+  margin-top: 0.5rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  touch-action: pan-y;
+  min-height: 9.45rem;
+}
+.trendSvg {
+  flex: 1;
+  width: 100%;
+  height: clamp(8.1rem, 18vh, 15rem);
+  cursor: crosshair;
+}
+.chartlabels,
+.statsFoot {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  color: var(--mute);
+  font-size: 0.81rem;
+}
+.chartlabels {
+  margin-top: 0.2rem;
+}
+.chartlabels.atBars {
+  position: relative;
+  height: 1.3em;
+}
+.chartlabels.atBars span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.statsFoot {
+  margin-top: 1.2rem;
+  padding-top: 0.83rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.84rem;
+}
+.metricgrid {
+  margin-top: 1.1rem;
+  display: grid;
+  gap: 0.98rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+/* Fixed rows (label, value, sparkline, footer) so every card lines up, data or not. */
+.metcard {
+  align-items: stretch;
+  justify-content: flex-start;
+  min-height: 11.8rem;
+  gap: 0.62rem;
+  text-align: left;
+}
+.metcard:hover:not(:disabled) {
+  background: linear-gradient(125deg, #ffffff16, #ffffff08), rgba(26, 32, 41, 0.34);
+}
+.metcard.picked {
+  border-color: color-mix(in srgb, var(--tone) 70%, transparent);
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    0 0 0 1px color-mix(in srgb, var(--tone) 22%, transparent),
+    0 10px 23px -10px #060a152d;
+}
+.metcard > span {
+  display: flex;
+  align-items: center;
+  gap: 0.58rem;
+  font-size: 0.94rem;
+}
+.metvalue {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  min-height: 2.4rem;
+}
+.metcard.empty .metvalue {
+  align-items: center;
+}
+.metcard strong {
+  font-size: 1.73rem;
+}
+.metcard > svg {
+  width: 100%;
+  height: 2.26rem;
+  color: var(--tone);
+  flex: none;
+}
+.metcard > svg.sparkEmpty {
+  color: rgb(255 255 255 / 0.22);
+}
+.sparkBase {
+  stroke-opacity: 0.12;
+}
+.metfoot {
+  margin-top: auto;
+  font-size: var(--t-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.healthNote {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 1.35rem;
+  color: var(--mute);
+  font-size: 0.87rem;
+}
+.healthNote .ico {
+  margin-right: 0.6rem;
+}
+/* Health deep views (round 4): trend reference lines, records, log, targets, import. */
+.trendPlot {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.barChart .bar {
+  opacity: 0.92;
+}
+.barChart .bar.under {
+  fill: color-mix(in srgb, var(--tone) 42%, #6f7a88);
+  opacity: 0.7;
+}
+.nowNote {
+  margin-left: 0.6rem;
+  align-self: center;
+  font-style: normal;
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  padding: 0.0625rem 0.5rem;
+  box-shadow: inset 0 0 0 1px var(--fill-2);
+  border-radius: 999px;
+  color: var(--soft);
+  background: var(--fill-1);
+  font-variant-numeric: tabular-nums;
+}
+.nowNote:empty {
+  display: none;
+}
+.nowNote.met {
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 24%, transparent);
+}
+.avgLine {
+  stroke: rgb(255 255 255 / 0.38);
+  stroke-dasharray: 2 4;
+  stroke-width: 1;
+}
+.goalLine {
+  stroke-dasharray: 6 4;
+  stroke-width: 1.2;
+  opacity: 0.85;
+}
+.refLabel {
+  position: absolute;
+  transform: translateY(-115%);
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: rgb(16 22 33 / 0.78);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.refLabel.goal {
+  right: 0;
+  color: var(--tone);
+}
+.refLabel.avg {
+  left: 0;
+  color: var(--soft);
+  font-weight: 400;
+}
+.trend .statsFoot span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+/* Records: range, summary tiles, then a table with a bar per day. */
+#sheet.recordSheet {
+  width: min(36rem, calc(100vw - 26px));
+}
+.recordHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: var(--t-sm);
+  color: var(--mute);
+}
+.recordStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.recordStats > div,
+.importStats > div {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--r-md);
+  background: var(--sunk);
+  border: 1px solid var(--fill-2);
+  min-width: 0;
+}
+.recordStats span,
+.importStats span {
+  font-size: var(--t-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mute);
+}
+.recordStats b,
+.importStats b {
+  font: 400 var(--t-lg) / 1.25 var(--head);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.recordStats b small {
+  display: block;
+  font: 400 var(--t-xs) var(--ui);
+  color: var(--mute);
+  letter-spacing: 0;
+}
+.recordStats .novalue {
+  font-size: var(--t-md);
+}
+.recordTable {
+  font-variant-numeric: tabular-nums;
+}
+.recordTable thead th {
+  position: sticky;
+  top: -0.25rem;
+  z-index: 1;
+  background: rgb(var(--material));
+  font-size: var(--t-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.recordTable .num {
+  text-align: right;
+  padding-right: 0.9rem;
+  white-space: nowrap;
+}
+.recordTable td.num small {
+  color: var(--mute);
+  font-size: var(--t-xs);
+}
+.recordTable td {
+  padding-block: 0.45rem;
+}
+.recordTable tr.missing td:first-child {
+  color: var(--mute);
+}
+.recordTable .barCell {
+  width: 38%;
+  position: relative;
+  white-space: nowrap;
+}
+.recordTable .barCell i {
+  display: inline-block;
+  vertical-align: middle;
+  height: 0.5rem;
+  border-radius: 3px;
+  background: var(--tone, var(--app));
+  opacity: 0.85;
+}
+.recordTable .barCell i.under {
+  opacity: 0.4;
+}
+.recordTable .barCell .ico {
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-left: 0.35rem;
+  vertical-align: middle;
+  color: var(--tone, var(--app));
+}
+.srcPill {
+  font-size: var(--t-2xs);
+  color: var(--soft);
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: var(--fill-1);
+  border: 1px solid var(--fill-2);
+  white-space: nowrap;
+}
+.recordTable .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* Log a day: date with its weekday, then fields grouped like a training log. */
+.logDate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+}
+.logDayName {
+  padding-bottom: 0.6rem;
+  font-size: var(--t-md);
+  color: var(--soft);
+  white-space: nowrap;
+}
+.logGroup {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.sheetBody .logGroup + .logGroup {
+  margin-top: 1rem;
+}
+.logGroup legend {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0 0.5rem;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--mute);
+}
+.logGroup legend .ico {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--app);
+}
+.logGroup .field > span:first-child::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--tone);
+  flex: none;
+}
+#sheet.logSheet {
+  width: min(38rem, calc(100vw - 26px));
+}
+.logFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.67rem;
+}
+.logGroup:nth-of-type(2) .logFields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fieldNote {
+  display: flex;
+  gap: 0.5rem;
+  min-height: 1.05rem;
+  margin-top: 0.25rem;
+  font-size: var(--t-2xs);
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.sleepRead {
+  color: var(--soft);
+}
+@media (max-width: 600px) {
+  .logGroup:nth-of-type(2) .logFields {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* Targets: each field shows how the last 30 days compare with the value being typed. */
+.sheetBody .goalRow + .goalRow {
+  margin-top: 0.9rem;
+}
+.goalRow .field > span:first-child::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.sheetBody .goalHint {
+  margin-top: 0.35rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.goalHint b {
+  color: var(--tone);
+  font-weight: 700;
+}
+/* Import: what arrives, at a glance. */
+.importStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.6fr;
+  gap: 0.5rem;
+}
+.metricChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.metricChips em {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-style: normal;
+  font-size: var(--t-xs);
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent);
+}
+.metricChips .ico {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+/* Connect: how fresh the imported data is. */
+.sheetBody .healthFresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  font-size: var(--t-sm);
+  color: var(--soft);
+}
+.healthFresh i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--mute);
+}
+.healthFresh.fresh i {
+  background: var(--ok);
+}
+.healthFresh.stale i {
+  background: var(--warn);
+}
+.healthFresh span {
+  color: var(--mute);
+}
+.healthFresh span::before {
+  content: '·';
+  margin-right: 0.55rem;
+}
+@media (max-width: 600px) {
+  .recordStats,
+  .importStats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .recordTable .barCell {
+    width: 24%;
+  }
+}
+table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+td,
+th {
+  padding: 0.54rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  font-weight: 400;
+  color: var(--mute);
+}
+
+@media (max-width: 1240px) {
+  #clock #date {
+    display: none;
+  }
+  .habitgrid {
+    grid-template-columns: minmax(4.5rem, 1fr) repeat(7, minmax(1.35rem, 1.625rem));
+    column-gap: 0.3rem;
+  }
+  .topmenus #helpMenu {
+    display: none;
+  }
+  .hudtile {
+    padding: 1rem;
+  }
+  .snapshot > div {
+    padding-inline: 0.28rem;
+  }
+  .snapshot > div + div {
+    padding-left: 0.67rem;
+  }
+}
+@media (max-width: 1055px) {
+  #clock,
+  .topmenus {
+    display: none;
+  }
+  #deck {
+    --hmargin: 2vw;
+  }
+  .hudpane {
+    width: 23.6%;
+  }
+  .hudtile {
+    padding: 0.82rem 0.92rem;
+  }
+  .hudrow small {
+    font-size: 0.76rem;
+  }
+  #greeting {
+    top: -0.27rem;
+  }
+  #greeting p {
+    font-size: 0.86rem;
+    margin-top: 0.14rem;
+  }
+  .weekdash {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: 'stats stats' 'tasks habits' 'goals energy' 'journal map';
+  }
+  .heat {
+    height: 100%;
+  }
+  .heatmap {
+    height: 7.68rem;
+  }
+  .healthdash {
+    width: 94vw;
+  }
+  .healthpanels .dashCard,
+  .dashCard {
+    padding: 1rem;
+  }
+  .metricgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .metcard {
+    min-height: 10rem;
+  }
+}
+@media (max-height: 736px) {
+  #deck {
+    --core-size: min(51vh, 36vw);
+  }
+  #greeting {
+    top: -2.81rem;
+  }
+  #deck.has-reply #centerField {
+    top: 20.7%;
+    width: calc(var(--core-size) * 0.59);
+    height: calc(var(--core-size) * 0.59);
+  }
+  .has-reply #coreStatus {
+    display: none;
+  }
+  .voicebar {
+    bottom: 0.7rem;
+  }
+  .has-reply #answer {
+    bottom: 7.49rem;
+    max-height: 36%;
+  }
+}
+@media (max-width: 890px) {
+  #modeBadge > span,
+  #switchTheme,
+  #showDesktop {
+    display: none;
+  }
+  #modeBadge {
+    width: 2.02rem;
+    height: 2.02rem;
+    padding: 0;
+    justify-content: center;
+    margin-right: 0;
+  }
+  .menubar {
+    padding: 0 0.63rem;
+  }
+  #switcher button {
+    padding: 0 0.59rem;
+  }
+  #switcher {
+    max-width: 70%;
+  }
+  .subheader {
+    height: 4rem;
+    position: relative;
+    padding: 0 3vw;
+  }
+  .command .subheader {
+    background: none;
+  }
+  .viewlinks button {
+    padding-inline: 0.64rem;
+  }
+  .observatory {
+    background-size: cover;
+    position: fixed;
+    background-position: center;
+  }
+  #deck {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: max-content;
+    --core-size: clamp(215px, min(44vh, 92vw), 27rem);
+    padding-bottom: 2.25rem;
+  }
+  #greeting,
+  #centerField,
+  #deck.has-reply #centerField,
+  .hudpane,
+  .voicebar,
+  .has-reply #answer {
+    translate: none;
+    top: auto;
+    bottom: auto;
+    left: auto;
+    right: auto;
+    transform: none;
+    position: relative;
+    width: min(94%, 38rem);
+    max-height: none;
+    flex: none;
+  }
+  #greeting {
+    order: 0;
+    margin-top: 0.98rem;
+  }
+  #greeting h1 {
+    font-size: 1.65rem;
+  }
+  #deck #centerField {
+    order: 1;
+    width: var(--core-size);
+    height: var(--core-size);
+    top: auto;
+    margin-top: 0.23rem;
+  }
+  #deck.has-reply #centerField {
+    width: min(var(--core-size), 26vh);
+    height: min(var(--core-size), 26vh);
+  }
+  #coreStatus {
+    top: 92%;
+  }
+  #deck.has-reply #coreStatus {
+    display: none;
+  }
+  .has-reply #answer {
+    order: 2;
+    max-height: 31vh;
+    min-height: 9rem;
+    margin-top: 0.46rem;
+  }
+  .voicebar {
+    order: 3;
+    margin: 2.14rem 0 2rem;
+  }
+  .has-reply .voicebar {
+    margin-top: 0.68rem;
+  }
+  .voicefoot {
+    background: #03131b84;
+    padding: 0.15rem;
+    border-radius: 0.6rem;
+  }
+  .hudpane {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    order: 4;
+    align-items: stretch;
+    gap: 0.58rem;
+    filter: none;
+  }
+  .hudpane.left,
+  .hudpane.right {
+    right: auto;
+    left: auto;
+  }
+  .hudtile {
+    min-width: 0;
+  }
+  .hudpane.right {
+    order: 5;
+    margin-top: 0.72rem;
+  }
+  .healthpanels {
+    grid-template-columns: 1fr;
+  }
+  .rings {
+    max-width: 14rem;
+  }
+  .ringdata {
+    margin-right: 4%;
+  }
+  .weekdash {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'stats' 'tasks' 'habits' 'goals' 'energy' 'journal' 'map';
+  }
+  .weekdash :is(.duecard, .habitscard, .goalscard) .cardplace {
+    min-height: auto;
+    max-height: 24rem;
+  }
+  .snapshot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.4rem 0;
+  }
+  .snapshot > div:nth-child(3) {
+    border-left: none;
+    padding-left: 0.28rem;
+  }
+  .snapshot > div {
+    gap: 0.34rem;
+  }
+  .snapshot b {
+    font-size: 1.53rem;
+  }
+  .heatmap {
+    height: 6rem;
+  }
+  .dashboard {
+    width: min(94vw, 40rem);
+  }
+  .memoColumns {
+    grid-template-columns: 1fr;
+  }
+}
+@media (min-width: 891px) and (max-width: 1055px) and (max-height: 736px) {
+  #greeting {
+    top: -1.44rem;
+  }
+}
+@media (max-width: 641px) {
+  #brand strong,
+  #switcher button > span:first-child {
+    display: none;
+  }
+  #switcher {
+    max-width: calc(100% - 6.1rem);
+  }
+  #switcher button {
+    font-size: 0.84rem;
+  }
+  #brand {
+    padding: 0 0.4rem;
+  }
+  #brand .ico {
+    width: 1.4rem;
+  }
+  .links-app span,
+  .voicefoot > span,
+  .viewlinks .ico {
+    display: none;
+  }
+  .subheader {
+    height: 3.66rem;
+  }
+  #askbar {
+    gap: 0.33rem;
+    padding: 0.44rem;
+    border-radius: 1.5rem;
+  }
+  .hudpane {
+    grid-template-columns: 1fr;
+  }
+  .dashboard {
+    width: 94%;
+    padding-top: 1rem;
+  }
+  .dashTitle {
+    display: block;
+  }
+  .dashTitle .buttonrow {
+    margin-top: 1rem;
+    gap: 0.38rem;
+  }
+  .dashTitle .buttonrow button {
+    padding: 0.54rem 0.6rem;
+    font-size: 0.855rem;
+    min-height: 2.3rem;
+  }
+  .dashTitle .buttonrow button .ico {
+    display: none;
+  }
+  .healthdash .period {
+    margin-top: 1rem;
+    gap: 0.31rem;
+  }
+  .period .records {
+    min-height: auto;
+    height: 2rem;
+    font-size: 0;
+    gap: 0;
+    width: 2rem;
+    padding: 0;
+  }
+  .period .dateField {
+    width: 9rem;
+  }
+  .metricgrid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.56rem;
+    margin-top: 0.64rem;
+  }
+  .healthpanels {
+    gap: 0.61rem;
+  }
+  .healthNote {
+    align-items: start;
+    flex-direction: column;
+  }
+  .ringmetric {
+    padding: 0.15rem 0.21rem;
+  }
+  .ringmetric b {
+    font-size: 1.32rem;
+  }
+  .ringdata {
+    margin-right: 0;
+  }
+  .chartlabels {
+    font-size: 0.75rem;
+  }
+  .metcard {
+    padding: 0.81rem;
+    min-height: 9.5rem;
+  }
+  .metcard > span {
+    font-size: 0.86rem;
+    gap: 0.32rem;
+  }
+  .metcard strong {
+    font-size: 1.44rem;
+  }
+  .periodswitch button {
+    padding: 0 0.45rem;
+  }
+  .metricSel {
+    font-size: 0.9rem;
+  }
+  .taskrow input[type='checkbox'],
+  .dashboard .taskrow input[type='checkbox'] {
+    width: 1.37rem;
+    height: 1.37rem;
+  }
+  .habitgrid {
+    gap: 0.5rem 0.21rem;
+    grid-template-columns: minmax(5rem, 1fr) repeat(7, minmax(1.18rem, 1.6rem));
+  }
+  .cmdlength {
+    max-height: 20vh;
+  }
+  .timer-row {
+    margin-bottom: 0.6rem;
+  }
+}
+@media (max-width: 365px) {
+  #switcher button {
+    font-size: 0.78rem;
+    padding: 0 0.3rem;
+  }
+  .grid2 {
+    grid-template-columns: 1fr;
+  }
+  .period {
+    gap: 0.25rem;
+  }
+  .snapshot .ico {
+    display: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :is(.hudtile, .dashCard, .viewlinks, .links-app, .menubar) {
+    background-color: #141c25;
+  }
+}
+
+/* A focused launcher retains one desktop behind the selected app. */
+body:not([data-scene]) #surface {
+  visibility: hidden;
+}
+.singleApp #switcher,
+.singleApp:not([data-scene='station']) .topmenus {
+  display: none;
+}
+.singleApp #brand strong {
+  display: inline;
+}
+#brand > img {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+.appShortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 1rem auto;
+}
+.appShortcuts button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.42rem;
+  width: clamp(7rem, 29%, 9rem);
+  font-size: 0.925rem;
+  padding: 0.74rem 0.25rem;
+  border-radius: 1.1rem;
+  white-space: normal;
+}
+.appShortcuts button:hover,
+.appShortcuts button:focus-visible {
+  background: #ffffff14;
+}
+.appShortcuts img {
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.slotTimes {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+.slotTime {
+  justify-content: flex-start;
+  min-height: 2.65rem;
+  padding-inline: 1rem;
+  text-align: left;
+}
+.slotTimes .helptext {
+  font-size: 0.92rem;
+}
+
+.dashCard.targetTrack {
+  margin-top: 1.1rem;
+  display: flex;
+  flex-direction: row;
+  gap: 1rem 2rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.targetCopy {
+  flex: 1 1 19rem;
+}
+.targetCopy header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem;
+}
+.targetCopy select {
+  width: auto;
+  font-size: 0.925rem;
+  height: 2.13rem;
+  padding-block: 0.25rem;
+}
+.targetCopy p {
+  color: var(--text);
+  margin: 0.46rem 0 0.22rem;
+  line-height: 1.45;
+}
+.targetCopy b {
+  color: var(--tone);
+}
+/* Target history is a card title like Daily movement and Steps: text colour, card-title size. */
+.targetCopy header h2 {
+  color: var(--text);
+  font-size: var(--t-body);
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+}
+.targetCopy small {
+  color: var(--mute);
+  font-size: 0.88rem;
+}
+.targetDates {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  width: min(23rem, 100%);
+}
+.targetDates button {
+  padding: 0.24rem 0;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--mute);
+}
+.targetDates button:hover {
+  background: #ffffff13;
+}
+.targetRing {
+  width: min(2.45rem, 95%);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #1d2b38 54%, transparent 56%), conic-gradient(var(--tone) var(--pct), #ffffff23 0);
+  font-variant-numeric: tabular-nums;
+  color: white;
+  font-size: 0.83rem;
+}
+.targetRing.met {
+  color: var(--tone);
+}
+.targetRing.unrecorded {
+  border: 1px dashed #ffffff40;
+  background: none;
+  color: var(--mute);
+}
+
+[data-scene='brief'] #shade {
+  background:
+    linear-gradient(155deg, #09122950, #0f1833ba 50%, #07111eee),
+    url(assets/observatory.webp) center/cover;
+}
+#briefPage {
+  width: min(93%, 77rem);
+  color: #eef6ff;
+  padding-top: clamp(0.75rem, 3vh, 2.5rem);
+}
+.briefHeading,
+.priorityCard header,
+.planTimeCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.5rem;
+}
+.briefHeading {
+  margin-bottom: clamp(1.25rem, 3vh, 2rem);
+}
+.dayline {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #b7dfff;
+  margin: 0;
+  font-size: var(--t-sm);
+  font-weight: 700;
+  letter-spacing: -0.006em;
+}
+.dayline .ico {
+  width: 1rem;
+  height: 1rem;
+}
+.briefHeading h1 {
+  margin-top: 0.375rem;
+}
+.briefSummary {
+  margin-top: 0.5rem;
+  color: #b6cde1;
+  font-size: var(--t-md);
+}
+.briefColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.84fr) minmax(16rem, 1fr);
+  gap: 1.28rem;
+  align-items: start;
+}
+.priorityCard,
+.planTimeCard {
+  border: 1px solid #b8ebff26;
+  border-radius: var(--r-xl);
+  background: linear-gradient(130deg, #193453d6, #0a1b2cd9);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow: 0 1.2rem 3rem #0002;
+  padding: clamp(1.05rem, 2.4vw, 1.95rem);
+}
+.priorityCard header {
+  margin-bottom: 0.53rem;
+  align-items: flex-end;
+}
+.priorityCard header .iconbutton {
+  margin-bottom: -0.2rem;
+  color: #a1dcff;
+}
+.priorityCard h2,
+.planTimeCard h2 {
+  font-size: var(--t-xl);
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+/* Agent role labels (Advisor, Scout, Operator) sit over each card title as quiet eyebrows. */
+.briefLabel {
+  display: block;
+  margin-bottom: 0.25rem;
+  line-height: 1.4;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8fcdf0;
+}
+.priorityCard ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.briefItem {
+  display: flex;
+  gap: 0.96rem;
+  border-top: 1px solid #9fceff23;
+  align-items: flex-start;
+  padding: 1.13rem 0;
+}
+.briefItem:last-child {
+  padding-bottom: 0;
+}
+.briefItem > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.briefItem span,
+.priorityCard p,
+.planTimeCard p,
+.briefSources button > span span {
+  font-size: 0.927rem;
+  line-height: 1.5;
+  color: #b6cde1;
+}
+.briefItem h3,
+.calmDay h3 {
+  font-size: 1.15rem;
+  letter-spacing: -0.012em;
+  line-height: 1.46;
+  margin: 0.2rem 0 0.5rem;
+}
+.taskIcon,
+.briefSources .ico {
+  color: #92d9ff;
+}
+.taskIcon {
+  background: #7abaff20;
+  width: 2.45rem;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+}
+.briefItem .doItem {
+  height: auto;
+  font-size: var(--t-md);
+  border-color: #86d8ff30;
+}
+.briefSources {
+  display: grid;
+  gap: 0.24rem;
+}
+.briefSources button {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+  padding: 0.75rem 0.5rem;
+  border-top: 1px solid #9fceff23;
+  border-radius: var(--r-sm);
+}
+.briefSources button:hover:not(:disabled) {
+  background: #c2e1ff0f;
+}
+.briefSources button b {
+  font-size: var(--t-body);
+}
+.briefSources button > span {
+  display: grid;
+  gap: 0.14rem;
+  overflow-wrap: anywhere;
+  flex: 1;
+  min-width: 0;
+}
+/* Source icon chip with a live dot when the source reports data. */
+.srcIcon {
+  position: relative;
+  flex: none;
+  width: 2.125rem;
+  height: 2.125rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  background: #7abaff1c;
+  box-shadow: inset 0 0 0 1px #9fd8ff1f;
+}
+.srcIcon .ico {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.briefSources .on .srcIcon::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px #10233a;
+}
+.briefSources .off .srcIcon {
+  background: var(--fill-1);
+  box-shadow: inset 0 0 0 1px var(--fill-2);
+}
+.briefSources .off .srcIcon .ico {
+  color: var(--mute);
+}
+.srcState {
+  color: #9fb3c6;
+}
+.srcAction {
+  color: var(--app);
+}
+.briefSources button > .ico:last-child {
+  width: 1rem;
+  height: 1rem;
+  color: #8fa8bd;
+  opacity: 0.7;
+}
+.briefSources button:hover > .ico:last-child {
+  opacity: 1;
+}
+.calmDay {
+  margin-block: 1.5rem 0.5rem;
+}
+.calmDay .emptyBadge {
+  margin-bottom: 0.75rem;
+}
+.calmDay p {
+  margin-bottom: 1rem;
+}
+.priorityCard [data-keep='restore'] {
+  margin-top: 1rem;
+}
+.planTimeCard {
+  margin-top: 1.28rem;
+  background:
+    radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--app) 13%, transparent), transparent 62%),
+    linear-gradient(130deg, #193453d6, #0a1b2cd9);
+}
+.planTimeCard h2 {
+  margin: 0.4rem 0 0.3rem;
+}
+/* Brief's action button follows the Jarvis accent (was lime by accident: .dashboard button.primary won). */
+.repo-option {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 770px) {
+  .briefColumns {
+    grid-template-columns: 1fr;
+  }
+  .viewlinks button {
+    padding: 0.54rem 0.48rem;
+  }
+}
+@media (max-width: 450px) {
+  .viewlinks button {
+    font-size: 0.85rem;
+    padding-inline: 0.39rem;
+  }
+  .links-app {
+    padding-inline: 0.52rem;
+  }
+}
+@media (max-width: 350px) {
+  .viewlinks {
+    gap: 0;
+  }
+  .viewlinks button {
+    padding-inline: 0.27rem;
+  }
+}
+#tabUpdate {
+  color: #ffdfac;
+  font-size: 1.33rem;
+  background: #fbc58523;
+}
+@media (max-width: 760px) {
+  body:has(#tabUpdate:not([hidden])):not(.singleApp) #clock {
+    display: none;
+  }
+}
+
+@media (max-width: 890px) {
+  .dayReadout {
+    display: none;
+  }
+}
+
+/* Overdue work in the Jarvis Priorities tile. */
+.hudrow.late small {
+  color: var(--warn);
+}
+
+/* ---------- Round 3: Jarvis replies, voice states, commands, Planner and Memory ---------- */
+
+/* Reply card: the question as a quiet line, the answer as lead plus rows, tools at the foot. */
+.replyAsk {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--ice);
+}
+.replyAsk .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+  opacity: 0.75;
+}
+.question {
+  color: #bfe6f6;
+  font-size: var(--t-sm);
+}
+.replyText > p + p,
+.replyText > p + ul {
+  margin-top: 0.5rem;
+}
+.replyLead {
+  font-weight: 700;
+  color: #f4fbff;
+  letter-spacing: -0.015em;
+}
+.replyList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.replyList li {
+  position: relative;
+  padding-left: 1rem;
+  color: #d8e9f2;
+  font-size: var(--t-body);
+  line-height: 1.45;
+}
+.replyList li::before {
+  content: '';
+  position: absolute;
+  left: 0.125rem;
+  top: 0.6em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent, var(--ice));
+  opacity: 0.8;
+}
+.replyCmd {
+  display: block;
+  margin-top: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  font-size: var(--t-md);
+  border-radius: var(--r-sm);
+  background: var(--sunk);
+  border: 1px solid var(--fill-2);
+  white-space: pre-wrap;
+}
+.replyTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--t-xs);
+  color: #a9c8d8;
+}
+.replyTag .ico {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.replyFoot .iconbutton {
+  width: 1.875rem;
+  height: 1.875rem;
+  color: #bcd6e4;
+}
+.replyFoot .iconbutton .ico {
+  width: 1rem;
+  height: 1rem;
+}
+.has-reply #answer.waiting {
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.replyWait {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--soft);
+}
+.replyWait i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: replyDot 1.2s ease-in-out infinite;
+}
+.replyWait i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.replyWait i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.replyWait span {
+  margin-left: 0.5rem;
+}
+@keyframes replyDot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+/* Voice states: the field and the mic say what is happening, not only the orb. */
+#deck[data-state='listening'] #askbar {
+  border-color: #87f9cdb3;
+  box-shadow:
+    inset 0 1px #bbf3ff2f,
+    0 0 0 3px #87f9cd1c,
+    0 0 26px -4px #87f9cd59,
+    0 12px 32px #02051696;
+}
+#deck[data-state='listening'] #asktext::placeholder {
+  color: #a8f2d3;
+}
+#deck[data-state='listening'] #talk {
+  color: #87f9cd;
+  animation: micRing 1.6s ease-out infinite;
+}
+#deck.wake #talk {
+  animation-duration: 2.6s;
+}
+@keyframes micRing {
+  0% {
+    box-shadow: 0 0 0 0 #87f9cd59;
+  }
+  75%,
+  100% {
+    box-shadow: 0 0 0 10px #87f9cd00;
+  }
+}
+#deck[data-state='thinking'] #coreStatus {
+  border-color: #d7c4ff66;
+}
+#deck[data-state='speaking'] #coreStatus {
+  border-color: #8feaff99;
+}
+#deck:not([data-state='ready']) #coreStatus .ico {
+  animation: statusBeat 1.4s ease-in-out infinite;
+}
+@keyframes statusBeat {
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .replyWait i,
+  #deck[data-state='listening'] #talk,
+  #deck:not([data-state='ready']) #coreStatus .ico {
+    animation: none;
+  }
+  .replyWait i {
+    opacity: 0.7;
+  }
+}
+
+/* Suggestions above the ask bar. Hidden while a reply, a draft or the microphone is active. */
+.starters {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.starters button {
+  height: 2rem;
+  padding: 0 0.875rem 0 0.75rem;
+  gap: 0.45rem;
+  border-radius: 999px;
+  font-size: var(--t-sm);
+  color: #dcf1fa;
+  background: rgb(7 22 35 / 0.78);
+  border: 1px solid #a0ecff33;
+  box-shadow: 0 6px 18px -6px #02081a99;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.starters button:hover:not(:disabled) {
+  background: rgb(18 48 68 / 0.86);
+  border-color: #a0ecff66;
+}
+.starters .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--ice);
+}
+/* Model status under the bar is a status, not a link: a dot, green when a model is connected. */
+.voicefoot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #bcd3df;
+}
+.voicefoot > span::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #bcd3df73;
+}
+.voicefoot > span.on::before {
+  background: var(--ok);
+}
+/* The narrow layout (max-width 641px, above) hides this status; restated here because the base
+   rule above comes later in the file and would win. */
+@media (max-width: 641px) {
+  .voicefoot > span {
+    display: none;
+  }
+}
+.hudtile .thinButton small {
+  margin-left: 0.125rem;
+  color: #9fc3d4;
+  font-size: var(--t-xs);
+}
+
+/* Commands sheet: wider, filterable, grouped in two columns. */
+#sheet:has(.cmdGroups) {
+  width: min(46rem, calc(100vw - 26px));
+}
+.sheetBody .cmdHint {
+  margin-top: 0.5rem;
+  font-size: var(--t-sm);
+  color: var(--mute);
+}
+.cmdGroups {
+  columns: 2 17rem;
+  column-gap: 1.25rem;
+}
+.cmdGroup {
+  break-inside: avoid;
+  padding-bottom: 0.875rem;
+}
+.cmdGroup :is(h3, h4) {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.125rem;
+  padding: 0.25rem 0.625rem;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--app);
+}
+.cmdGroup :is(h3, h4) .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.cmdGroup .mitem {
+  white-space: normal;
+  color: var(--soft);
+  padding: 0.375rem 0.625rem;
+}
+.cmdGroup .mitem:focus-visible {
+  background: var(--fill-2);
+  color: var(--text);
+}
+.sheetBody .cmdNone {
+  font-size: var(--t-md);
+  color: var(--mute);
+}
+
+/* Planner header and week line. */
+.weekTag {
+  margin-left: 0.25rem;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: var(--app);
+  background: color-mix(in srgb, var(--app) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app) 24%, transparent);
+}
+.weekTag.sample {
+  color: #f9e5be;
+  background: #fbc76a1c;
+  box-shadow: inset 0 0 0 1px #ffdc9e40;
+}
+.example .ico {
+  width: 1rem;
+  height: 1rem;
+}
+.cardtop :is(h2, h3) .cardCount {
+  margin-left: 0.125rem;
+  font-size: var(--t-xs);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--mute);
+}
+
+/* First run: the snapshot row becomes one clear start. */
+.snapshot.welcome {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1rem;
+  row-gap: 0.875rem;
+  align-content: center;
+  align-items: start;
+}
+.snapshot.welcome > div,
+.snapshot.welcome > div + div {
+  padding: 0;
+  border: 0;
+  gap: 0;
+}
+.snapshot.welcome > .buttonrow {
+  grid-column: 2;
+  flex-direction: row;
+  gap: 0.5rem;
+}
+.snapshot.welcome .emptyBadge {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.snapshot.welcome .buttonrow .ico {
+  color: currentColor;
+}
+.welcomeCopy h2 {
+  font: 700 var(--t-xl) / 1.25 var(--ui);
+  letter-spacing: -0.02em;
+}
+.welcomeCopy p {
+  margin-top: 0.25rem;
+  max-width: 48rem;
+  color: var(--soft);
+  font-size: var(--t-md);
+  line-height: 1.5;
+}
+
+/* One empty state for Planner and Memory cards. */
+.cardEmpty {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  padding: 0.125rem 0 0.5rem;
+}
+.cardEmpty .emptyBadge {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-bottom: 0.375rem;
+}
+.cardEmpty .emptyBadge .ico {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.cardEmpty b {
+  font-size: var(--t-body);
+}
+.cardEmpty p {
+  max-width: 26rem;
+  color: var(--mute);
+  font-size: var(--t-md);
+  line-height: 1.5;
+}
+.cardEmpty .buttonrow {
+  margin-top: 0.5rem;
+  gap: 0.5rem;
+}
+.cardHint {
+  margin-top: 0.75rem;
+  color: var(--mute);
+  font-size: var(--t-sm);
+}
+
+/* Tasks: groups in the current week, a real checkbox, options on hover. */
+.taskGroup {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.875rem 0 0.125rem;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.taskGroup:first-child {
+  padding-top: 0;
+}
+.taskGroup small {
+  font-size: var(--t-2xs);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.taskGroup.late {
+  color: var(--warn);
+}
+.taskList .taskrow:has(+ .taskGroup) {
+  border-bottom: 0;
+}
+/* Group headers take room, so the week's list gets more before it scrolls. */
+.weekdash .duecard .cardplace {
+  max-height: 24rem;
+}
+.dashboard .taskrow input[type='checkbox'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  border-radius: 5px;
+  border: 1.5px solid rgb(255 255 255 / 0.34);
+  background: rgb(255 255 255 / 0.03) center / 80% no-repeat;
+  cursor: pointer;
+  transition:
+    background-color 0.13s,
+    border-color 0.13s;
+}
+.dashboard .taskrow input[type='checkbox']:hover {
+  border-color: color-mix(in srgb, var(--green) 75%, transparent);
+}
+.dashboard .taskrow input[type='checkbox']:checked {
+  border-color: var(--green);
+  background-color: var(--green);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23192918' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+.dashboard .taskrow .checktext small.warn {
+  color: var(--warn) !important;
+}
+/* Bigger checkboxes on narrow screens, after the base size so they win. */
+@media (max-width: 641px) {
+  .dashboard .taskrow input[type='checkbox'] {
+    width: 1.37rem;
+    height: 1.37rem;
+  }
+}
+@media (hover: hover) {
+  .dashboard .taskrow > .iconbutton,
+  .memrow .splitrow > .iconbutton {
+    opacity: 0;
+  }
+  .dashboard .taskrow:hover > .iconbutton,
+  .dashboard .taskrow:focus-within > .iconbutton,
+  .memrow:hover .splitrow > .iconbutton,
+  .memrow:focus-within .splitrow > .iconbutton,
+  :is(.taskrow, .memrow) .iconbutton[aria-expanded='true'] {
+    opacity: 1;
+  }
+}
+
+/* Goals and the activity map. */
+.goalBtn small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--mute);
+}
+.goalBtn small .ico {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.goalBtn.achieved small {
+  color: var(--green);
+}
+.heatLegend {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 0.625rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.heatLegend .heat {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}
+.heatLegend .heat0 {
+  margin-left: 0.375rem;
+}
+.heatLegend .heat4 {
+  margin-right: 0.375rem;
+}
+.energycard .cardplace {
+  display: flex;
+  flex-direction: column;
+}
+.energycard .energybars {
+  flex: 1;
+  height: auto;
+}
+.sheetBody .reportLines::first-line {
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* Planner and Memory actions follow the page accent (the ice Run button was a leftover). */
+:is(#planPage, #memoryPage) .thinButton {
+  color: var(--app);
+  background: color-mix(in srgb, var(--app) 11%, transparent);
+  border-color: color-mix(in srgb, var(--app) 24%, transparent);
+}
+
+/* Find time: day, range and length line up across the three options. */
+.slotTime {
+  display: grid;
+  grid-template-columns: auto 5.5rem 1fr auto auto;
+  align-items: center;
+  column-gap: 0.75rem;
+}
+.slotTime b {
+  font-weight: 700;
+}
+/* Soft, not mute: the dialog is translucent, and a bright card behind it (the Planner's check squares on a
+   wide display) brought the 12px length under 4.5:1. */
+.slotTime small {
+  color: var(--soft);
+  font-size: var(--t-xs);
+}
+.slotTime .ico:last-child {
+  width: 1rem;
+  height: 1rem;
+  color: var(--mute);
+}
+
+/* Short screens: a smaller orb leaves room for a longer reply. */
+@media (max-height: 736px) {
+  #deck.has-reply #centerField {
+    top: 16%;
+    width: calc(var(--core-size) * 0.46);
+    height: calc(var(--core-size) * 0.46);
+  }
+  .has-reply #answer {
+    max-height: 46%;
+  }
+  .starters {
+    margin-bottom: 0.5rem;
+  }
+}
+@media (max-width: 890px) {
+  .snapshot.welcome > .buttonrow {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Round 6: one page frame for every app page ----------
+   Brief, Planner, Memory, Health, Markets and Creator each had their own width (77 to 89rem, 91 to 94%),
+   so the page title jumped 20 to 120px sideways when switching apps, and on a 2560 or 3440 display
+   every page was a 1,230 to 1,420px island. One gutter and one measure now, and the measure grows with
+   big displays (84rem up to 1,920px). The Jarvis tab row and the Command tiles share the same edges. */
+:root {
+  --page-gutter: clamp(1.5rem, 3vw, 4rem);
+  --page-max: clamp(84rem, 68vw, 120rem);
+}
+@media (min-width: 1056px) {
+  .altspace :is(.dashboard, #briefPage) {
+    width: min(100% - 2 * var(--page-gutter), var(--page-max));
+  }
+  #assistantSpace > .subheader {
+    width: min(100% - 2 * var(--page-gutter), var(--page-max));
+    max-width: none;
+    padding: 0;
+  }
+  /* Command: the tiles start where the tab row and every page title start. */
+  #deck {
+    max-width: none;
+    --hmargin: max(var(--page-gutter), (100% - var(--page-max)) / 2);
+  }
+  /* Page-level notes keep a readable line on wide pages. */
+  .altspace .dashboard > :is(p.subtext, p.disclosures, .helptext) {
+    max-width: 52rem;
+  }
+}
+/* Big displays: the Command tiles, rings and charts grow a little instead of staying laptop-sized. */
+@media (min-width: 2200px) and (min-height: 1200px) {
+  .hudpane {
+    width: 23.5rem;
+  }
+  .rings {
+    max-width: clamp(18rem, 26vh, 24rem);
+  }
+  .trendSvg {
+    height: clamp(8.1rem, 22vh, 20rem);
+  }
+}
+
+/* ---------- Round 7: one component scale across the app pages ----------
+   The tokens in studio.css :root are the source of truth. Page fields had their own well (#04061139,
+   16% border, 10px corner, 16px type, no focus ring) and three heights (40, 42, 43px) beside 36px
+   buttons; they now match the dialog fields and the 36px control height. */
+.altspace :is(.edit, .select) {
+  background-color: var(--sunk);
+  border-color: rgb(255 255 255 / 0.12);
+  border-radius: var(--r-sm);
+  font-size: var(--t-body);
+  transition:
+    border-color 0.13s,
+    box-shadow 0.13s;
+}
+.altspace :is(.edit, .select):hover {
+  border-color: rgb(255 255 255 / 0.18);
+}
+.altspace :is(.edit, .select, .dateField):focus {
+  border-color: color-mix(in srgb, var(--app) 62%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app) 18%, transparent);
+  outline: none;
+}
+/* Toolbar selects and search fields stand beside buttons and segmented controls: one height. */
+.altspace select.select {
+  min-height: var(--control);
+  padding-block: 0.3rem;
+  font-size: var(--t-md);
+}
+.altspace input.edit:not([type='checkbox'], [type='radio'], [type='range']) {
+  min-height: var(--control);
+  padding-block: 0.375rem;
+  line-height: 1.4;
+}
+/* Buttons with an 18px icon grew to 37px; a slimmer padding keeps every page button at the control
+   height (36px) while long labels can still wrap. */
+.altspace :is(.primary, .secondary, .example) {
+  padding-block: 0.375rem;
+}
+/* Date fields (Health day, Planner journal) sit beside 32px day arrows, Today and + buttons: same
+   height, hairline and corner. */
+.altspace .dateField {
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  font-size: var(--t-md);
+}
+/* Quiet text links on pages use the UI size (they inherited 14.4px from the button default). */
+.altspace .mutelink:not(.links-app, .go-today, .metricSel) {
+  font-size: var(--t-md);
+  border-radius: var(--r-sm);
+}

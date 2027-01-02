@@ -136,8 +136,12 @@ test('Round 6 phrasing fixes', () => {
   assert.equal(parseCommand('Good night, Jarvis', day).kind, 'wrap');
   assert.equal(parseCommand('good night jarvis', day).kind, 'wrap');
   assert.deepEqual(parseCommand('what is jarvis', day), { kind: 'ask', body: 'what is jarvis' });
-  assert.deepEqual(parseCommand('switch to dark mode', day), { kind: 'theme', body: 'night' });
-  assert.deepEqual(parseCommand('use Golden Hour', day), { kind: 'theme', body: 'day' });
+  assert.equal(parseCommand('switch to dark mode', day).body, 'night');
+  assert.equal(parseCommand('dark mode', day).body, 'night');
+  assert.equal(parseCommand('switch to night', day).body, 'night');
+  assert.deepEqual(parseCommand('use Golden Hour', day), { kind: 'theme', body: 'day', name: 'golden hour' });
+  assert.equal(parseCommand('journal: long day, Jarvis', day).body, 'long day, Jarvis');
+  assert.equal(parseCommand('plan a 0 minute study', day).kind, 'ask');
   assert.equal(parseCommand('switch to AINA', day).kind, 'open');
   assert.equal(parseCommand('hand off from claude to claude', day).kind, 'ask');
   assert.equal(parseCommand('hand off from codex to claude', day).target, 'claude');

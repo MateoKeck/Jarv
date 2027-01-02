@@ -442,7 +442,8 @@ function tick() {
   if (clockDay && clockDay !== today) dateChanged(clockDay, today);
   clockDay = today;
   // Jarvis's evening rows ("Wrap up my day") switch on at 5 PM, not at the deck's next redraw.
-  if (clockEvening !== now.getHours() >= 17) {
+  // The redraw replaces the tiles' and starters' buttons, so it waits while one of them has focus.
+  if (clockEvening !== now.getHours() >= 17 && !document.activeElement?.closest('.hudpane, .starters')) {
     clockEvening = !clockEvening;
     if (typeof updateDeck === 'function') updateDeck();
   }

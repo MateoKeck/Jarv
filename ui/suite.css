@@ -310,6 +310,7 @@ body:not([data-scene='station']) .moonlit {
   --core-size: min(57.8vh, 42.6vw, 46rem);
   --accent: #8feaff;
   --hmargin: clamp(1.2rem, 4.2vw, 5rem);
+  --pane-w: clamp(16.4rem, 22vw, 21rem);
 }
 #greeting {
   position: absolute;
@@ -421,7 +422,7 @@ body:not([data-scene='station']) .moonlit {
   position: absolute;
   /* Both columns share a top edge (was centered per column, so the tiles started at different heights). */
   top: max(0.5rem, calc(40% - 14.5rem));
-  width: clamp(16.4rem, 22vw, 21rem);
+  width: var(--pane-w);
   max-height: 76%;
   overflow: auto;
   scrollbar-width: none;
@@ -494,7 +495,7 @@ body:not([data-scene='station']) .moonlit {
   font-size: 0.94rem;
   line-height: 1.5;
 }
-h3 + .text-small {
+:is(h2, h3) + .text-small {
   margin-top: 0.65rem;
 }
 .thinButton {
@@ -3314,7 +3315,11 @@ body:not([data-scene]) #surface {
   /* Command: the tiles start where the tab row and every page title start. */
   #deck {
     max-width: none;
-    --hmargin: max(var(--page-gutter), (100% - var(--page-max)) / 2);
+    /* The page edge, but never closer than 3rem to the reactor. */
+    --hmargin: max(
+      var(--page-gutter),
+      min((100% - var(--page-max)) / 2, (100% - var(--core-size)) / 2 - var(--pane-w) - 3rem)
+    );
   }
   /* Page-level notes keep a readable line on wide pages. */
   .altspace .dashboard > :is(p.subtext, p.disclosures, .helptext) {
@@ -3323,8 +3328,8 @@ body:not([data-scene]) #surface {
 }
 /* Big displays: the Command tiles, rings and charts grow a little instead of staying laptop-sized. */
 @media (min-width: 2200px) and (min-height: 1200px) {
-  .hudpane {
-    width: 23.5rem;
+  #deck {
+    --pane-w: 23.5rem;
   }
   .rings {
     max-width: clamp(18rem, 26vh, 24rem);
