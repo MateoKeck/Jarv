@@ -8,6 +8,8 @@ const floorSent = new Map();
 let floorShort = false;
 const floorTilt = 52;
 let floorPick = '',
+  // The desk that holds the room's one Tab stop when none is picked: the last one focused.
+  floorRove = '',
   floorFilter = 'all',
   // The hint goes once you have opened a desk.
   floorUsed = false,
@@ -99,7 +101,8 @@ function buildFloor(el) {
     'Whole floor</button>' +
     '<button type="button" class="secondary floorStartAll"></button></div>' +
     '<div class="floorBody"><div class="floorView" tabindex="-1">' +
-    '<div class="room"><div class="plane"></div></div>' +
+    // One Tab stop for the whole room (a roving tabindex). Arrow keys move between desks.
+    '<div class="room" role="group" aria-label="Agent desks. Arrow keys move between desks."><div class="plane"></div></div>' +
     '<p class="floorHint"></p></div>' +
     '<aside class="inspector" tabindex="-1" aria-label="Agent details"></aside></div></div>';
   const app = $('.floorApp', el),
@@ -156,12 +159,32 @@ function buildFloor(el) {
     if (!e.target.closest('.desk') && floorPick) floorSelect('');
   });
   app.addEventListener('keydown', (e) => floorKeys(e));
+  // Focus decides which desk keeps the Tab stop, however it got there (click, arrows, N, ⌥5, Escape).
+  app.addEventListener('focusin', (e) => {
+    const desk = e.target.closest?.('.desk');
+    if (!desk) return;
+    floorRove = desk.dataset.key;
+    rove(app);
+  });
   // The view has no size while an agent takes the whole space, so watch its parent too.
   const sizes = new ResizeObserver(() => syncFloor(el));
   sizes.observe(view);
   sizes.observe($('.floorBody', app));
 }
 const anyLive = () => [...sessionMap.values()].some((s) => s.live);
+// One desk is in the Tab order: the focused one, else the picked one, else the last one focused
+// if it is still in view, else the first in view. Faded or scrolled-out desks never hold it.
+function rove(app) {
+  const desks = $$('.desk', app),
+    ok = (b) => b.classList.contains('picked') || b.dataset.seen === '1',
+    find = (key) => key && desks.find((b) => b.dataset.key === key && ok(b)),
+    held = document.activeElement?.closest?.('.desk'),
+    stop = (held && desks.includes(held) ? held : null) || find(floorPick) || find(floorRove) || desks.find(ok);
+  for (const b of desks) {
+    const index = b === stop ? 0 : -1;
+    if (b.tabIndex !== index) b.tabIndex = index;
+  }
+}
 function buildPlane(plane, layout) {
   plane.style.width = layout.width + 'px';
   plane.style.height = layout.depth + 'px';
@@ -207,7 +230,7 @@ function buildPlane(plane, layout) {
       r.desks
         .map(
           (d) =>
-            '<button type="button" class="desk k-' +
+            '<button type="button" tabindex="-1" class="desk k-' +
             d.k +
             '" data-key="' +
             d.key +
@@ -346,6 +369,7 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   $('.floorReset', app).hidden = !floorPick && !floorCam.x && !floorCam.y;
   fitRoom(app);
   placeCamera(app);
+  rove(app);
   drawInspector(app);
   // The desk that had the keyboard is out of sight now.
   if (app.matches('.tiny.inspecting') && view.contains(document.activeElement)) $('.inspector', app).focus({ preventScroll: true });
@@ -450,14 +474,16 @@ function frameDesk(app, camera) {
     const out = away.includes(el.dataset.y);
     el.classList.toggle('away', out);
   }
-  // A desk that is faded or scrolled out of the room leaves the Tab order. Arrow keys still reach it.
+  // A desk that is faded or scrolled out of the room can't hold the Tab stop. Arrow keys still reach it.
   room.style.transform = 'scale(' + best.scale + ')';
   const edge = view.getBoundingClientRect(),
     marks = $$('.desk', plane).map((d) => [d, $('.plate', d).getBoundingClientRect()]);
   for (const [d, r] of marks) {
     const seen = r.bottom > edge.top && r.top < edge.bottom && r.right > edge.left && r.left < edge.right;
-    d.tabIndex = d.matches('.picked') || (seen && !d.matches('.away')) ? 0 : -1;
+    const inView = seen && !d.matches('.away') ? '1' : '';
+    if (d.dataset.seen !== inView) d.dataset.seen = inView;
   }
+  rove(app);
   [room.style.transform, plane.style.transform] = before;
   void plane.offsetWidth;
   plane.style.transition = room.style.transition = '';
