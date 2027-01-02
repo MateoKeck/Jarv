@@ -294,7 +294,10 @@ function composerSubmit() {
   if (keys.length === 2) arrange('split');
   else reveal(keys[0]);
   // No return key is sent to a running agent, even when the pasted text spans lines.
-  keys.forEach((k) => session(p, k).term.paste(text));
+  keys.forEach((k) => {
+    session(p, k).term.paste(text);
+    session(p, k).pasted = Date.now();
+  });
   session(p, keys[0]).term.focus();
   toast('Pasted. Check the prompt and press Return in each ready terminal.', 5500);
 }
@@ -523,7 +526,9 @@ async function launchDialog(p, keys, draft = '', assignment = null) {
             errors.push(names[k] + ' · ' + (result.reason?.message || String(result.reason)));
           });
           if (errors.length) {
-            problem(errors.join(' ') + (assignment || prompt ? ' Open Prompts to recover the failed launch.' : ''));
+            problem(
+              errors.join(' ') + (assignment || prompt ? ' Open Prompts to recover the failed launch.' : '')
+            );
           } else if (draft && !prompt)
             toast('Finish setup, then choose Paste. Your draft is still in the bar.', 4200);
           if (!errors.length && prompt === p.draft.trim() && prompt) {
@@ -646,7 +651,12 @@ async function spawnTerminal(p, k, writer, prompt) {
       if (text.length > 128000) return problem('That paste is too large. Break it into smaller pieces.');
       return attempt(() => api('input', { id, text, binary }));
     };
-    term.onData((text) => write(text));
+    term.onData((text) => {
+      s.seen = Date.now();
+      // A Return typed in the terminal sends any pasted text. Pastes carry \r inside brackets.
+      if (text.includes('\r') && !text.includes('\x1b[200~')) s.pasted = 0;
+      return write(text);
+    });
     term.onBinary((text) => write(text, true));
     term.attachCustomKeyEventHandler((e) => !(e.metaKey && ['k', 'b', 'j'].includes(e.key.toLowerCase())));
     await api('start', { project: p.id, kind: k, id, rows: term.rows, cols: term.cols, writer, prompt });
@@ -691,7 +701,10 @@ function terminalEvent(e) {
   const s = [...sessionMap.values()].find((x) => x.id === e.id);
   if (!s) return;
   if (e.kind === 'bytes') {
-    s.last = Date.now();
+    const t = Date.now();
+    // A new burst starts when output resumes after a quiet spell.
+    if (!s.last || t - s.last >= Floor.quietAfter) s.burst = t;
+    s.last = t;
     return new Promise((resolve) => s.term.write(toBytes(e.data), () => resolve(true)));
   }
   if (e.kind === 'exit') {
@@ -705,7 +718,10 @@ function terminalEvent(e) {
     refreshAssist();
     if (e.code === 126 || e.code === 127)
       toast(
-        names[s.k] + ' exited with code ' + e.code + '. Check the CLI path. Look in Prompts for any launch draft.',
+        names[s.k] +
+          ' exited with code ' +
+          e.code +
+          '. Check the CLI path. Look in Prompts for any launch draft.',
         7600
       );
     else toast(names[s.k] + ' ended in ' + s.p.name);
@@ -727,6 +743,7 @@ function updateActivity() {
       if (e?.getBoundingClientRect().width) e.textContent = screenText(s, 2).slice(-350);
     }
   }
+  attentionTick();
   if (proj()?.visible.includes('floor')) syncFloor();
 }
 function activeBrief() {

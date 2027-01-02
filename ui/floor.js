@@ -29,6 +29,9 @@ function floorLookup(pid, k) {
       stopped: s.stopped,
       exit: s.exit,
       writer: s.writer,
+      seen: s.seen,
+      burst: s.burst,
+      pasted: s.pasted,
     }
   );
 }
@@ -84,6 +87,7 @@ function buildFloor(el) {
     '<span class="stretch"></span>' +
     '<div class="floorFilter" role="group" aria-label="Workspaces on the floor">' +
     '<button type="button" data-filter="all">All</button><button type="button" data-filter="active">Active</button></div>' +
+    '<button type="button" class="secondary floorNext" hidden></button>' +
     '<button type="button" class="secondary floorReset" hidden>' +
     ico('overlap') +
     'Whole floor</button>' +
@@ -104,6 +108,7 @@ function buildFloor(el) {
       })
   );
   on('.floorReset', () => floorSelect(''), app);
+  on('.floorNext', () => floorNext(), app);
   on(
     '.floorStartAll',
     () => {
@@ -134,6 +139,25 @@ function buildFloor(el) {
     if (!e.target.closest('.desk') && floorPick) floorSelect('');
   });
   app.addEventListener('keydown', (e) => {
+    const typing = e.target.closest('textarea,input,select');
+    const dir = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
+    if (!typing && dir && !e.metaKey && !e.altKey && !e.ctrlKey && floorLayout) {
+      e.preventDefault();
+      floorSelect(Floor.neighbor(floorLayout, floorPick, dir), false);
+      $('.desk[data-key="' + floorPick + '"]', app)?.focus({ preventScroll: true });
+      return;
+    }
+    if (!typing && (e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      return floorNext();
+    }
+    if (e.key === 'Escape' && floorPick && typing) {
+      // First Esc leaves the instruction box for the desk, so arrows work again.
+      e.preventDefault();
+      e.stopPropagation();
+      $('.desk[data-key="' + floorPick + '"]', app)?.focus({ preventScroll: true });
+      return;
+    }
     if (e.key === 'Escape' && floorPick && !e.target.closest('textarea')) {
       e.preventDefault();
       e.stopPropagation();
@@ -235,12 +259,14 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     const b = $('.desk[data-key="' + d.key + '"]', plane),
       p = floorDesk(d.key).p;
     if (!b || !p) continue;
+    const need = floorNeeds.get(d.key);
     const cls =
       'desk k-' +
       d.k +
       ' ' +
       d.state +
-      (d.check ? ' check' : '') +
+      (d.check || need ? ' check' : '') +
+      (need ? ' need need-' + need.need : '') +
       (d.key === floorPick ? ' picked' : '') +
       (floorPick && d.key !== floorPick ? ' dim' : '');
     if (b.className !== cls) b.className = cls;
@@ -251,7 +277,7 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     );
     b.title = names[d.k] + ' · ' + p.name + ' · ' + label;
     b.setAttribute('aria-pressed', String(d.key === floorPick));
-    setIn($('.plate small', b), d.short);
+    setIn($('.plate small', b), need ? need.label.split(' · ')[0] : d.short);
     const line = floorBubble(p, d);
     setIn($('.bubble span', b), line);
     $('.bubble', b).classList.toggle('has', !!line);
@@ -285,6 +311,12 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
         : 'Sample agents show how the floor works. Nothing runs in the browser.'
   );
   $('.floorReset', app).hidden = !floorPick && !floorCam.x && !floorCam.y;
+  const next = $('.floorNext', app),
+    waiting = floorQueue.filter((v) => v.key !== floorPick).length;
+  next.hidden = !waiting;
+  const nextText = 'Needs you · ' + waiting;
+  if (waiting && next.textContent !== nextText) buttonLabel(next, 'bolt', nextText);
+  next.title = 'Jump to the next desk with unread output (N or ⌥5)';
   fitRoom(app);
   placeCamera(app);
   drawInspector(app);
@@ -346,12 +378,16 @@ function placeCamera(app) {
   zoomRoom(app);
   $('.floorReset', app).hidden = !floorPick && !floorCam.x && !floorCam.y;
 }
-function floorSelect(key) {
+function floorSelect(key, toBox = true) {
   stopCaptureFor();
   floorPick = key;
   floorCam = key && floorLayout ? Floor.focus(floorLayout, key) : { x: 0, y: 0 };
   syncFloor();
-  if (key) $('.inspector textarea', getPane(proj(), 'floor'))?.focus({ preventScroll: true });
+  if (!key) return;
+  const pane = getPane(proj(), 'floor');
+  // CodeRabbit has no instruction box. Keep focus inside the floor so keys still work.
+  const box = toBox && $('.inspector textarea', pane);
+  (box || $('.desk[data-key="' + key + '"]', pane))?.focus({ preventScroll: true });
 }
 function stopCaptureFor() {
   if (commandCapture?.field) stopCapture();
@@ -380,7 +416,16 @@ function drawInspector(app) {
     box.dataset.live = '';
     box.innerHTML = inspectorMarkup(p, k);
     bindInspector(box, p, k);
-    $('.inspTail', box).dataset.stick = '1';
+    box.dataset.follow = '1';
+    const atEnd = (e) => e.scrollTop + e.clientHeight >= e.scrollHeight - 4;
+    const intent = () =>
+      requestAnimationFrame(() => {
+        box.dataset.follow = atEnd($('.inspScroll', box)) && atEnd($('.inspTail', box)) ? '1' : '0';
+      });
+    for (const e of [$('.inspScroll', box), $('.inspTail', box)]) {
+      e.addEventListener('wheel', intent, { passive: true });
+      e.addEventListener('keyup', intent);
+    }
   }
   const s = mac ? session(p, k) : null;
   // A launch prompt that ran at start no longer needs to wait in the box.
@@ -394,7 +439,11 @@ function drawInspector(app) {
   }
   const state = $('.inspState', box);
   state.className = 'inspState ' + d.state + (d.check ? ' check' : '');
-  setIn($('.inspLabel', box), (mac ? '' : 'Sample · ') + d.label);
+  const need = floorNeeds.get(floorPick);
+  setIn(
+    $('.inspLabel', box),
+    (mac ? '' : 'Sample · ') + (need && need.need === 'pasted' ? need.label : d.label)
+  );
   setIn($('.inspMode', box), d.mode || (mac ? 'Not started' : 'Simulated'));
   setIn($('.inspTime', box), d.runtime || '—');
   setIn($('.inspFolder', box), mac ? (folders[p.id] ? titleSlug(p) : 'Not chosen') : 'Preview');
@@ -403,13 +452,14 @@ function drawInspector(app) {
   if (s?.prompt) setIn($('pre', goal), s.prompt);
   const tail = $('.inspTail', box);
   const text = floorTail(p, k) || (mac ? 'No output yet.' : '');
-  if (tail.textContent !== text) {
-    // Follow new output unless the person scrolled up to read.
-    const end = tail.dataset.stick || tail.scrollTop + tail.clientHeight >= tail.scrollHeight - 4;
-    tail.textContent = text;
-    if (end) tail.scrollTop = tail.scrollHeight;
+  if (tail.textContent !== text) tail.textContent = text;
+  // Follow the newest line unless the person scrolled up to read. Both the tail and
+  // the inspector body can overflow, and the body reflows while the panel opens.
+  if (box.dataset.follow !== '0') {
+    const outer = $('.inspScroll', box);
+    tail.scrollTop = tail.scrollHeight;
+    outer.scrollTop = outer.scrollHeight;
   }
-  tail.dataset.stick = '';
   const live = mac ? (s?.live ? 'live' : s ? 'ended' : 'none') : 'sim';
   if (box.dataset.live !== live) {
     box.dataset.live = live;
@@ -569,6 +619,7 @@ function floorPaste(p, k, area) {
     );
   // No Return key is sent here, even when the text spans lines.
   s.term.paste(text);
+  s.pasted = Date.now();
   area.value = '';
   area.oninput();
   toast('Pasted into ' + names[k] + ' in ' + p.name + '. Nothing runs until you press Return.', 5200);
@@ -577,6 +628,8 @@ async function floorReturn(p, k) {
   const s = session(p, k);
   if (!s?.live) throw Error('This terminal has ended.');
   await api('input', { id: s.id, text: '\r' });
+  s.pasted = 0;
+  s.seen = Date.now();
   toast('Pressed Return in ' + names[k] + ' · ' + p.name);
 }
 function floorStart(p, k, text) {
@@ -616,4 +669,65 @@ function floorAsk(p, k, text) {
       }
     );
   apply();
+}
+
+// Attention: desks with output Mateo has not looked at. Runs every tick from
+// updateActivity, whether or not the floor is open. It only reads and announces.
+let floorQueue = [],
+  floorNeeds = new Map(),
+  floorAnnounced = new Set(),
+  floorBase = '';
+function watching(s) {
+  if (document.hidden || !document.hasFocus() || S.area !== 'station') return false;
+  // The floor shows any workspace's desk in its inspector.
+  if (front(proj()) === 'floor') return floorPick === s.p.id + ':' + s.k;
+  const p = s.p;
+  if (p !== proj()) return false;
+  const pane = getPane(p, s.k);
+  if (!pane || pane.hidden || !p.visible.includes(s.k)) return false;
+  // In the split view both agents are on screen.
+  return front(p) === s.k || (!p.zoom && agents.includes(s.k) && agents.includes(front(p)));
+}
+function attentionTick() {
+  if (!mac) return;
+  const now = Date.now();
+  for (const s of sessionMap.values()) if (watching(s)) s.seen = now;
+  floorQueue = Floor.queue(
+    [...sessionMap.values()].map((s) => [s.p.id + ':' + s.k, floorLookup(s.p.id, s.k)]),
+    now
+  );
+  floorNeeds = new Map(floorQueue.map((v) => [v.key, v]));
+  const fresh = floorQueue.filter((v) => !floorAnnounced.has(v.key + '@' + v.at));
+  floorAnnounced = new Set(floorQueue.map((v) => v.key + '@' + v.at));
+  if (fresh.length) {
+    const { p, k } = floorDesk(fresh[0].key);
+    const what =
+      fresh[0].need === 'failed'
+        ? 'exited with an error'
+        : fresh[0].need === 'ended'
+          ? 'ended'
+          : fresh[0].need === 'pasted'
+            ? 'has pasted text with no Return yet'
+            : 'went quiet with new output';
+    if (p) toast(names[k] + ' in ' + p.name + ' ' + what + '. Press ⌥5 to jump there.', 6000);
+  }
+  if (!floorBase || !document.title.endsWith(floorBase)) floorBase = document.title.replace(/^\(\d+\) /, '');
+  const title = Floor.badged(floorBase, floorQueue.length);
+  if (document.title !== title) document.title = title;
+}
+// Opens the floor on the most urgent desk. Repeating cycles through the queue.
+function floorNext() {
+  if (S.area !== 'station') goArea('station');
+  const keys = floorQueue.map((v) => v.key);
+  if (!keys.length) {
+    const live = [...sessionMap.values()].filter((s) => s.live).length;
+    return toast(live ? 'No desk needs you. ' + live + ' sessions running.' : 'No sessions are running.');
+  }
+  // Looking at a desk marks it seen, so it leaves the queue; this still cycles if it has not yet.
+  const key = keys[(keys.indexOf(floorPick) + 1) % keys.length];
+  const { p } = floorDesk(key);
+  if (!p) return;
+  if (!proj().visible.includes('floor') || front(proj()) !== 'floor') reveal('floor', false);
+  floorFilter = 'all';
+  floorSelect(key);
 }

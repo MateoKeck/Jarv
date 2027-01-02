@@ -602,6 +602,31 @@ function parseCommand(text, today = dayKey()) {
   )
     return action('focus', m[1] || m[2] || '');
   if ((m = t.match(/^run (?:routine )?(.+)/i))) return action('routine', m[1]);
+  if (
+    /^(?:what needs me|who needs me|what(?:'s| is) waiting on me|(?:go to |open |show )?(?:the )?next agent|who(?:'s| is) (?:done|finished|quiet))[.!?]?$/i.test(
+      t
+    )
+  )
+    return action('nextAgent');
+  // "Open Codex in Jarv" / "Start Claude in AINA". The workspace is resolved by the caller.
+  if (
+    (m = t.match(
+      /^(show|open|go to|start|launch|stop) (?:the )?(claude(?: code)?|codex|code ?rabbit|shell|both agents|the agents)(?: in| for) (.+?)[.!?]?$/i
+    ))
+  ) {
+    const verb = m[1].toLowerCase(),
+      who = m[2]
+        .toLowerCase()
+        .replace(' code', '')
+        .replace(/^the /, '')
+        .replace(/^code ?rabbit$/, 'coderabbit');
+    return {
+      kind:
+        verb === 'stop' ? 'stopAgent' : verb === 'start' || verb === 'launch' ? 'startAgent' : 'openAgent',
+      body: m[3],
+      target: who === 'both agents' || who === 'agents' ? 'both' : who,
+    };
+  }
   if ((m = t.match(/^(?:show|open|go to) (?:the |my )?(.+)/i)))
     return action('open', m[1].replace(/[.!?]+$/, ''));
   if (

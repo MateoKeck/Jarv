@@ -123,6 +123,62 @@ function makeFloor() {
     return line.length > max ? line.slice(0, max - 1) + '…' : line;
   }
 
+  // Attention: which desks have something Mateo has not looked at yet. Still
+  // output facts only: when output stopped, when he last looked (seen), when the
+  // current burst began (burst) and a paste with no Return after it (pasted).
+  const settleAfter = 5000;
+  const minBurst = 8000;
+  const pasteNag = 30000;
+  const needRank = { failed: 0, pasted: 1, unread: 2, ended: 3 };
+  function attention(s, now = Date.now()) {
+    if (!s) return null;
+    const seen = s.seen || 0;
+    if (!s.live) {
+      const at = s.stopped || 0;
+      if (!at || at <= seen) return null;
+      const failed = Number.isInteger(s.exit) && s.exit !== 0;
+      return failed
+        ? { need: 'failed', at, label: 'Exit ' + s.exit + ' · unread' }
+        : { need: 'ended', at, label: 'Ended · unread' };
+    }
+    if (s.pasted && now - s.pasted >= pasteNag)
+      return {
+        need: 'pasted',
+        at: s.pasted,
+        label: 'Pasted ' + since(now - s.pasted) + ' ago · Return not pressed',
+      };
+    if (!s.last || s.last <= seen) return null;
+    const quiet = now - s.last;
+    if (quiet < settleAfter) return null;
+    // A blip (an echo or one status line) only counts once it has sat for a minute.
+    if (s.last - (s.burst || s.last) < minBurst && quiet < checkAfter) return null;
+    return { need: 'unread', at: s.last, label: 'New output · quiet ' + since(quiet) };
+  }
+  // entries: [[key, summary]]. Most urgent first; within a kind, waiting longest first.
+  function queue(entries, now = Date.now()) {
+    return entries
+      .map(([key, s]) => ({ key, ...attention(s, now) }))
+      .filter((v) => v.need)
+      .sort((a, b) => needRank[a.need] - needRank[b.need] || a.at - b.at || (a.key < b.key ? -1 : 1));
+  }
+  // Arrow keys on the floor. "up" walks toward the back wall (smaller y).
+  function neighbor(layout, key, dir) {
+    const desks = layout.rows.flatMap((r) => r.desks);
+    const d = desks.find((v) => v.key === key);
+    if (!d) return desks[0]?.key || '';
+    const [dx, dy] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[dir] || [0, 0];
+    let best = null,
+      score = Infinity;
+    for (const v of desks) {
+      const along = (v.x - d.x) * dx + (v.y - d.y) * dy;
+      if (v === d || along <= 0) continue;
+      const s = along + Math.abs(dx ? v.y - d.y : v.x - d.x) * 3;
+      if (s < score) [best, score] = [v, s];
+    }
+    return best ? best.key : key;
+  }
+  const badged = (title, n) => (n > 0 ? '(' + n + ') ' : '') + String(title).replace(/^\(\d+\) /, '');
+
   // Deterministic timing for the labeled browser simulation. No agent runs.
   function simulated(seed, k, now = Date.now()) {
     let h = 7;
@@ -137,6 +193,20 @@ function makeFloor() {
     };
   }
 
-  return { order, deskState, plan, tally, focus, lastLine, simulated, since };
+  return {
+    quietAfter,
+    order,
+    deskState,
+    plan,
+    tally,
+    focus,
+    lastLine,
+    simulated,
+    since,
+    attention,
+    queue,
+    neighbor,
+    badged,
+  };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeFloor;

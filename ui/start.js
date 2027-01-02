@@ -125,6 +125,7 @@ function help() {
     ['Focus Codex', '⌥ 2'],
     ['All sessions', '⌥ 3'],
     ['Agent floor', '⌥ 4'],
+    ['Next agent that needs you', '⌥ 5'],
     ['New line in shared prompt', 'Shift Return'],
     ['Restore wallpaper view', 'Esc'],
   ];
@@ -150,7 +151,9 @@ function macGuide() {
       '<a class="repository" href="' +
       sourceRepo +
       '/pulls" target="_blank" rel="noopener noreferrer">GitHub reviews</a></div>' +
-      (location.protocol === 'file:' ? '' : '<p class="subtext">Sign in to GitHub with repository access before downloading the private source.</p>'),
+      (location.protocol === 'file:'
+        ? ''
+        : '<p class="subtext">Sign in to GitHub with repository access before downloading the private source.</p>'),
     [['Data and backup', backups], done]
   );
   if (location.protocol === 'file:') {
@@ -424,11 +427,12 @@ function register() {
           return;
         }
       }
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-4]$/.test(e.code)) {
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-5]$/.test(e.code)) {
         e.preventDefault();
         e.stopPropagation();
         const key = Number(e.code.slice(-1));
         if (S.area !== 'station') goArea('station');
+        if (key === 5) return floorNext();
         if (key === 0) arrange('split');
         else reveal(['claude', 'codex', 'activity', 'floor'][key - 1]);
       }
