@@ -249,6 +249,13 @@ test('pasted newlines and terminal replies are not a Return', () => {
   assert.equal(Floor.submits('\x1b\r'), false);
   assert.equal(Floor.typed('\x1b[I'), false);
   assert.equal(Floor.typed('\x1b[<0;10;5M'), false);
+  // Color and mode answers, which xterm sends with nobody at the keyboard.
+  assert.equal(Floor.typed('\x1b]11;rgb:1010/1010/1010\x07'), false);
+  assert.equal(Floor.typed('\x1b]11;rgb:1010/1010/1010\x1b\\'), false);
+  assert.equal(Floor.typed('\x1b[?2026;2$y'), false);
+  assert.equal(Floor.typed('\x1bP1+r\x1b\\'), false);
+  assert.equal(Floor.typed('\x1b[A'), true);
+  assert.equal(Floor.typed('\x1b]11;x\x07y'), true);
   assert.equal(Floor.typed('y'), true);
 });
 

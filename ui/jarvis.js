@@ -56,7 +56,7 @@ function agendaReport({ day = '', next = false } = {}) {
   }
   if (day) {
     if (day > shiftDay(dayKey(), 6)) return 'Jarv reads the next seven days of your calendar.';
-    upcoming = upcoming.filter((e) => eventDay(e) === day);
+    upcoming = upcoming.filter((e) => eventDay(e) <= day && dayKey(new Date(Math.max(e.start, e.end - 1))) >= day);
     if (!upcoming.length) return 'Nothing on your connected calendars for ' + displayDay(day) + '.';
   }
   if (!upcoming.length) return 'No upcoming events on your connected calendars in the next seven days.';
@@ -571,6 +571,10 @@ function confirmVoiceTask(q, draft) {
   );
   card.reply = lastReply;
   voiceDraft = card;
+  renderReply();
+}
+// Drawn with the reply, so leaving the page and returning keeps them.
+function voiceChoices(card) {
   const foot = $('#answer .replyFoot');
   for (const [text, word] of [['Cancel', 'cancel'], ['Edit', 'edit'], ['Save', 'save']]) {
     const b = make('button', { class: 'thinButton' }, text);
@@ -633,6 +637,12 @@ function renderReply() {
   if (button) {
     on('.act', button[1], e).textContent = button[0];
   }
+  if (voiceDraft && voiceDraft.reply === lastReply) voiceChoices(voiceDraft);
+  for (const line of lastReply.near || []) {
+    const b = make('button', { class: 'thinButton' }, esc(line));
+    b.onclick = () => draftQuestion(line);
+    $('.replyText', e).append(b);
+  }
   on('.splitrow button', eraseReply, e);
   on(
     '.readAnswer',
@@ -654,9 +664,16 @@ function showReply(q, reply, aloud = false, button = null, tag = '', spoken = ''
     speakReply(spoken || reply);
   else armWake();
 }
-function navigateTo(text) {
+// soft: say nothing when no place matches, so the words can be a question.
+function navigateTo(text, soft = false) {
   const key = text.toLowerCase();
-  const reserved = ['jarvis', 'command'].includes(key);
+  // Only an exact workspace name may take over one of Jarv's own places.
+  const reserved = [
+    'jarvis', 'command', 'claude', 'claude code', 'codex', 'agent floor', 'agents floor', 'floor', 'office',
+    'agent office', 'the office', 'markets', 'market desk', 'stocks', 'market tracker', 'creator', 'creator studio',
+    'social', 'social media manager', 'coding station', 'agents', 'planner', 'tasks', 'goals', 'habits', 'journal',
+    'memory', 'routines', 'health', 'fitness', 'agenda', 'calendar', 'coderabbit', 'github', 'pull requests', 'prs',
+  ].includes(key);
   const close = reserved ? '' : matchWorkspace(text, S.projects.map((x) => x.name));
   const p = S.projects.find(
     (x) => x.name.toLowerCase() === key || key === x.name.toLowerCase() + ' in coding station' || x.name === close
@@ -704,6 +721,7 @@ function navigateTo(text) {
   else if (['agent floor', 'agents floor', 'floor', 'office', 'agent office', 'the office'].includes(key))
     reveal('floor');
   else if (['claude', 'codex', 'claude code'].includes(key)) reveal(key === 'codex' ? 'codex' : 'claude');
+  else if (soft) return false;
   else
     showReply('Open ' + text, 'I couldn’t match an app or workspace by that name.', false, [
       'Search',
@@ -748,6 +766,44 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
   if (S.area !== 'jarvis' || assistantPage !== 'command') goArea('jarvis', 'command');
   const id = beginRun(q);
   const answer = (v, b, priv = false, spoken = '') => showReply(q, v, fromVoice && !priv, b, '', spoken);
+  const openQuestion = async () => {
+    if (appleAI) {
+      thinking = true;
+      captureUI();
+      const result = await api('answer', { text: q, history: localHistory.slice(-2) });
+      if (id !== currentRun) return;
+      const proposal = String(result).match(/^COMMAND:\s*([^\r\n]{1,900})\s*$/i);
+      const proposed = proposal?.[1]?.trim();
+      const allowed = proposed && !['ask', 'daybook', 'routine'].includes(parseCommand(proposed).kind);
+      if (allowed) {
+        showReply(
+          q,
+          'Suggested command\n' + proposed,
+          false,
+          ['Edit command', () => draftQuestion(proposed)],
+          'Apple Intelligence'
+        );
+      } else {
+        localHistory.push({ question: q.slice(0, 900), answer: String(result).slice(0, 950) });
+        localHistory = localHistory.slice(-2);
+        showReply(q, String(result), fromVoice, null, 'Apple Intelligence');
+      }
+    } else if (daybookOn) daybookTurn(q);
+    else
+    {
+      const near = suggestCommands(q);
+      showReply(
+        q,
+        near.length
+          ? 'I didn’t catch a command in that. Did you mean one of these?'
+          : 'That isn’t a built-in command. Open questions need Apple Intelligence or Daybook.',
+        false,
+        near.length ? ['All commands', showCommands] : mac ? ['Connections', connections] : ['See commands', showCommands]
+      );
+      lastReply.near = near;
+      renderReply();
+    }
+  };
   try {
     switch (c.kind) {
       case 'priorities':
@@ -800,7 +856,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         break;
       }
       case 'open':
-        await navigateTo(c.body);
+        if ((await navigateTo(c.body, c.soft)) === false) await openQuestion();
         break;
       case 'help':
         showCommands();
@@ -832,7 +888,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         break;
       }
       case 'clock':
-        answer('It’s ' + displayTime(new Date()) + ' on ' + displayDay(dayKey()) + '.');
+        answer('It’s ' + displayTime(new Date()) + ' on ' + displayDay(dayKey(), { weekday: 'long', month: 'long', day: 'numeric' }) + '.');
         break;
       case 'focus': {
         const mins = +c.body || S.duration;
@@ -854,7 +910,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         break;
       }
       case 'task':
-        if (fromVoice && extractTask(c.body).title) {
+        if (fromVoice && extractTask(c.body).title && !extractTask(c.body).unclear) {
           confirmVoiceTask(q, extractTask(c.body));
           break;
         }
@@ -927,45 +983,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
           answer('Ready when you are.', ['Commands', showCommands]);
           break;
         }
-        if (appleAI) {
-          thinking = true;
-          captureUI();
-          const result = await api('answer', { text: q, history: localHistory.slice(-2) });
-          if (id !== currentRun) break;
-          const proposal = String(result).match(/^COMMAND:\s*([^\r\n]{1,900})\s*$/i);
-          const proposed = proposal?.[1]?.trim();
-          const allowed = proposed && !['ask', 'daybook', 'routine'].includes(parseCommand(proposed).kind);
-          if (allowed) {
-            showReply(
-              q,
-              'Suggested command\n' + proposed,
-              false,
-              ['Edit command', () => draftQuestion(proposed)],
-              'Apple Intelligence'
-            );
-          } else {
-            localHistory.push({ question: q.slice(0, 900), answer: String(result).slice(0, 950) });
-            localHistory = localHistory.slice(-2);
-            showReply(q, String(result), fromVoice, null, 'Apple Intelligence');
-          }
-        } else if (daybookOn) daybookTurn(q);
-        else
-        {
-          const near = suggestCommands(q);
-          showReply(
-            q,
-            near.length
-              ? 'I didn’t catch a command in that. Did you mean one of these?'
-              : 'That isn’t a built-in command. Open questions need Apple Intelligence or Daybook.',
-            false,
-            near.length ? ['All commands', showCommands] : mac ? ['Connections', connections] : ['See commands', showCommands]
-          );
-          for (const line of near) {
-            const b = make('button', { class: 'thinButton' }, esc(line));
-            b.onclick = () => draftQuestion(line);
-            $('#answer .replyText').append(b);
-          }
-        }
+        await openQuestion();
     }
   } catch (e) {
     if (id === currentRun)

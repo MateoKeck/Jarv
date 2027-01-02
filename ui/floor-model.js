@@ -57,9 +57,9 @@ function makeFloor() {
       .replace(/\x1b\r/g, '')
       .includes('\r');
   }
-  // Focus, mouse and device reports that xterm answers on its own.
+  // Focus, mouse, color, mode and device reports that xterm answers on its own.
   function typed(data) {
-    return String(data).replace(/\x1b\[(?:[IO]|<[\d;]+[mM]|[?>]?[\d;]*[cnR])/g, '') !== '';
+    return String(data).replace(/\x1b(?:\[(?:[IO]|<[\d;]+[mM]|[?>]?[\d;]*(?:[cnR]|\$y))|[\]P][\s\S]*?(?:\x07|\x1b\\))/g, '') !== '';
   }
 
   // What happened to one session, and which turn it belongs to. Timing and exit codes only.
@@ -194,7 +194,9 @@ function makeFloor() {
   // lookup(projectId, kind) returns a session summary or undefined.
   // Each workspace is a pod of desks. Pods fill the floor in lines of up to three,
   // and the first workspace sits nearest the boss's desk.
-  function plan(projects, lookup, { filter = 'all', current = '', now = Date.now(), watch = {} } = {}) {
+  function plan(projects, lookup, { filter = 'all', current = '', now = Date.now(), watch = {}, short = false } = {}) {
+    // A short window has width to spare, so desks spread out and labels fit.
+    const gap = short ? 310 : spacing;
     const pods = [];
     for (const p of projects) {
       const present = order.filter((k) => always.includes(k) || lookup(p.id, k));
@@ -205,7 +207,7 @@ function makeFloor() {
     const n = pods.length;
     const cols = n <= 1 ? 1 : n <= 4 ? 2 : 3;
     // Each group takes only the width of its own desks. Lines are centered.
-    const size = (r) => Math.max(2, r.kinds.length) * spacing;
+    const size = (r) => Math.max(2, r.kinds.length) * gap;
     const across = (line) =>
       pods.slice(line * cols, (line + 1) * cols).reduce((sum, r) => sum + size(r) + aisle, -aisle);
     const lines = Math.max(1, Math.ceil(n / cols));
@@ -227,7 +229,7 @@ function makeFloor() {
             key: r.id + ':' + k,
             pid: r.id,
             k,
-            x: Math.round(center + (j - (r.kinds.length - 1) / 2) * spacing),
+            x: Math.round(center + (j - (r.kinds.length - 1) / 2) * gap),
             y,
             mode: mode(k, s),
             // An ended session keeps the time it ran.

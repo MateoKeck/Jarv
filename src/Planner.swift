@@ -61,6 +61,8 @@ final class Planner {
         if !granted {
             scheduleID += 1
             let pending = await center.pendingNotificationRequests().map { $0.identifier }
+            // Turned back on meanwhile. Those reminders are new.
+            guard token == authorizationID else { return prefs.bool(forKey: "notifications") }
             center.removePendingNotificationRequests(withIdentifiers: pending.filter { !$0.hasPrefix("agent.") })
         }
         return granted
@@ -128,7 +130,10 @@ final class Planner {
 
     func clearAgents(_ m: Payload) throws {
         guard let items = m["items"] as? [Payload], items.count <= 16 else { throw Problem("Invalid agent alert.") }
-        center.removeDeliveredNotifications(withIdentifiers: try items.map { try agentID($0).id } + ["agent.many"])
+        var ids = try items.map { try agentID($0).id }
+        // The grouped alert stays while another agent still needs a look.
+        if m["all"] as? Bool == true { ids.append("agent.many") }
+        center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
     func removeAgentNotices() async {

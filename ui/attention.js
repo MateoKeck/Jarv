@@ -63,7 +63,7 @@ function watchAgents() {
     if (where === 'native') pendingAlerts.push(f);
     if (where === 'notice') agentNotice();
   }
-  if (cleared.length && agentAlerts.enabled) attempt(() => api('agentClear', { items: cleared.slice(0, 16).map(alertRef) }));
+  if (cleared.length && agentAlerts.enabled) attempt(() => api('agentClear', { items: cleared.slice(0, 16).map(alertRef), all: !Floor.waiting(watch).length }));
   sendAlerts(now);
 }
 const alertRef = (key) => {
@@ -71,7 +71,7 @@ const alertRef = (key) => {
   return { project, kind };
 };
 function sendAlerts(now) {
-  pendingAlerts = pendingAlerts.filter((f) => watch[f.key]?.flag);
+  pendingAlerts = pendingAlerts.filter((f) => watch[f.key]?.flag === f);
   const { send, hold } = Floor.batch(pendingAlerts, sentAlerts, now);
   pendingAlerts = hold;
   // Back in front before the alert left. The badge already shows it.

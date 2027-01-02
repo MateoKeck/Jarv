@@ -272,7 +272,7 @@ function sheet(title, html, buttons = []) {
   stopCapture();
   const box = $('#sheet');
   box.className = '';
-  box.onclick = null;
+  box.onclick = box.onpointerdown = null;
   box.innerHTML =
     '<header class="sheetTitle"><h2 id="sheetTitle">' +
     esc(title) +

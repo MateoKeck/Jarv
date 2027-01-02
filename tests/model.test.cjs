@@ -373,3 +373,22 @@ test('only a whole plain answer confirms a spoken reminder', () => {
   assert.equal(m.confirmWord('change it'), 'edit');
   for (const v of ['', 'save the whales', 'yes remind me at 6', 'not yet', 'who needs me']) assert.equal(m.confirmWord(v), '', v);
 });
+
+test('unclear dates ask, and a named part of the day decides a bare hour', () => {
+  const at = (h, min = 0) => new Date(2026, 11, 28, h, min);
+  const c = m.parseCommand('Remind me next Friday at 3 pm to pay rent', today);
+  const next = m.extractTask(c.body, today, at(10));
+  assert.equal(next.due, '');
+  assert.equal(next.unclear, true);
+  assert.match(next.title, /pay rent next Friday at 3 pm/);
+  assert.deepEqual(m.extractTask('Call Sam in the morning at 7', today, at(15)), {
+    title: 'Call Sam', due: '2026-12-29', time: '07:00',
+  });
+  assert.deepEqual(m.extractTask('Call Sam tonight at 9', today, at(15)), {
+    title: 'Call Sam', due: today, time: '21:00',
+  });
+  assert.equal(m.extractTask('Call Sam today at 9', today, at(22)).unclear, true);
+  assert.equal(m.extractTask('Call Sam today at 9', today, at(15)).unclear, undefined);
+  assert.equal(m.parseCommand('Pull up AINA', today).soft, true);
+  assert.equal(m.parseCommand('Pull up everything we said about the launch last Tuesday', today).kind, 'ask');
+});

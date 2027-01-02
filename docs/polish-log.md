@@ -49,6 +49,15 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 - The floor's speech bubble sits on the monitor, so it no longer covers the workspace name.
 - Performance: the Jarvis orb already stops when hidden, and nothing else animates off screen. No change needed.
 
+## Round 6
+
+- **Independent code review** of the whole branch. Every bug it found was fixed. The ones that run in the page were reproduced and retested in Chromium or Node. The three Swift ones were fixed by reading.
+- **Most serious:** holding Return on Press Return sent it again and again, which could have answered an approval question. Now one press sends one Return.
+- **Alerts:** an agent that crashes just after starting is always flagged, one agent is never counted as two, and clearing one agent keeps the grouped alert for the others.
+- **Jarvis:** "next Friday" opens the form so you pick the date. "In the morning at 7" means 7 am. Trips that span days show in day answers. Save, Edit and Cancel stay after you leave the page. A workspace called "Codex Plugins" no longer takes over "open Codex".
+- **Short windows:** desks spread sideways so labels fit at 800 x 500.
+- **Phone-setup.md:** steps to reach the Mac from your phone.
+
 ## For Mateo to decide
 
 - Opening several tools (Notes, Tasks, Prompts) stacks a window for each and hides the agents. Proposal: a new tool replaces the front one unless you moved it.
@@ -57,10 +66,9 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 
 1. Keyboard-only pass over every screen, contrast measurements and reduced motion.
 2. A linked pull request list with real-looking data, and the handoff dialogs.
-3. Phone plan stage 1: short setup guide for Screen Sharing over Tailscale that Mateo can follow step by step.
-4. "Am I free at 3 pm" and a partial-calendar warning (assistant item 5).
-5. Status text truncates with seven or more workspaces.
-6. Code review of the whole branch for bugs, dead CSS and duplicated rules left by rounds 1 to 5.
+3. "Am I free at 3 pm" and a partial-calendar warning (assistant item 5).
+4. Status text truncates with seven or more workspaces.
+5. Overridden CSS rules in floor.css, listed by the review.
 
 ## Needs a real Mac
 

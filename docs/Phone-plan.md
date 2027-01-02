@@ -1,6 +1,6 @@
 # Reaching Jarv from your iPhone
 
-This is a plan. Nothing here has been built or turned on.
+This is a plan. Nothing here has been built or turned on. For the steps alone, use [Phone-setup.md](Phone-setup.md).
 
 ## The short answer
 

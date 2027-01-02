@@ -409,43 +409,6 @@
   border-radius: 0 0 6px 6px;
   background: linear-gradient(180deg, #3d2f27, #2d231e);
 }
-.lamp {
-  position: absolute;
-  right: 12px;
-  top: 10px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #6d6a72;
-  box-shadow: 0 0 0 2px #2b2320;
-}
-.desk.working .lamp {
-  background: #7ee2a8;
-  box-shadow:
-    0 0 0 2px #2b2320,
-    0 0 12px #7ee2a8;
-}
-.desk.starting .lamp {
-  background: #8fb6ff;
-}
-.desk.quiet .lamp {
-  background: #f2cf86;
-}
-.desk.attn .lamp {
-  animation: floorBlink 1.8s ease-in-out infinite;
-  box-shadow:
-    0 0 0 2px #2b2320,
-    0 0 12px #f2b45a;
-}
-.desk.ended .lamp {
-  background: #efe9e2;
-}
-.desk.failed .lamp {
-  background: #ff7d70;
-  box-shadow:
-    0 0 0 2px #2b2320,
-    0 0 12px #ff7d70;
-}
 /* The agent faces its monitor, away from the camera. */
 .worker {
   position: absolute;
@@ -928,11 +891,6 @@
     opacity: 0.45;
   }
 }
-@keyframes floorBlink {
-  50% {
-    opacity: 0.35;
-  }
-}
 @keyframes floorTypeL {
   to {
     transform: rotate(14deg) translateY(-3px);
@@ -1014,7 +972,6 @@
   background: linear-gradient(180deg, #c49a78 0 2px, #a67e61 2px 17px, #6b4e3d 17px);
 }
 .tabletop::after { left: 8px; right: 8px; top: 24px; height: 50px; background: linear-gradient(180deg, #3b2c25, #2a201b); }
-.tabletop .lamp { display: none; }
 /* People. */
 .worker { left: 62px; bottom: 44px; width: 60px; height: 92px; }
 .head {
@@ -1054,6 +1011,17 @@
 }
 .dense:not(.inspecting) .plate .ico {
   display: none;
+}
+/* The stand is as wide as its plate, since WebKit and Chromium may clip at its edge. */
+.short .desk .stand {
+  left: -150px;
+  width: 300px;
+}
+.short .desk .stand > :is(.monitor, .tabletop, .worker, .chair, .flag) {
+  margin-left: 58px;
+}
+.short.dense:not(.inspecting) .plate {
+  max-width: 290px;
 }
 .short .floorHint {
   display: none;

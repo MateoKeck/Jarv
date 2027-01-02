@@ -5,6 +5,7 @@
 const floorDrafts = new Map();
 // Recent instructions per desk, in memory only. Up arrow in an empty box recalls them.
 const floorSent = new Map();
+let floorShort = false;
 const floorTilt = 52;
 let floorPick = '',
   floorFilter = 'all',
@@ -40,7 +41,7 @@ function floorPlan() {
   return Floor.plan(
     S.projects.map(({ id, name, hue }) => ({ id, name, hue })),
     floorLookup,
-    { filter: floorFilter, current: S.current, now: Date.now(), watch }
+    { filter: floorFilter, current: S.current, now: Date.now(), watch, short: floorShort }
   );
 }
 function floorShape(layout) {
@@ -140,7 +141,7 @@ function buildFloor(el) {
     if (!e.target.closest('.desk') && floorPick) floorSelect('');
   });
   app.addEventListener('keydown', (e) => floorKeys(e));
-  new ResizeObserver(() => fitRoom(app)).observe(view);
+  new ResizeObserver(() => syncFloor(el)).observe(view);
 }
 function buildPlane(plane, layout) {
   plane.style.width = layout.width + 'px';
@@ -159,8 +160,8 @@ function buildPlane(plane, layout) {
   });
   for (const r of layout.rows) {
     const xs = r.desks.map((d) => d.x);
-    const left = Math.min(...xs) - 100,
-      right = Math.max(...xs) + 100;
+    const left = Math.min(...xs) - (floorShort ? 145 : 100),
+      right = Math.max(...xs) + (floorShort ? 145 : 100);
     html +=
       '<div class="rug hue' +
       r.hue +
@@ -193,7 +194,7 @@ function buildPlane(plane, layout) {
             d.y +
             'px"><span class="stand"><span class="bubble"><span></span></span>' +
             '<span class="monitor"><span class="screen"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>' +
-            '<span class="tabletop"><i class="lamp"></i></span>' +
+            '<span class="tabletop"></span>' +
             '<span class="worker"><span class="head"></span><span class="torso"></span><span class="arm l"></span><span class="arm r"></span></span>' +
             '<span class="chair"></span><span class="flag" aria-hidden="true">!</span>' +
             '<span class="plate">' +
@@ -219,6 +220,9 @@ function buildPlane(plane, layout) {
 function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   const app = el && $('.floorApp', el);
   if (!app || el.hidden || S.area !== 'station') return;
+  const view = $('.floorView', app);
+  // Width decides too, or spread desks would shrink to fit.
+  floorShort = view.clientHeight > 0 && view.clientHeight < 330 && view.clientWidth > view.clientHeight * 2.2;
   const layout = floorPlan();
   floorLayout = layout;
   const desks = layout.rows.flatMap((r) => r.desks);
@@ -229,6 +233,8 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   const plane = $('.plane', app),
     shape = floorShape(layout);
   if (force || plane.dataset.shape !== shape) {
+    // Desks moved, so aim at the picked one again.
+    if (floorPick && plane.dataset.shape !== shape) floorCam = Floor.focus(layout, floorPick);
     buildPlane(plane, layout);
     plane.dataset.shape = shape;
   }
@@ -252,7 +258,7 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     );
     b.title = names[d.k] + ' · ' + p.name + ' · ' + label;
     b.setAttribute('aria-pressed', String(d.key === floorPick));
-    setIn($('.plate small', b), d.short);
+    setIn($('.plate small', b), floorShort && d.state === 'idle' ? 'Off' : d.short);
     const line = floorBubble(p, d);
     setIn($('.bubble span', b), line);
     $('.bubble', b).classList.toggle('has', !!line);
@@ -440,10 +446,12 @@ function drawInspector(app) {
     }
     floorLaunch = null;
   }
+  setIn($('.inspName small', box), p.name);
   const state = $('.inspState', box);
   state.className = 'inspState ' + d.state + (d.attn ? ' attn' : '');
   setIn($('.inspLabel', box), (mac ? '' : 'Sample · ') + d.label);
   setIn($('.inspMode', box), d.mode || (mac ? 'Not started' : 'Simulated'));
+  setIn($('.inspRan', box), ['ended', 'failed'].includes(d.state) ? 'Ran for' : 'Running for');
   setIn($('.inspTime', box), d.runtime || '—');
   setIn($('.inspFolder', box), mac ? (folders[p.id] ? titleSlug(p) : 'Not chosen') : 'Preview');
   const goal = $('.inspGoal', box);
@@ -479,7 +487,7 @@ function inspectorMarkup(p, k) {
     '</header><div class="inspScroll">' +
     '<div class="inspState"><i></i><span class="inspLabel"></span></div>' +
     '<dl class="inspFacts"><div><dt>Mode</dt><dd class="inspMode"></dd></div>' +
-    '<div><dt>Running for</dt><dd class="inspTime"></dd></div>' +
+    '<div><dt class="inspRan">Running for</dt><dd class="inspTime"></dd></div>' +
     '<div><dt>Folder</dt><dd class="inspFolder trunc"></dd></div></dl>' +
     '<div class="inspGoal" hidden><h3>Launch prompt</h3><pre class="lines"></pre></div>' +
     '<h3 class="inspTitle">' +
@@ -533,6 +541,10 @@ function bindInspector(box, p, k) {
   on('.floorMic', () => captureToggle('station', area), box);
   on('.floorSaved', (btn) => savedMenu(btn, p, k, area), box);
   on('.pressReturn', () => floorReturn(p, k), box);
+  // A held key repeats. Each Return sent needs its own press.
+  $('.pressReturn', box).onkeydown = (e) => {
+    if (e.repeat) e.preventDefault();
+  };
   on(
     '.floorGo',
     () => {

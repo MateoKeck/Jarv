@@ -65,6 +65,7 @@ final class Sessions: NSObject {
     private var activity: NSObjectProtocol?
     private var lastPulse = Date.distantPast
     private var pulsePending = false
+    private var idleSince: Date?
     private var scratch = [UInt8](repeating: 0, count: 32768)
     var count: Int { live.count }
 
@@ -114,6 +115,7 @@ final class Sessions: NSObject {
         let pid = jarv_spawn(kind, path, folder, writer ? 1 : 0, prompt, &entries, rows, cols, &fd)
         guard pid > 0 else { throw Problem("Could not start this terminal. Check the project and command.") }
         live[id] = Session(pid: pid, fd: fd, id: id, project: project, folderKey: folderKey, kind: kind, editor: writer)
+        idleSince = nil
         if timer == nil {
             let beat = Timer(timeInterval: 0.04, target: self, selector: #selector(pollTerminals(_:)), userInfo: nil, repeats: true)
             beat.tolerance = 0.008
@@ -129,6 +131,7 @@ final class Sessions: NSObject {
         timer?.invalidate()
         timer = nil
         pulsePending = false
+        idleSince = nil
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
         activity = nil
     }
@@ -167,6 +170,8 @@ final class Sessions: NSObject {
             drain(s)
         }
         pulse()
+        // Keep time a little longer, so an alert for the last exit leaves promptly.
+        if live.isEmpty, let idle = idleSince, Date().timeIntervalSince(idle) > 6 { rest() }
     }
 
     private func drain(_ s: Session) {
@@ -185,7 +190,7 @@ final class Sessions: NSObject {
             live.removeValue(forKey: s.id)
             close(s.fd)
             output?(["kind": "exit", "id": s.id, "code": Int(status)], { _ in })
-            if live.isEmpty { rest() }
+            if live.isEmpty { idleSince = Date() }
         }
     }
 

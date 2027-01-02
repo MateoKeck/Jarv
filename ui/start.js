@@ -254,7 +254,14 @@ function palette() {
   );
   $('#sheet').classList.add('palette');
   // The close button is hidden here, so a click outside closes it too.
-  $('#sheet').onclick = (e) => e.target === $('#sheet') && hideSheet();
+  // Dragging a selection out of the field is not a click outside.
+  let pressed = false;
+  $('#sheet').onpointerdown = (e) => {
+    pressed = e.target === $('#sheet');
+  };
+  $('#sheet').onclick = (e) => {
+    if (pressed && e.target === $('#sheet')) hideSheet();
+  };
   const field = $('#find', body),
     list = $('#paletteList', body);
   const rank = (text) => {

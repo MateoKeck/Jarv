@@ -475,6 +475,7 @@ function extractTask(text, today = dayKey(), now = new Date()) {
     due = '',
     time = '',
     bare = 0;
+  const whole = s;
   const dow = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   const delay = s.match(/ in (\d{1,4}|[a-z]+(?:[- ][a-z]+)?) (minutes?|mins?|hours?|days?)$/i);
   if (delay) {
@@ -525,12 +526,21 @@ function extractTask(text, today = dayKey(), now = new Date()) {
     }
     break;
   }
+  // "Next Friday" means different days to different people, so the dialog asks.
+  if (!due && / (?:next|this) (?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)$/i.test(s))
+    return { title: whole, due: '', time: '', unclear: true };
   if (bare) {
     const minutes = time.slice(2),
       at = (h) => two(h) + minutes,
       early = at(bare % 12),
       late = at((bare % 12) + 12),
       nowTime = two(now.getHours()) + ':' + two(now.getMinutes());
+    const part = s.match(/ (?:(?:in the |this )(morning|afternoon|evening)|tonight)$/i);
+    if (part) {
+      time = part[1]?.toLowerCase() === 'morning' ? early : late;
+      if (!due) due = today === dayKey(now) && time <= nowTime ? shiftDay(today, 1) : today;
+      return { title: s.slice(0, part.index).trim(), due, time };
+    }
     // Today: the next time a clock shows it. Another day: waking hours.
     const usual = bare === 12 || bare < 7 ? late : early;
     if (today === dayKey(now) && (!due || due === today)) {
@@ -539,7 +549,8 @@ function extractTask(text, today = dayKey(), now = new Date()) {
       time = next && !(bare === 12 && next === early) ? next : usual;
     } else time = usual;
     if (!due) due = today === dayKey(now) && time <= nowTime ? shiftDay(today, 1) : today;
-    return { title: s, due, time, assumed: true };
+    const past = due === dayKey(now) && time <= nowTime;
+    return { title: s, due, time, assumed: true, ...(past ? { unclear: true } : {}) };
   }
   if (!due && time) {
     const passed = today === dayKey(now) && Date.parse(today + 'T' + time) <= now.getTime();
@@ -675,8 +686,8 @@ function parseCommand(text, today = dayKey()) {
   if ((m = t.match(/^(?:don't let me forget to|set (?:a )?reminder to) (.+)/is))) return action('task', m[1]);
   if ((m = t.match(/^add (.+) to my (?:to-?do )?list[.!?]*$/is))) return action('task', m[1]);
   if ((m = t.match(/^(?:note that|don't forget that) (.+)/is))) return action('remember', m[1]);
-  if ((m = t.match(/^(?:take me to|switch to|bring up|pull up) (?:the |my )?(.+)/i)))
-    return action('open', m[1].replace(/[.!?]+$/, ''));
+  if ((m = t.match(/^(?:take me to|switch to|bring up|pull up) (?:the |my )?(.{1,40})$/i)))
+    return { ...action('open', m[1].replace(/[.!?]+$/, '')), soft: true };
   if (
     /^(?:what (?:should i|do i need to) (?:work on|do)(?: next| today)?|priorities|(?:show|open) (?:my |the )?(?:daily brief|top three|priorities))[.!?]?$/i.test(
       t
