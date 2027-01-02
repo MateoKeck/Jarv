@@ -163,7 +163,10 @@
   right: max(-38%, -700px);
   top: 0;
   bottom: -200px;
+  /* The oak's finish reflects the window as a soft warm band in front of it. */
   background:
+    linear-gradient(180deg, rgb(255 178 128 / 0.2), rgb(255 160 130 / 0.07) 90px, transparent 190px)
+      calc(min(var(--w) * 0.38, 700px) + var(--w) * 0.04) 0 / calc(var(--w) * 0.92) 100% no-repeat,
     radial-gradient(ellipse calc(var(--w) * 0.5) 60% at 50% 30%, rgb(var(--sun) / 0.16), transparent 70%),
     repeating-linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 2px, transparent 2px 76px),
     repeating-linear-gradient(0deg, transparent 0 228px, rgb(0 0 0 / 0.1) 228px 230px),
@@ -202,18 +205,37 @@
   left: 64%;
   transform: skewX(-8deg);
 }
+/* The plaster has an opening where the window stands, so the wall and the glass
+   never overlap and their paint order cannot matter. */
 .wall {
+  --open-a: calc(min(var(--w) * 0.4, 740px) + var(--w) * 0.04);
+  --open-w: calc(var(--w) * 0.92);
+  --open-b: calc(100% - var(--open-a) - var(--open-w));
+  --plaster-v: linear-gradient(
+    0deg,
+    #1f171a 0 12px,
+    #4a3733 12px 14px,
+    #3c2d2d 14px,
+    var(--plaster) 40%,
+    #2a2024
+  );
   position: absolute;
   left: max(-40%, -740px);
   right: max(-40%, -740px);
   top: -240px;
   height: 240px;
   transform-origin: 50% 100%;
-  transform: rotateX(calc(-1 * var(--tilt)));
+  /* Lifted 1px off the floor: a layer whose edge lies on the floor plane can be
+     split by 3D sorting and paint only in part. */
+  transform: translateZ(1px) rotateX(calc(-1 * var(--tilt)));
+  /* Sunlight spills onto the plaster beside the window. */
   background:
-    linear-gradient(0deg, #241b1e 0 14px, #4a3733 14px 16px, transparent 16px),
-    radial-gradient(ellipse calc(var(--w) * 0.55) 90% at 50% 70%, rgb(var(--sun) / 0.16), transparent 70%),
-    linear-gradient(180deg, #2a2024, var(--plaster) 60%, #3c2d2d);
+    radial-gradient(ellipse 280px 220px at 100% 100%, rgb(var(--sun) / 0.16), transparent 70%) 0 0 /
+      var(--open-a) 100% no-repeat,
+    radial-gradient(ellipse 280px 220px at 0% 100%, rgb(var(--sun) / 0.16), transparent 70%) 100% 0 /
+      var(--open-b) 100% no-repeat,
+    var(--plaster-v) 0 0 / var(--open-a) 100% no-repeat,
+    var(--plaster-v) 100% 0 / var(--open-b) 100% no-repeat;
 }
 /* The wall keeps rising past the top of the frame. It is not measured for the fit. */
 .wall::before {
@@ -224,131 +246,206 @@
   bottom: 100%;
   height: 360px;
   background:
-    radial-gradient(
-      ellipse 90px 150px at calc(50% - var(--w) * 0.3) 100%,
-      rgb(var(--sun) / 0.1),
-      transparent 70%
-    ),
-    radial-gradient(ellipse 90px 150px at 50% 100%, rgb(var(--sun) / 0.1), transparent 70%),
-    radial-gradient(
-      ellipse 90px 150px at calc(50% + var(--w) * 0.3) 100%,
-      rgb(var(--sun) / 0.1),
-      transparent 70%
-    ),
-    linear-gradient(180deg, #161115, #2a2024);
+    linear-gradient(180deg, #161115, #2a2024) 0 0 / var(--open-a) 100% no-repeat,
+    linear-gradient(180deg, #161115, #2a2024) 100% 0 / var(--open-b) 100% no-repeat;
 }
-.vista {
+/* Floor-to-ceiling window in six panes. The steel frame between panes is each pane's
+   border. The panes are taller than the wall, so a zoomed camera still sees sky. */
+.bay {
   position: absolute;
-  left: 50%;
-  bottom: 34px;
-  width: calc(var(--w) * 0.86);
-  height: 162px;
-  transform: translateX(-50%);
-  border-radius: 10px 10px 3px 3px;
+  top: -300px;
+  height: 300px;
+  width: calc(var(--w) * 0.92 / 6);
+  left: calc(var(--w) * 0.04 + var(--w) * 0.92 / 6 * var(--i));
+  transform-origin: 50% 100%;
+  transform: translateZ(1px) rotateX(calc(-1 * var(--tilt)));
   overflow: hidden;
-  border: 7px solid #211a1d;
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.05),
-    0 0 90px rgb(var(--sun) / 0.28),
-    0 18px 40px rgb(0 0 0 / 0.35);
+  border: solid #1d1619;
+  border-width: 7px 3px 14px;
+  background: #29284c;
+  pointer-events: none;
 }
-.sky {
+.bay:first-of-type {
+  border-left-width: 8px;
+}
+.bay:nth-of-type(6) {
+  border-right-width: 8px;
+}
+/* One view spans all six panes; each pane shows its sixth. */
+.bay .sky,
+.bay .bridge {
   position: absolute;
-  inset: 0;
+  left: calc(var(--i) * -100%);
+  width: 600%;
+}
+/* Dusk over the bay. The horizon sits 82px up the glass and the sun sets on it. */
+.bay .sky {
+  top: 0;
+  bottom: 0;
   background:
-    radial-gradient(ellipse 18% 40% at 30% 86%, #fff1cf, rgb(255 214 150 / 0.55) 35%, transparent 70%),
+    radial-gradient(
+      ellipse 5% 60px at 28% calc(100% - 82px),
+      rgb(255 246 218),
+      rgb(255 214 150 / 0.6) 35%,
+      transparent 80%
+    ),
+    radial-gradient(ellipse 30% 150px at 28% calc(100% - 82px), rgb(255 170 110 / 0.4), transparent 80%),
+    radial-gradient(ellipse 14% 12px at 68% calc(100% - 190px), rgb(255 196 170 / 0.35), transparent),
+    radial-gradient(ellipse 10% 8px at 44% calc(100% - 236px), rgb(255 180 170 / 0.3), transparent),
     linear-gradient(
-      180deg,
-      #3d3665 0%,
-      #6f4a78 28%,
-      #c8706d 56%,
-      #f59c72 74%,
-      #ffc88f 86%,
-      #e08a6b 87%,
-      #8b4f5c 100%
+      0deg,
+      #3a2838 0,
+      #6a4255 36px,
+      #b86d66 70px,
+      #f0a171 78px,
+      #ffd49a 82px,
+      #ffbf86 92px,
+      #f29670 128px,
+      #c66f78 196px,
+      #7c4f7c 270px,
+      #463a6a 300px
     );
 }
-/* Golden Gate silhouette, a nod to the desktop wallpaper. */
-.bridge {
+/* Sun path on the water below the horizon. */
+.bay .sky::after {
+  content: '';
   position: absolute;
-  left: 6%;
-  right: 6%;
-  bottom: 13%;
-  height: 74%;
+  left: 21%;
+  width: 14%;
+  bottom: 0;
+  height: 78px;
   background:
-    linear-gradient(#6a2a2c, #6a2a2c) 0 86% / 100% 3px no-repeat,
+    repeating-linear-gradient(0deg, rgb(58 40 56 / 0.5) 0 2px, transparent 2px 7px),
+    radial-gradient(
+      ellipse 30% 100% at 50% 0%,
+      rgb(255 224 170 / 0.55),
+      rgb(255 190 130 / 0.15) 60%,
+      transparent
+    );
+}
+/* Headlands and the Golden Gate in silhouette, a nod to the desktop wallpaper.
+   Tower bases stand in the water at 52px; the deck crosses the sunset at 96px. */
+.bay .bridge {
+  bottom: 52px;
+  height: 150px;
+  background:
+    radial-gradient(ellipse 14% 34px at 3% 100%, #3a2432 98%, transparent),
+    radial-gradient(ellipse 18% 48px at 99% 100%, #3a2432 98%, transparent),
+    linear-gradient(#5a2228, #5a2228) 0 calc(100% - 44px) / 100% 4px no-repeat,
     linear-gradient(
         90deg,
         transparent 23%,
-        #7a2f2c 23% 24.6%,
-        transparent 24.6% 75.4%,
-        #7a2f2c 75.4% 77%,
+        #6e2a2b 23% 23.8%,
+        transparent 23.8% 76.2%,
+        #6e2a2b 76.2% 77%,
         transparent 77%
       )
-      0 0 / 100% 92% no-repeat;
+      0 0 / 100% 100% no-repeat;
 }
-.bridge::before {
+/* Main cable sags between the towers; side spans fall to each shore. */
+.bay .bridge::before,
+.bay .bridge::after {
   content: '';
   position: absolute;
-  top: 4%;
-  height: 80%;
-  border: 2px solid #7a2f2c;
+  top: 4px;
+  height: calc(100% - 52px);
+}
+.bay .bridge::before {
+  left: 23.4%;
+  right: 23.4%;
+  border: 2px solid #6e2a2b;
   border-top: 0;
-  left: 24%;
-  right: 24%;
   border-radius: 0 0 50% 50% / 0 0 100% 100%;
 }
-.mullions {
+.bay .bridge::after {
+  left: 4%;
+  right: 4%;
+  background:
+    linear-gradient(
+        to top right,
+        transparent calc(50% - 1.5px),
+        #6e2a2b calc(50% - 1.5px) calc(50% + 0.5px),
+        transparent calc(50% + 0.5px)
+      )
+      0 0 / 19.6% 100% no-repeat,
+    linear-gradient(
+        to top left,
+        transparent calc(50% - 1.5px),
+        #6e2a2b calc(50% - 1.5px) calc(50% + 0.5px),
+        transparent calc(50% + 0.5px)
+      )
+      100% 0 / 19.6% 100% no-repeat;
+}
+/* Transom bar, a faint sheen on the glass and soft shade at the frame. */
+.bay::after {
+  content: '';
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(#211a1d, #211a1d) 0 32% / 100% 5px no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 calc(20% - 5px), #211a1d calc(20% - 5px) 20%);
-  box-shadow: inset 0 0 30px rgb(0 0 0 / 0.25);
+    linear-gradient(#1d1619, #1d1619) 0 calc(100% - 214px) / 100% 5px no-repeat,
+    linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.06) 45%, transparent 55%);
+  box-shadow: inset 0 0 24px rgb(20 10 20 / 0.4);
 }
-.wall .neon {
-  position: absolute;
-  top: 4px;
-  left: 50%;
-  transform: translateX(-50%);
-  font: 700 28px/1 var(--head);
-  letter-spacing: 0.08em;
-  color: #fff3e6;
-  text-shadow:
-    0 0 4px #ffc7a8,
-    0 0 14px #ff8d6b,
-    0 0 30px rgb(255 110 90 / 0.7);
-  white-space: nowrap;
-}
+/* A low walnut credenza stands just in front of the window, with books and a speaker. */
 .credenza {
   position: absolute;
-  left: 50%;
-  bottom: 14px;
+  left: calc(var(--w) * 0.25);
   width: calc(var(--w) * 0.5);
-  height: 26px;
-  transform: translateX(-50%);
+  top: -38px;
+  height: 64px;
+  transform-origin: 50% 100%;
+  transform: translateZ(1px) rotateX(calc(-1 * var(--tilt)));
+  pointer-events: none;
+  background:
+    linear-gradient(#2a1f22, #2a1f22) 8% 100% / 7px 26px no-repeat,
+    linear-gradient(#3b2a2c, #3b2a2c) calc(8% + 9px) 100% / 6px 30px no-repeat,
+    linear-gradient(#24303a, #24303a) calc(8% + 17px) 100% / 8px 24px no-repeat,
+    linear-gradient(#4a2f2a, #4a2f2a) calc(8% + 27px) 100% / 6px 28px no-repeat,
+    radial-gradient(circle at 50% 40%, #433a3f 0 5px, #1b1619 6px) 90% 100% / 22px 34px no-repeat,
+    radial-gradient(ellipse 14px 12px at 50% 100%, #3d2f2b 98%, transparent) 62% 100% / 34px 14px no-repeat;
+  background-origin: content-box;
+  padding-bottom: 30px;
+  background-clip: content-box;
+}
+.credenza::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30px;
   border-radius: 4px 4px 2px 2px;
   background:
-    linear-gradient(90deg, transparent 0 49.8%, rgb(0 0 0 / 0.35) 49.8% 50.2%, transparent 50.2%),
-    linear-gradient(180deg, #9a6f50 0 3px, #6e4d3a 3px, #523a2e);
-  box-shadow: 0 8px 16px rgb(0 0 0 / 0.35);
+    linear-gradient(
+      90deg,
+      transparent 0 33.2%,
+      rgb(0 0 0 / 0.35) 33.2% 33.5%,
+      transparent 33.5% 66.5%,
+      rgb(0 0 0 / 0.35) 66.5% 66.8%,
+      transparent 66.8%
+    ),
+    linear-gradient(180deg, #9a6f50 0 3px, #5e4233 3px, #3e2d25);
+  box-shadow: 0 10px 18px rgb(0 0 0 / 0.4);
 }
 .rug {
   position: absolute;
   height: 250px;
-  border-radius: 20px;
+  border-radius: 14px;
+  /* The workspace hue, woven into the oak's brown: clear enough to group a pod, quiet
+     enough that agents and states stay the brightest color on the floor. */
   background:
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.02) 0 3px, transparent 3px 9px),
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.018) 0 2px, transparent 2px 6px),
     radial-gradient(
       ellipse 70% 80% at 50% 35%,
-      color-mix(in srgb, var(--c1) 16%, transparent),
+      color-mix(in srgb, var(--c1) 12%, transparent),
       transparent 80%
     ),
-    color-mix(in srgb, var(--c2) 24%, #3a2b24);
+    color-mix(in srgb, var(--c2) 17%, #3b2c25);
   box-shadow:
-    inset 0 0 0 7px color-mix(in srgb, var(--c2) 24%, #3a2b24),
-    inset 0 0 0 8.5px color-mix(in srgb, var(--c1) 26%, transparent),
-    0 2px 0 rgb(0 0 0 / 0.18);
+    inset 0 0 0 10px color-mix(in srgb, var(--c2) 26%, #3b2c25),
+    inset 0 0 0 11.5px color-mix(in srgb, var(--c1) 34%, #3b2c25),
+    inset 0 0 0 14px color-mix(in srgb, var(--c2) 17%, #3b2c25),
+    0 3px 0 rgb(0 0 0 / 0.2);
 }
 .emptyFloor {
   position: absolute;
@@ -482,13 +579,25 @@
 .desk .plate {
   pointer-events: auto;
 }
-.desk.dim .stand {
-  opacity: 0.5;
-  filter: saturate(0.5);
+/* Neighbors of the selected desk fall into shade. Shade, not transparency: see-through
+   people and chairs read as ghosts. Badges stay lit, since another desk may need Mateo. */
+.desk.dim .stand.body,
+.desk.dim.idle .stand.body {
+  filter: brightness(0.5) saturate(0.55);
 }
-/* Vacant desks recede so the people at work stand out. */
-.desk.idle .stand:not(.tag) {
+.desk.dim .stand.tag {
+  filter: brightness(0.75) saturate(0.6);
+}
+/* Vacant desks recede so the people at work stand out. On an empty floor there is
+   nobody to stand out, so the desks keep their color and wait, start marks lit. */
+.desk.idle .stand.body {
   filter: saturate(0.35) brightness(0.78);
+}
+.floorView:not(:has(.desk:not(.idle))) .desk.idle .stand.body {
+  filter: none;
+}
+.floorView:not(:has(.desk:not(.idle))) .desk.idle .screen::after {
+  background: rgb(255 236 210 / 0.42);
 }
 .desk.idle .plate {
   opacity: 0.75;
@@ -524,6 +633,7 @@
   background: linear-gradient(90deg, #2c2d33, #3a3b42);
 }
 .screen {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -603,6 +713,45 @@
 .desk.ended .screen i,
 .desk.failed .screen i {
   opacity: 0;
+}
+/* A vacant desk shows a start mark on its dark monitor. Pointing at it lights the mark
+   and rolls the chair out, so the empty floor reads as desks waiting for agents. */
+.desk.idle .screen {
+  background: linear-gradient(160deg, #1b1c23, #0d0e12);
+}
+.desk.idle .screen::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 13px;
+  height: 15px;
+  margin: -7.5px 0 0 -5px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  background: rgb(255 244 230 / 0.2);
+  transition: background 0.2s;
+}
+.desk.idle:hover .screen,
+.desk.idle:focus-visible .screen {
+  background: linear-gradient(160deg, #4a3428, #1c1416);
+}
+.desk.idle:hover .screen::after,
+.desk.idle:focus-visible .screen::after {
+  background: #ffe2bd;
+}
+.desk.idle:hover .monitor,
+.desk.idle:focus-visible .monitor {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 0 26px rgb(var(--sun) / 0.35),
+    0 8px 16px rgb(0 0 0 / 0.4);
+}
+.desk.idle:hover .chair,
+.desk.idle:focus-visible .chair {
+  transform: translate(16px, 2px) rotate(8deg);
+}
+.desk.idle:hover .stand.body {
+  filter: none;
 }
 .tabletop {
   position: absolute;
@@ -724,6 +873,7 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--agent) 82%, black);
   transform-origin: 50% 0;
+  transition: transform 0.5s var(--enter);
 }
 .arm.l {
   left: -2px;
@@ -751,6 +901,52 @@
 }
 .desk.quiet .arm.r {
   transform: rotate(-8deg);
+}
+/* Quiet for a minute or more: hands behind the head, elbows out. Short pauses between
+   bursts of output keep the small lean, so the pose does not flicker. */
+.desk.quiet.check .worker {
+  transform: translateY(8px) rotate(-3deg);
+}
+.desk.quiet.check .arm.l {
+  transform: rotate(146deg);
+}
+.desk.quiet.check .arm.r {
+  transform: rotate(-146deg);
+}
+.desk.quiet.check .arm::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 27px;
+  width: 13px;
+  height: 27px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--agent) 78%, black) 0 72%, var(--skin) 72%);
+  transform-origin: 50% 3px;
+}
+.desk.quiet.check .arm.l::after {
+  transform: rotate(118deg);
+}
+.desk.quiet.check .arm.r::after {
+  transform: rotate(-118deg);
+}
+/* Waiting on Mateo (new output, or a paste with no Return): the agent turns to look back
+   over its shoulder at the boss. The hair slides right to show a profile and an eye. */
+.desk.need .head {
+  transform: rotate(-7deg);
+  background:
+    radial-gradient(circle at 21% 50%, #2a1d18 0 1.7px, transparent 2.2px),
+    radial-gradient(ellipse 62% 60% at 66% 34%, var(--hair) 98%, transparent 100%), var(--skin);
+}
+.desk.need .head::before {
+  left: -2px;
+  top: 20px;
+  width: 5px;
+  height: 6px;
+}
+.desk.need .head::after {
+  right: 5px;
+  background: color-mix(in srgb, var(--skin) 80%, black);
 }
 .desk.idle .worker,
 .desk.ended .worker,
@@ -836,6 +1032,10 @@
 .desk:hover .bubble.has + .beacon,
 .desk:focus-visible .bubble.has + .beacon {
   opacity: 0;
+}
+/* Bubble and badge float 1px toward the camera so they never share a plane with the desk. */
+.stand.sig {
+  transform: rotateX(calc(-1 * var(--tilt))) translateZ(1px);
 }
 .stand.tag {
   left: -130px;
@@ -1072,7 +1272,9 @@
 .plant.tall .stand {
   transform: rotateX(calc(-1 * var(--tilt))) scale(1.3);
 }
-/* The boss's desk sits in the foreground, seen over the chair's shoulder. */
+/* The boss's desk sits in the foreground, seen over his shoulder. It is backlit by the
+   window, so it reads as dark shapes with warm rims. When a desk is inspected the camera
+   moves in and the foreground drops out of frame. */
 .boss {
   position: absolute;
   left: 0;
@@ -1080,21 +1282,23 @@
   bottom: 0;
   height: 24%;
   pointer-events: none;
+  transition: transform 0.62s var(--enter);
+}
+.floorApp.inspecting .boss {
+  transform: translateY(92%);
 }
 .bossDesk {
   position: absolute;
   left: -3%;
   right: -3%;
-  bottom: -40%;
+  bottom: -44%;
   height: 74%;
-  border-radius: 50% 50% 0 0 / 26px 26px 0 0;
+  border-radius: 50% 50% 0 0 / 22px 22px 0 0;
   background:
-    linear-gradient(180deg, #b68866 0 2px, #8f664c 2px 7px, transparent 7px),
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.02) 0 1px, transparent 1px 38px),
-    linear-gradient(180deg, #6d4d3b, #4a3429 60%, #35261f);
-  box-shadow:
-    0 -12px 40px rgb(0 0 0 / 0.5),
-    inset 0 20px 40px rgb(var(--sun) / 0.08);
+    linear-gradient(180deg, #a57a5b 0 2px, #6e4e3c 2px 6px, transparent 6px),
+    radial-gradient(ellipse 30% 60% at 72% 0%, rgb(var(--sun) / 0.1), transparent 70%),
+    linear-gradient(180deg, #4a3429, #2e211b 55%, #1d1512);
+  box-shadow: 0 -10px 36px rgb(0 0 0 / 0.5);
 }
 .bossDesk i {
   position: absolute;
@@ -1103,67 +1307,60 @@
 .mug {
   left: 30%;
   top: -22px;
-  width: 24px;
-  height: 28px;
-  border-radius: 4px 4px 9px 9px;
-  background: linear-gradient(90deg, #f3ebe0, #cdbfb0);
-  box-shadow: 0 6px 8px rgb(0 0 0 / 0.3);
+  width: 22px;
+  height: 26px;
+  border-radius: 4px 4px 8px 8px;
+  background: linear-gradient(90deg, #d9cfc3, #9d9084 70%, #7c7067);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.25),
+    0 6px 8px rgb(0 0 0 / 0.35);
 }
 .mug::after {
   content: '';
   position: absolute;
-  right: -9px;
+  right: -8px;
   top: 6px;
-  width: 9px;
-  height: 12px;
-  border: 3px solid #d9cfc2;
+  width: 8px;
+  height: 11px;
+  border: 3px solid #a79a8d;
   border-left: 0;
   border-radius: 0 8px 8px 0;
 }
-.mug::before {
-  content: '';
-  position: absolute;
-  left: 6px;
-  top: -18px;
-  width: 12px;
-  height: 16px;
-  border-radius: 50%;
-  border-left: 2px solid rgb(255 255 255 / 0.35);
-  animation: floorSteam 3s ease-in-out infinite;
-}
-/* The boss's laptop faces away; its lid logo glows. */
+/* The boss's laptop faces him; we see the back of the lid and its glowing logo. */
 .bossLaptop {
-  right: 21%;
-  top: -40px;
-  width: 78px;
-  height: 46px;
+  right: 22%;
+  top: -46px;
+  width: 80px;
+  height: 50px;
   border-radius: 6px 6px 2px 2px;
   background:
     radial-gradient(
-      circle at 50% 48%,
-      rgb(255 246 235 / 0.85) 0 3px,
-      rgb(255 220 190 / 0.25) 5px,
-      transparent 9px
+      circle at 50% 46%,
+      rgb(255 246 235 / 0.9) 0 2.5px,
+      rgb(255 220 190 / 0.3) 4px,
+      transparent 8px
     ),
-    linear-gradient(160deg, #a19fa8, #77757e 45%, #5b5a62);
+    linear-gradient(100deg, rgb(255 255 255 / 0.12), transparent 40%),
+    linear-gradient(160deg, #8e8c95, #67656e 45%, #4b4a51);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.35),
-    inset 0 -2px 0 rgb(0 0 0 / 0.2),
-    0 0 36px rgb(150 180 255 / 0.16),
-    0 8px 12px rgb(0 0 0 / 0.35);
+    inset 0 -2px 0 rgb(0 0 0 / 0.25),
+    0 8px 12px rgb(0 0 0 / 0.4);
 }
+/* The base, and the screen's cool light spilling onto the desk around it. */
 .bossLaptop::after {
   content: '';
   position: absolute;
-  left: -7px;
-  right: -7px;
+  left: -8px;
+  right: -8px;
   bottom: -4px;
   height: 4px;
   border-radius: 0 0 5px 5px;
-  background: linear-gradient(180deg, #8d8b93, #4a4950);
+  background: linear-gradient(180deg, #7c7a82, #3e3d44);
+  box-shadow: 0 4px 18px 4px rgb(160 190 255 / 0.14);
 }
 .bossPlant {
-  right: 4%;
+  right: 5%;
   top: -58px;
   width: 54px;
   height: 64px;
@@ -1173,7 +1370,8 @@
   width: 22px;
   height: 32px;
   border-radius: 0 100% 0 100%;
-  background: linear-gradient(135deg, #6fbf86, #2f7a52);
+  background: linear-gradient(135deg, #5c9f70, #25593d);
+  box-shadow: inset 2px 2px 0 rgb(var(--sun) / 0.18);
 }
 .bossPlant i:nth-child(1) {
   left: 4px;
@@ -1189,7 +1387,7 @@
   left: 16px;
   top: -4px;
   transform: rotate(6deg);
-  background: linear-gradient(135deg, #82cf96, #3c8a5e);
+  background: linear-gradient(135deg, #6cb07f, #2f6b49);
 }
 .bossPlant i:nth-child(4) {
   left: 0;
@@ -1209,73 +1407,107 @@
   width: 28px;
   height: 26px;
   border-radius: 4px 4px 9px 9px;
-  background: linear-gradient(180deg, #e9dccb 0 4px, #cdbba5 4px, #ab957d);
+  background: linear-gradient(90deg, #cdbba5, #a08a74 60%, #7a6654);
 }
-.bossLamp {
-  right: 11%;
-  top: -56px;
-  width: 5px;
-  height: 58px;
-  background: linear-gradient(90deg, #3a3940, #26252b);
+/* Mateo, seen from behind in his chair, cut by the corner of the frame. Head, hood and
+   shoulders are dark with a warm rim from the window; the chair back sits in front. */
+.boss {
+  container-type: size;
 }
-.bossLamp::before {
-  content: '';
+/* Sized by the shorter of the view's width and height, so a short window keeps him small. */
+.bossMe {
   position: absolute;
-  left: -16px;
-  top: -10px;
-  width: 36px;
-  height: 16px;
-  border-radius: 18px 18px 5px 5px;
-  background: linear-gradient(180deg, #4a4950, #2e2d33);
-  box-shadow: 0 14px 30px 6px rgb(255 210 150 / 0.3);
+  left: -2%;
+  bottom: -6%;
+  width: min(15cqw, 110cqh, 168px);
+  aspect-ratio: 1.12;
 }
-/* Over-the-shoulder: the chair sits to one side so the middle of the floor stays clear.
-   It is backlit by the window, so only its rim catches the light. */
-.bossChair {
-  position: absolute;
-  left: 1%;
-  bottom: 0;
-  width: min(19%, 210px);
-  height: 118%;
-}
-.bossChair i {
+.bossMe i {
   position: absolute;
   display: block;
 }
-.bcBack {
-  left: 6%;
-  right: 6%;
-  bottom: -30%;
-  height: 100%;
-  border-radius: 42% 42% 24% 24% / 30% 30% 16% 16%;
+.bmBody {
+  left: 0;
+  right: 0;
+  top: 44%;
+  bottom: 0;
+  border-radius: 46% 46% 0 0 / 38% 38% 0 0;
   background:
-    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 6px),
-    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 6px),
-    radial-gradient(ellipse 80% 40% at 50% 0%, rgb(var(--sun) / 0.16), transparent 70%),
-    linear-gradient(180deg, #2d2a31, #1c1a1f 60%, #141216);
+    radial-gradient(ellipse 50% 30% at 70% 0%, rgb(var(--sun) / 0.18), transparent 70%),
+    linear-gradient(180deg, #2a2730, #18161b 60%);
   box-shadow:
-    inset 0 0 0 6px #121013,
-    inset 0 2px 0 6px rgb(var(--sun) / 0.32),
-    0 -8px 30px rgb(0 0 0 / 0.5);
+    inset 0 2px 0 rgb(var(--sun) / 0.32),
+    inset -8px 0 16px rgb(0 0 0 / 0.3);
 }
-.bcStalk {
-  left: 50%;
-  width: 12%;
-  margin-left: -6%;
-  bottom: 60%;
-  height: 20%;
-  background: linear-gradient(90deg, #121013, #2a272d 50%, #121013);
+/* The hood, bunched below the neck, and the neck itself. */
+.bmBody::before {
+  content: '';
+  position: absolute;
+  left: 29%;
+  width: 42%;
+  top: -6%;
+  height: 26%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #25222a, #1a181d);
+  box-shadow: inset 0 2px 0 rgb(var(--sun) / 0.22);
 }
-.bcHead {
-  left: 24%;
-  right: 24%;
-  bottom: 76%;
-  height: 20%;
-  border-radius: 38% 38% 30% 30% / 50% 50% 40% 40%;
-  background: linear-gradient(180deg, #343037, #1b191d);
+.bmBody::after {
+  content: '';
+  position: absolute;
+  left: 43%;
+  width: 14%;
+  top: -14%;
+  height: 16%;
+  border-radius: 0 0 40% 40%;
+  background: linear-gradient(90deg, #3a2821, #5a3e31 70%, #3a2821);
+}
+.bmHead {
+  left: 37%;
+  top: 6%;
+  width: 26%;
+  aspect-ratio: 0.84;
+  border-radius: 48% 48% 44% 44% / 52% 52% 48% 48%;
+  background:
+    repeating-linear-gradient(100deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 80% 50% at 70% 10%, rgb(var(--sun) / 0.16), transparent 70%),
+    linear-gradient(180deg, #2a201d 0 70%, #1a1312 70%);
   box-shadow:
-    inset 0 2px 0 rgb(var(--sun) / 0.5),
-    0 6px 12px rgb(0 0 0 / 0.45);
+    inset 1.5px 2px 0 rgb(var(--sun) / 0.22),
+    inset -3px -3px 6px rgb(0 0 0 / 0.4);
+}
+/* Ears, in shadow. */
+.bmHead::before,
+.bmHead::after {
+  content: '';
+  position: absolute;
+  top: 42%;
+  width: 14%;
+  height: 24%;
+  border-radius: 50%;
+  background: #4a3329;
+}
+.bmHead::before {
+  left: -7%;
+}
+.bmHead::after {
+  right: -7%;
+  background: #6b4a3a;
+}
+/* A mesh chair back, in front of his back and below his shoulders. */
+.bcBack {
+  left: 17%;
+  right: 17%;
+  top: 60%;
+  bottom: 0;
+  border-radius: 40% 40% 0 0 / 34% 34% 0 0;
+  background:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 5px),
+    linear-gradient(180deg, #2c2a31, #19171c 70%);
+  box-shadow:
+    inset 0 0 0 4px #121014,
+    inset 0 2px 0 4px rgb(var(--sun) / 0.26),
+    0 -6px 18px rgb(0 0 0 / 0.45);
 }
 .floorHint {
   position: absolute;
@@ -1618,24 +1850,15 @@
     transform: translateY(-4px) scale(var(--boost, 1));
   }
 }
-@keyframes floorSteam {
-  0%,
-  100% {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(-4px);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .room,
   .plane,
   .worker,
   .chair,
   .bubble,
-  .stand {
+  .stand,
+  .arm,
+  .boss {
     transition: none;
   }
   .floorApp *,

@@ -94,8 +94,9 @@ function buildFloor(el) {
     '<button type="button" class="secondary floorStartAll"></button></div>' +
     '<div class="floorBody"><div class="floorView" tabindex="-1">' +
     '<div class="room"><div class="plane"></div></div>' +
-    '<div class="boss" aria-hidden="true"><span class="bossDesk"><i class="bossLamp"></i><i class="bossLaptop"></i><i class="mug"></i><i class="bossPlant"><i></i><i></i><i></i><i></i><i></i></i></span>' +
-    '<span class="bossChair"><i class="bcStalk"></i><i class="bcHead"></i><i class="bcBack"></i></span></div>' +
+    // Over the boss's shoulder: Mateo in his chair at the corner of the frame, his desk edge below.
+    '<div class="boss" aria-hidden="true"><span class="bossDesk"><i class="bossLaptop"></i><i class="mug"></i><i class="bossPlant"><i></i><i></i><i></i><i></i><i></i></i></span>' +
+    '<span class="bossMe"><i class="bmBody"></i><i class="bmHead"></i><i class="bcBack"></i></span></div>' +
     '<p class="floorHint"></p></div>' +
     '<aside class="inspector" aria-label="Agent details"></aside></div></div>';
   const app = $('.floorApp', el),
@@ -175,9 +176,13 @@ function buildPlane(plane, layout) {
   plane.style.setProperty('--w', layout.width + 'px');
   // The floor and back wall run past the fitted layout so the room fills the frame.
   let html =
-    '<div class="apron"></div><div class="beams"><i></i><i></i><i></i></div>' +
-    '<div class="wall"><span class="vista"><span class="sky"></span><span class="bridge"></span><span class="mullions"></span></span>' +
-    '<span class="neon">agent floor</span><span class="credenza"></span></div>';
+    '<div class="apron"></div><div class="beams"><i></i><i></i><i></i></div><div class="wall"></div>';
+  // The window is six narrow panes, each its own small layer: a wide or tall 3D layer
+  // seen up close may paint only in part. Each pane shows its slice of one view.
+  for (let i = 0; i < 6; i++)
+    html +=
+      '<div class="bay" style="--i:' + i + '"><span class="sky"></span><span class="bridge"></span></div>';
+  html += '<div class="credenza"></div>';
   const leaf = '<span class="stand"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
   html +=
     '<div class="plant tall" style="left:-30px;top:70px">' +
@@ -225,8 +230,9 @@ function buildPlane(plane, layout) {
             d.x +
             'px;top:' +
             d.y +
-            'px"><span class="stand"><span class="bubble"><span></span></span><span class="beacon"></span>' +
-            '<span class="monitor"><span class="screen"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>' +
+            // The bubble and badge have their own billboard, so shading a desk never dims them.
+            'px"><span class="stand sig"><span class="bubble"><span></span></span><span class="beacon"></span></span>' +
+            '<span class="stand body"><span class="monitor"><span class="screen"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>' +
             '<span class="tabletop"><i class="lamp"></i><i class="deskKeys"></i></span>' +
             '<span class="worker"><span class="head"></span><span class="torso"></span><span class="arm l"></span><span class="arm r"></span></span>' +
             '<span class="chair"></span></span>' +
@@ -317,7 +323,9 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     floorPick
       ? ''
       : mac
-        ? 'Select a desk to see its output and give it instructions. Scroll to walk the floor.'
+        ? floorLayout.rows.some((r) => r.desks.some((d) => d.state !== 'idle'))
+          ? 'Select a desk to see its output and give it instructions. Scroll to walk the floor.'
+          : 'No agents are running. Pick a desk to start one, or choose Start agents.'
         : 'Sample agents show how the floor works. Nothing runs in the browser.'
   );
   $('.floorReset', app).hidden = !floorPick && !floorCam.x && !floorCam.y;
@@ -376,11 +384,24 @@ function fitRoom(app) {
   void plane.offsetWidth;
   plane.style.transition = room.style.transition = '';
 }
-// A selected desk comes closer. The fitted scale stays the same.
+// A selected desk comes closer: its pod fills most of the view's width at any window
+// size. The fitted scale stays the same, and the room drops into the space the boss's
+// desk leaves when it slides out of frame.
 function zoomRoom(app) {
   const room = $('.room', app),
-    scale = Number(app.dataset.scale || 1) * (floorPick ? 2.1 : 1);
-  room.style.transform = 'scale(' + scale.toFixed(3) + ')';
+    fit = Number(app.dataset.scale || 1),
+    row = floorPick && floorLayout?.rows.find((r) => r.desks.some((d) => d.key === floorPick));
+  let scale = fit,
+    drop = 0;
+  if (row) {
+    // Wide pods are framed as three desks around the chosen one.
+    const xs = row.desks.map((d) => d.x),
+      pod = Math.min(Math.max(...xs) - Math.min(...xs), 400) + 224;
+    const most = Math.max(fit * 1.6, Math.min(fit * 2.6, 1.2));
+    scale = clamp(($('.floorView', app).clientWidth * 0.82) / pod, fit * 1.6, most);
+    drop = Math.round((parseFloat(room.style.bottom) || 0) * 0.75);
+  }
+  room.style.transform = 'translateY(' + drop + 'px) scale(' + scale.toFixed(3) + ')';
   // Name tags keep a readable size on screen when many desks shrink the room.
   app.style.setProperty('--boost', clamp(0.72 / scale, 1, 1.45).toFixed(3));
 }
@@ -393,16 +414,64 @@ function placeCamera(app) {
 }
 function floorSelect(key, toBox = true) {
   stopCaptureFor();
+  const pane = getPane(proj(), 'floor'),
+    app = pane && $('.floorApp', pane),
+    from = app && [$('.room', app).style.transform, $('.plane', app).style.transform];
   floorPick = key;
   floorCam = key && floorLayout ? Floor.focus(floorLayout, key) : { x: 0, y: 0 };
-  // Frame the chosen desk a little above the boss's desk, with its row partners in view.
-  if (key) floorCam.y -= 70;
   syncFloor();
+  // The inspector has opened or closed, so the view has its final size. Fit the room to
+  // it, set the camera's depth so the chosen desk sits at the same height at any window
+  // size, then glide there from where the camera was.
+  if (app && floorLayout) {
+    fitRoom(app);
+    const y = key ? frameDesk(app, key) : null;
+    if (y !== null) floorCam.y = y;
+    placeCamera(app);
+    floorGlide(app, from);
+  }
   if (!key) return;
-  const pane = getPane(proj(), 'floor');
   // CodeRabbit has no instruction box. Keep focus inside the floor so keys still work.
   const box = toBox && $('.inspector textarea', pane);
   (box || $('.desk[data-key="' + key + '"]', pane))?.focus({ preventScroll: true });
+}
+// Measuring the fit switches transitions off, so restart the move from the old camera.
+function floorGlide(app, [room0, plane0]) {
+  const room = $('.room', app),
+    plane = $('.plane', app),
+    room1 = room.style.transform,
+    plane1 = plane.style.transform;
+  if (!room0 || (room0 === room1 && plane0 === plane1)) return;
+  room.style.transition = plane.style.transition = 'none';
+  room.style.transform = room0;
+  plane.style.transform = plane0;
+  void plane.offsetWidth;
+  room.style.transition = plane.style.transition = '';
+  room.style.transform = room1;
+  plane.style.transform = plane1;
+}
+// Camera depth that puts the chosen desk's name tag about two thirds of the way down the
+// view, with its monitor and bubble above and the row in front peeking in below. Inverts the
+// floor's projection: rotateX(tilt), the room's scale and drop, then the view's perspective.
+function frameDesk(app, key) {
+  const d = floorLayout.rows.flatMap((r) => r.desks).find((v) => v.key === key),
+    view = $('.floorView', app),
+    room = $('.room', app),
+    m = /translateY\(([-\d.]+)px\) scale\(([\d.]+)\)/.exec(room.style.transform),
+    dist = parseFloat(getComputedStyle(view).perspective);
+  if (!d || !m || !view.clientHeight || !dist) return null;
+  const drop = Number(m[1]),
+    scale = Number(m[2]),
+    tilt = (floorTilt * Math.PI) / 180,
+    h = view.clientHeight,
+    boost = Number(app.style.getPropertyValue('--boost')) || 1;
+  // The tag stands 34px in front of the desk; its middle is about 21px up. With no row
+  // in front there is only bare floor below, so the front row sits a little lower.
+  const inFront = floorLayout.rows.some((r) => r.y > d.y),
+    target = h * (inFront ? 0.66 : 0.72),
+    start = h - (parseFloat(room.style.bottom) || 0) + drop - scale * 21 * boost;
+  const depth = (dist * (target - start)) / (scale * Math.cos(tilt) * dist + target * Math.sin(tilt));
+  return Math.round(depth - (d.y + 34 - floorLayout.depth));
 }
 function stopCaptureFor() {
   if (commandCapture?.field) stopCapture();
