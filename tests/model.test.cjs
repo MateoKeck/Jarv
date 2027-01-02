@@ -366,3 +366,10 @@ test('nearby days use words', () => {
   assert.equal(m.nearDay('2026-12-27', '2026-12-28'), 'Yesterday');
   assert.equal(m.nearDay('2027-01-05', '2026-12-28'), 'Jan 5');
 });
+
+test('only a whole plain answer confirms a spoken reminder', () => {
+  for (const v of ['save', 'Yes.', 'yes please', 'Save it!', 'okay']) assert.equal(m.confirmWord(v), 'save', v);
+  for (const v of ["don't save", 'Don’t save it', 'cancel that', 'no', 'never mind']) assert.equal(m.confirmWord(v), 'cancel', v);
+  assert.equal(m.confirmWord('change it'), 'edit');
+  for (const v of ['', 'save the whales', 'yes remind me at 6', 'not yet', 'who needs me']) assert.equal(m.confirmWord(v), '', v);
+});

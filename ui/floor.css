@@ -968,7 +968,7 @@
 .plate small { font-size: calc(11.2px * var(--lx)); }
 .sign .stand { left: -130px; width: 260px; height: auto; font-size: calc(13px * var(--lx)); }
 .sign .chip { width: calc(18px * var(--lx)); height: calc(18px * var(--lx)); }
-.bubble { bottom: 192px; max-width: 200px; font-size: calc(11.2px * var(--lx)); }
+.bubble { bottom: 138px; max-width: 200px; font-size: calc(11.2px * var(--lx)); }
 /* One color per state. Amber and bright red mean a look is needed. */
 .desk { --state: #8d8b93; }
 .desk.working { --state: #6fe3a1; }
@@ -1053,6 +1053,9 @@
   max-width: 198px;
 }
 .dense:not(.inspecting) .plate .ico {
+  display: none;
+}
+.short .floorHint {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {

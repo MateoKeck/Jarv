@@ -500,9 +500,22 @@ h3 + .text-small {
   text-align: right;
   white-space: nowrap;
 }
-.hudrow + .hudrow,
-.appointment + .appointment {
-  border-top: 1px solid var(--line);
+/* Dividers are straight lines, not the top edge of a rounded button. */
+.hudrow,
+.appointment,
+.briefSources button,
+.tickerRow {
+  position: relative;
+}
+.hudrow + .hudrow::before,
+.appointment + .appointment::before,
+.briefSources button::before,
+.tickerRow::before {
+  content: '';
+  position: absolute;
+  inset: 0 0.5rem auto;
+  height: 1px;
+  background: var(--card-line);
 }
 .twoLine {
   flex-direction: column;
@@ -1944,7 +1957,6 @@ body:not([data-scene]) #surface {
   justify-content: flex-start;
   white-space: normal;
   padding: 0.89rem 0.32rem;
-  border-top: 1px solid #9fceff23;
   border-radius: 0.48rem;
 }
 .briefSources button:hover {

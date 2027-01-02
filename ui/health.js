@@ -349,7 +349,7 @@ function trend(box, history) {
     '</div></div>' +
     '<div class="nowval"><strong></strong> <small></small></div><div class="chartFrame"></div><div class="statsFoot"><span class="origin"></span>' +
     '<span>' +
-    (values.length ? measurement(k, average) + ' ' + unit(k) + ' avg · ' + values.length + (values.length === 1 ? ' day' : ' days') : '—') +
+    (values.length ? measurement(k, average) + ' ' + unit(k) + ' avg · ' + values.length + (values.length === 1 ? ' day' : ' days') : '') +
     '</span></div>';
   on(
     '.metricSel',

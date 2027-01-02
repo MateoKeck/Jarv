@@ -216,6 +216,21 @@ function taskDialog(existing = null, project = null, seed = {}, after = () => {}
   }
   enterSubmit($('#taskTitle', body));
 }
+// The voice path saves through the same checks as the dialog.
+function saveTask({ title, due = '', time = '' }) {
+  const name = String(title || '').trim();
+  if (!name || name.length > 500) throw Error('Enter a task with 1 to 500 characters.');
+  if ((due && !isDay(due)) || (time && !due)) throw Error('Choose a valid date for a timed task.');
+  if (time && !localTimeExists(due, time))
+    throw Error('That local time doesn’t exist on this date. Choose another time.');
+  const item = planTask(name);
+  Object.assign(item, { title: name, due, time, goal: '' });
+  S.plan.tasks.unshift(item);
+  examplePlan = null;
+  if (due) plannerDate = due;
+  planChanged();
+  return item;
+}
 function goalDialog(type, item = null, initial = '') {
   const habit = type === 'habit';
   textDialog(

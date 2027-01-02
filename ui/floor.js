@@ -326,12 +326,14 @@ function fitRoom(app) {
       top = Math.min(...rs.map((r) => r.top));
     scale = clamp(
       scale * Math.min((w * 0.47) / Math.max(1, half), (h - bottom - sky) / Math.max(1, v.bottom - bottom - top)),
-      0.45,
+      // Every row fits. Chromium stops drawing a desk that crosses the top edge.
+      0.4,
       1.5
     );
   }
   app.dataset.scale = scale.toFixed(3);
   app.classList.toggle('dense', scale < 0.72);
+  app.classList.toggle('short', h < 330);
   room.style.transform = 'scale(' + scale + ')';
   // --px: floor pixels per screen pixel at this desk or sign.
   for (const el of $$('.desk, .sign', plane)) {

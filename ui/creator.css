@@ -73,6 +73,10 @@
   transform: translateY(-12%);
   background-position: 94% 50%;
 }
+.deskBar > .select,
+.dashTitle > .select {
+  width: auto;
+}
 .studioTabs {
   margin: 1.55rem 0 0.85rem;
 }

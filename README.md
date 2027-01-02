@@ -97,7 +97,7 @@ Try typing or saying any of these.
 - “What is the ten-year Treasury yield?”
 - “Quote Bitcoin”
 
-Reminders open a task draft. Check the suggested local date and time, then save it. Questions about individual fitness readings show the date, source and seven-day average over recorded days. “Last night” uses today's wake date. Jarvis never fills gaps with example readings.
+Reminders open a task draft. Check the suggested local date and time, then save it. A spoken reminder asks “Save it?” instead. Only “save” or “yes” saves it, and you can undo. Questions about individual fitness readings show the date, source and seven-day average over recorded days. “Last night” uses today's wake date. Jarvis never fills gaps with example readings.
 
 **Daily brief** ranks up to three actions from upcoming events, tasks, local posting reminders and linked PRs. A missed posting reminder stays available until you clear the plan or mark it posted. Open the draft to see its content. You can opt in to exercise progress and select individual market events to include. **Find time** looks for three openings between 8 am and 8 pm over the next three days, starting today. To narrow the search, request today, tomorrow or a weekday, or pick a single day in the coming week. It checks timed tasks, planned posts and, when connected, Apple Calendar events. A post or a timed task without a duration reserves 15 minutes. Choose a suggestion, review the task and save. The resulting block lives in your Jarv planner.
 

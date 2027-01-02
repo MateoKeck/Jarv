@@ -545,6 +545,7 @@ function draftQuestion(q) {
 }
 function beginRun(q, wait = false) {
   const id = ++currentRun;
+  voiceDraft = null;
   stopCapture();
   silence();
   assistantDraft = '';
@@ -555,7 +556,49 @@ function beginRun(q, wait = false) {
   captureUI();
   return id;
 }
+// A spoken reminder waits for a spoken or clicked answer. Nothing saves by itself.
+let voiceDraft = null;
+function confirmVoiceTask(q, draft) {
+  const when = draft.due ? taskWhen(draft) : 'No date',
+    card = { draft, heard: false };
+  showReply(
+    q,
+    draft.title + '\n' + when + ' · Personal' + (draft.assumed ? '\nYou didn’t say am or pm.' : ''),
+    true,
+    null,
+    'Say “save”, “edit” or “cancel”',
+    draft.title + ', ' + when + '. Save it?'
+  );
+  card.reply = lastReply;
+  voiceDraft = card;
+  const foot = $('#answer .replyFoot');
+  for (const [text, word] of [['Cancel', 'cancel'], ['Edit', 'edit'], ['Save', 'save']]) {
+    const b = make('button', { class: 'thinButton' }, text);
+    b.onclick = () => attempt(() => answerVoiceTask(card, word));
+    foot?.append(b);
+  }
+}
+function answerVoiceTask(card, word) {
+  // An old card can never act on a newer request.
+  if (lastReply !== card.reply) return;
+  voiceDraft = null;
+  const q = card.reply.question;
+  silence();
+  if (word === 'cancel') return showReply(q, 'Nothing saved.');
+  const done = (t) => showReply(q, 'Saved “' + t.title + '” · ' + taskWhen(t) + '.', false, ['Open planner', showPlanner]);
+  if (word === 'edit') return taskDialog(null, null, card.draft, done);
+  const item = saveTask(card.draft);
+  showReply(q, 'Saved “' + item.title + '” · ' + taskWhen(item) + '.', true, [
+    'Undo',
+    () => {
+      S.plan.tasks = S.plan.tasks.filter((t) => t !== item);
+      planChanged();
+      showReply(q, 'Removed “' + item.title + '”.');
+    },
+  ]);
+}
 function eraseReply() {
+  voiceDraft = null;
   ++currentRun;
   thinking = false;
   silence();
@@ -811,6 +854,10 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         break;
       }
       case 'task':
+        if (fromVoice && extractTask(c.body).title) {
+          confirmVoiceTask(q, extractTask(c.body));
+          break;
+        }
         taskDialog(null, null, extractTask(c.body), (t) =>
           answer('Saved “' + t.title + '” · ' + taskWhen(t) + '.', ['Open planner', showPlanner])
         );
@@ -1270,6 +1317,21 @@ async function voiceSettings() {
 }
 function armWake() {
   clearTimeout(wakeTimer);
+  // Listen once for the answer to a spoken reminder.
+  if (
+    voiceDraft &&
+    !voiceDraft.heard &&
+    agreedToVoice &&
+    !speaking &&
+    !commandCapture &&
+    !document.hidden &&
+    S.area === 'jarvis' &&
+    !$('#sheet').open
+  ) {
+    voiceDraft.heard = true;
+    wakeTimer = setTimeout(() => voiceDraft && !commandCapture && attempt(() => beginCapture('jarvis', false)), 250);
+    return;
+  }
   const ok = () =>
     mac &&
     wakeOn &&
@@ -1433,5 +1495,9 @@ function speechEvent(e) {
     drawComposer();
   } else if (/^(?:stop listening|go to sleep|mic off)\W*$/i.test(q)) {
     endVoice();
-  } else attempt(() => askJarvis(q, true));
+  } else {
+    const word = voiceDraft && confirmWord(q);
+    if (word) attempt(() => answerVoiceTask(voiceDraft, word));
+    else attempt(() => askJarvis(q, true));
+  }
 }

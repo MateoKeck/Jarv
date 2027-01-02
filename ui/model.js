@@ -596,6 +596,14 @@ function suggestCommands(text, list = Object.values(commandGroups).flat()) {
     .slice(0, 3)
     .map((v) => v.line);
 }
+// Only a whole, plain answer counts. "Save the whales" is not a yes.
+function confirmWord(text) {
+  const t = String(text).toLowerCase().replace(/[’]/g, "'").replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/^(?:yes|yep|yeah|save|save it|yes save it|sure|ok|okay|sounds good)(?: please)?$/.test(t)) return 'save';
+  if (/^(?:no|nope|cancel|cancel (?:that|it)|don't save(?: it)?|do not save(?: it)?|never ?mind|stop)(?: (?:please|thanks|thank you))?$/.test(t)) return 'cancel';
+  if (/^(?:edit|edit it|change|change (?:it|that))(?: please)?$/.test(t)) return 'edit';
+  return '';
+}
 // Speech often hears "Jarv" as "Jarvis" and "Copilot" as "co-pilot".
 // An exact match wins, then one unique close name. Never a guess between two.
 function matchWorkspace(said, names) {
@@ -784,6 +792,7 @@ if (typeof module !== 'undefined' && module.exports)
     parseCommand,
     addressed,
     matchWorkspace,
+    confirmWord,
     nearDay,
     commandGroups,
     suggestCommands,

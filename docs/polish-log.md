@@ -42,19 +42,26 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 - **Controls:** fields, menus and checkboxes match the buttons beside them. Text uses four sizes instead of about 40 near-duplicates.
 - **Fixed:** "at 5" said just after midnight picked 5 am.
 
+## Round 5
+
+- **Finish by voice:** a spoken reminder shows a card and asks "Save it?". Only a plain "save" or "yes" saves. Anything else saves nothing. Edit, Cancel and Undo work by click. Typed reminders still open the form. Tested with simulated speech, not a microphone.
+- Checked every app with data in it and at 800 x 500, the smallest window. Fixed stretched menus in Creator analytics, curled row dividers, a stray dash in Health, and a hint covering desks in short windows.
+- The floor's speech bubble sits on the monitor, so it no longer covers the workspace name.
+- Performance: the Jarvis orb already stops when hidden, and nothing else animates off screen. No change needed.
+
 ## For Mateo to decide
 
 - Opening several tools (Notes, Tasks, Prompts) stacks a window for each and hides the agents. Proposal: a new tool replaces the front one unless you moved it.
 
 ## Next
 
-1. Review screens with data in them: Health example, Market simulation, Creator with drafts, analytics, a linked pull request list, example week, All sessions with live sessions.
-2. Narrow widths and small windows (800 x 500 is the smallest the Mac app allows), keyboard-only use, contrast and reduced motion.
-3. Finish by voice: save, edit or cancel a reminder by speaking (assistant item 7).
-4. Row dividers curl at the ends in Sources and the watchlist (product item 14). Stray dash in the Health chart footer.
-5. Performance: what runs every second, and the cost of the floor and the Jarvis orb while hidden.
-6. Status text truncates with seven or more workspaces. A hover bubble can cover the workspace name.
+1. Keyboard-only pass over every screen, contrast measurements and reduced motion.
+2. A linked pull request list with real-looking data, and the handoff dialogs.
+3. Phone plan stage 1: short setup guide for Screen Sharing over Tailscale that Mateo can follow step by step.
+4. "Am I free at 3 pm" and a partial-calendar warning (assistant item 5).
+5. Status text truncates with seven or more workspaces.
+6. Code review of the whole branch for bugs, dead CSS and duplicated rules left by rounds 1 to 5.
 
 ## Needs a real Mac
 
-Alert timing with live Claude Code and Codex sessions, the first notification permission prompt, clicking a notification, and the Dock count.
+Alert timing with live Claude Code and Codex sessions, the first notification permission prompt, clicking a notification, the Dock count, and answering a reminder by voice.
