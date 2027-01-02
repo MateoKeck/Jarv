@@ -2696,14 +2696,11 @@ body.night .inspector.compact .instruct {
 }
 /* Touch (phones and tablets): a swipe moves the camera with the finger, with no glide behind
    it, and the browser leaves the gesture to the floor. */
+.floorApp.walking .room,
+.floorApp.walking .plane {
+  transition: none;
+}
 @media (pointer: coarse) {
-  .floorView {
-    touch-action: none;
-  }
-  .floorApp.walking .room,
-  .floorApp.walking .plane {
-    transition: none;
-  }
   /* The pinned instruction sits on the footer, which is taller here (44px buttons). */
   .inspector.compact .instruct {
     bottom: 3.375rem;

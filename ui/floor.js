@@ -189,6 +189,8 @@ function buildFloor(el) {
     // Layout is fresh here, so the size is cheap to read. Ticks use this copy instead of
     // reading the view after their own writes, which forced a style pass over the 3D room.
     floorSizes.set(view, [view.clientWidth, view.clientHeight]);
+    // A phone turned (or a browser window crossed 760px): plan the floor again now.
+    if (floorLayout && small() !== floorStacked) return void syncFloor(el);
     fitRoom(app);
     compactInspector(app);
   }).observe(view);
@@ -199,6 +201,8 @@ const floorSizes = new WeakMap();
 function floorSwipe(app, view) {
   let walk = null,
     walked = 0;
+  // The same test as the listeners: a touchscreen laptop (fine primary pointer) swipes too.
+  view.style.touchAction = 'none';
   // A swipe that ends over a desk is not a tap on it.
   view.addEventListener(
     'click',
@@ -355,15 +359,20 @@ function buildPlane(plane, layout) {
   for (const b of $$('.desk', plane)) {
     b.onclick = (e) => {
       e.stopPropagation();
-      floorSelect(b.dataset.key);
+      // A tap opens the details without raising the on-screen keyboard over them.
+      floorSelect(b.dataset.key, !matchMedia('(hover: none)').matches);
     };
     b.ondblclick = () => attempt(() => floorOpen(b.dataset.key));
   }
 }
+let floorStacked = false;
 function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   const app = el && $('.floorApp', el);
   if (!app || el.hidden || S.area !== 'station') return;
-  const layout = floorPlan();
+  const layout = floorPlan(),
+    // The phone's one-pod-per-line plan moves every desk: the camera's spot is stale.
+    turned = !!floorLayout && small() !== floorStacked;
+  floorStacked = small();
   floorLayout = layout;
   const desks = layout.rows.flatMap((r) => r.desks);
   if (floorPick && !desks.some((d) => d.key === floorPick)) {
@@ -459,6 +468,17 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   setAttr(next, 'title', 'Jump to the next desk with unread output (N or ⌥5)');
   // The tick's size check uses the ResizeObserver's copy; a resize refits from there.
   fitRoom(app, true);
+  if (turned) {
+    const far = layout.rows.length ? layout.rows[0].y - layout.rows.at(-1).y : 0;
+    floorCam = floorPick
+      ? Floor.focus(layout, floorPick)
+      : { x: clamp(floorCam.x, -layout.width / 2, layout.width / 2), y: clamp(floorCam.y, 0, far) };
+    if (floorPick) {
+      placeCamera(app);
+      const y = frameDesk(app, floorPick);
+      if (y !== null) floorCam.y = y;
+    }
+  }
   placeCamera(app);
   drawInspector(app);
   floorMotion();
