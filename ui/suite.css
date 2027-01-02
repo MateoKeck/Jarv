@@ -636,7 +636,7 @@ h3 + .text-small {
   top: 91%;
 }
 /* A long answer would cut this label in half. The ask bar has the same microphone. */
-#deck.has-reply[data-state='idle'] #coreStatus {
+#deck.has-reply[data-state='ready'] #coreStatus {
   visibility: hidden;
 }
 .has-reply #answer {
