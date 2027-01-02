@@ -168,6 +168,7 @@ function evening() {
     bits = [finished.length ? 'You finished ' + count(finished.length, 'task') + ' today.' : 'No tasks checked off today.'];
   if (left.length)
     bits.push('Still open: ' + left.slice(0, 3).map(([t]) => t.title).join(', ') + (left.length > 3 ? ' and ' + (left.length - 3) + ' more' : '') + '.');
+  if (S.plan.focus?.[today]) bits.push('You focused for ' + spanText(S.plan.focus[today]) + '.');
   if (habits.length)
     bits.push(missed.length ? 'Habits left: ' + missed.slice(0, 4).map((h) => h.title).join(', ') + '.' : 'Every habit is checked in.');
   if (calendarOn) {
@@ -858,6 +859,8 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
   // "Open it" presses the Open button under the answer on screen.
   if (/^(?:open|show)(?: me)? (?:it|that|them)[.!?]*$/i.test(plain) && /^Open /.test(lastReply?.button?.[0] || '')) {
     silence();
+    assistantDraft = '';
+    if ($('#asktext')) $('#asktext').value = '';
     return lastReply.button[1]();
   }
   let c = parseCommand(plain);
@@ -938,6 +941,16 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
           'Open it',
           () => (goArea('creator'), compose(post)),
         ]);
+        break;
+      }
+      case 'focused': {
+        const days = c.body === 'week' ? weekDays(dayKey()) : [dayKey()],
+          total = days.reduce((n, d) => n + (S.plan.focus?.[d] || 0), 0),
+          when = c.body === 'week' ? ' this week' : ' today';
+        answer(
+          total ? spanText(total) + ' of finished focus sessions' + when + '.' : 'No finished focus sessions' + when + '. Start one with “start a 25 minute focus timer”.',
+          ['Open planner', showPlanner]
+        );
         break;
       }
       case 'evening':

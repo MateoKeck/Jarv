@@ -118,17 +118,25 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 - **"Show" in the prompt bar** was called "Focus", the same word as the timer beside it.
 - **Floor hint** goes away once you've opened a desk.
 
+## Round 13
+
+- **Focus time is remembered.** Each finished focus session adds to the day. See it in the weekly planner, the weekly review and "wrap up my day", or ask "how long did I focus this week?". Sessions you stop early don't count.
+- **Fourth independent review**, of rounds 11 and 12. Nine findings, all fixed. The most serious: after "am I free tomorrow at 3 pm", "and at 10?" checked 10 pm instead of 10 am. Logging a health total now shows the old one it would replace.
+- **Speed:** with 12 agents running and nothing printing, every screen but one uses 2% or less of the page's processor time. The exception was the Jarvis orb. At rest it now uses about a fifth less, and about 60% less when Jarv is behind other apps or untouched for a minute. Measured in Chromium without a graphics chip, so the Mac's own numbers will be lower. With all 12 printing 120 lines a second each, screens other than Jarvis stayed under half of one core.
+
 ## For Mateo to decide
 
 - Which pull request to merge, #80 or #81.
+- "Log a 45 minute workout" replaces the day's exercise total. Should it add to it instead? For now the form shows the old total beside it.
 - Opening several tools (Notes, Tasks, Prompts) stacks a window for each and hides the agents. Proposal: a new tool replaces the front one unless you moved it.
 
 - **Two branches do this same job.** PR #81 (`feature/agent-floor-polish`) comes from another Claude Code session and changes most of the same UI files. Only one should be merged as is. This session has not touched #81.
 
 ## Next
 
-1. Independent review of rounds 11 and 12.
-2. Full regression pass and final screenshots.
+1. Floor and window polish on a large display (1920 x 1080 and up).
+2. Review of round 13.
+3. Full regression pass and final screenshots.
 
 ## Needs a real Mac
 

@@ -765,15 +765,17 @@ async function resumeDialog() {
           reveal('floor', false);
           floorFilter = 'all';
           const errors = [],
-            continued = new Set();
+            continued = new Set(
+              [...sessionMap.values()].filter((s) => s.live && s.k === 'claude').map((s) => folders[s.p.id])
+            );
           for (const { p, k, folder, file } of picked)
             try {
               if (!S.projects.includes(p) || folders[p.id] !== folder || binaries[k] !== file)
                 throw Error('The folder or command changed. Start it again to review.');
               // Two terminals must not continue the same conversation.
               const again = resume && k === 'claude' && !continued.has(folder);
-              if (again) continued.add(folder);
               await spawnTerminal(p, k, false, '', again);
+              if (k === 'claude') continued.add(folder);
             } catch (e) {
               errors.push(names[k] + ' in ' + p.name + ' · ' + String(e.message || e));
             }

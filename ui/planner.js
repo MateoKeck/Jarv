@@ -414,12 +414,13 @@ function rollup(plan, pairs, dates) {
   const journals = entries.filter((j) => j.text.trim()).length;
   const ratings = entries.map((e) => e.energy).filter((n) => n > 0);
   const energy = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : '—';
-  return { tasks, marks, slots, journals, energy };
+  const focus = dates.reduce((total, d) => total + (plan.focus?.[d] || 0), 0);
+  return { tasks, marks, slots, journals, energy, focus };
 }
 function weekReview(p = S.plan, day = dayKey()) {
   const days = weekDays(day),
     pairs = p === S.plan ? allTasks() : p.tasks.map((t) => [t, null]);
-  const { tasks, marks, slots, journals, energy } = rollup(p, pairs, days);
+  const { tasks, marks, slots, journals, energy, focus } = rollup(p, pairs, days);
   const due = pairs.filter(([t]) => !t.done && days.includes(t.due));
   const bits = [
     displayDay(days[0]) + ' – ' + displayDay(days[6]),
@@ -427,6 +428,7 @@ function weekReview(p = S.plan, day = dayKey()) {
     slots ? marks + ' of ' + slots + ' daily habit check-ins recorded.' : 'No habit check-ins due yet.',
     journals + (journals === 1 ? ' journal entry.' : ' journal entries.') + (energy === '—' ? '' : ' Average energy ' + energy + ' out of 5.'),
   ];
+  if (focus) bits.push(spanText(focus) + ' of finished focus sessions.');
   if (due.length) bits.push('Next up, ' + due.sort(([a], [b]) => taskOrder(a, b))[0][0].title + '.');
   return bits.join('\n');
 }
@@ -567,6 +569,7 @@ function renderPlanner(root) {
   const numbers = [
     ['Completed tasks', stats.tasks, 'tasks'],
     ['Habit check-ins', stats.slots ? stats.marks + ' / ' + stats.slots : 'None due', 'reset'],
+    ['Focus time', stats.focus ? spanText(stats.focus) : 'No sessions', 'timer'],
     ['Journal entries', stats.journals, 'notes'],
     ['Average energy', stats.energy === '—' ? 'Not rated' : stats.energy + ' / 5', 'bolt'],
   ];

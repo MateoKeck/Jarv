@@ -475,3 +475,25 @@ test('follow-ups reuse the last question and never guess', () => {
   assert.equal(f('and the weather?', agent), null);
   assert.equal(f('and Friday?', null), null);
 });
+
+test('follow-ups and captures keep the day, the workspace and the intent', () => {
+  const day = '2099-06-01',
+    free = m.parseCommand('am I free tomorrow at 3 pm', day);
+  const next = m.followUp('and at 10?', free, [], day);
+  assert.equal(next.day + ' ' + next.time, '2099-06-02 10:00');
+  assert.equal(m.followUp('what about this evening?', free, [], day).day, day);
+  assert.equal(m.followUp('and Claude?', m.parseCommand('what is Codex doing in Jarv', day), ['Jarv'], day).place, 'Jarv');
+  assert.equal(m.parseCommand('add reel idea sunset to my to-do list', day).kind, 'task');
+  assert.equal(m.parseCommand('I ran 3 miles last night', day).ago, 1);
+  assert.equal(m.parseCommand('I slept 7 hours last night', day).ago, 0);
+});
+
+test('focus minutes survive a reload and bad values are dropped', () => {
+  const state = m.fresh();
+  state.plan.focus = { [today]: 75, 'not a day': 5, '2026-12-27': -3, '2026-12-26': 5000 };
+  assert.deepEqual(m.readState(clone(state)).plan.focus, { [today]: 75 });
+  assert.equal(m.spanText(45), '45 min');
+  assert.equal(m.spanText(125), '2h 5m');
+  assert.equal(m.parseCommand('how long did I focus this week?', today).body, 'week');
+  assert.equal(m.parseCommand('how much have I studied today', today).kind, 'focused');
+});

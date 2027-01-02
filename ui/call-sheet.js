@@ -5,22 +5,15 @@ function marketRecap(state, horizon) {
     lines = ['Market observations · ' + horizon + (horizon === 1 ? ' interval' : ' intervals')];
   // Dates most readings share go in the heading. A line shows its own only when it differs.
   const range = (p) => (p.start ? marketDay(p.start) + ' → ' : '') + marketDay(p.end) + ' · ' + p.via;
-  const tally = {};
-  for (const s of [...state.watch, ...Market.rates]) {
-    const p = Market.move(tape, s, horizon);
-    if (p) tally[range(p)] = (tally[range(p)] || 0) + 1;
-  }
-  const shared = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0];
-  if (shared) lines.push(shared);
-  const empty = lines.length;
-  const own = (p) => (range(p) === shared ? '' : ' · ' + range(p));
+  const dated = [];
+  const add = (text, p) => dated.push([lines.push(text) - 1, range(p)]);
   function asset(s) {
     const p = Market.move(tape, s, horizon);
     if (!p) return;
     const delta = p.start
       ? signedMove(p.delta, Market.kind(s) === 'yield' ? 'bp' : '%')
       : 'change unavailable';
-    lines.push(s + ' ' + marketValue(s, p.last) + ' (' + delta + ')' + own(p));
+    add(s + ' ' + marketValue(s, p.last) + ' (' + delta + ')', p);
   }
   asset('SPY');
   const ranked = Market.relative(state, horizon);
@@ -39,7 +32,7 @@ function marketRecap(state, horizon) {
   const slope = Market.spread(tape, 'US2Y', 'US10Y', horizon);
   if (slope) {
     const change = Number(slope.delta?.toFixed(1));
-    lines.push(
+    add(
       '10Y − 2Y ' +
         signedMove(slope.last, 'bp') +
         (slope.start
@@ -47,20 +40,25 @@ function marketRecap(state, horizon) {
             (change === 0
               ? 'unchanged'
               : (change > 0 ? 'steepened' : 'flattened') + ' by ' + numberText(Math.abs(change), 1) + ' bp')
-          : ' · Change unavailable') +
-        own(slope)
+          : ' · Change unavailable'),
+      slope
     );
   }
   state.watch.filter((s) => Market.kind(s) === 'crypto').forEach(asset);
-  if (lines.length === empty)
+  if (lines.length === 1)
     state.watch
       .filter((s) => tape[s])
       .slice(0, 5)
       .forEach(asset);
-  if (lines.length === empty)
+  const tally = {};
+  for (const [, r] of dated) tally[r] = (tally[r] || 0) + 1;
+  const shared = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0];
+  for (const [i, r] of dated) if (r !== shared) lines[i] += ' · ' + r;
+  if (lines.length === 1)
     lines.push(
       'No benchmark, stock or crypto observations to compare. Check the yield curve for individual maturities.'
     );
+  if (shared) lines.splice(1, 0, shared);
   lines.push(
     'Raw USD price changes exclude dividends and split adjustments. pp = percentage points. bp = basis points.'
   );

@@ -1545,7 +1545,7 @@ th {
     grid-template-columns: 1fr 1fr;
     gap: 1.4rem 0;
   }
-  .snapshot > div:nth-child(3) {
+  .snapshot > div:nth-child(odd) {
     border-left: none;
     padding-left: 0.28rem;
   }

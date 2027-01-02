@@ -347,8 +347,14 @@ function tick() {
   if (timerEnd) {
     remaining = Math.max(0, Math.ceil((timerEnd - now.getTime()) / 1000));
     if (!remaining) {
+      // Only finished sessions count, on the day they ended.
+      const day = dayKey(new Date(timerEnd)),
+        log = (S.plan.focus ||= {});
+      log[day] = Math.min(1440, (log[day] || 0) + S.duration);
       timerEnd = 0;
-      toast('Focus session complete.', 8500);
+      save();
+      refreshAssist();
+      toast('Focus session complete. ' + spanText(log[day]) + ' today.', 8500);
     }
   }
   const time = formatLeft(remaining);

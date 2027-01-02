@@ -216,8 +216,12 @@ const reactor = (() => {
     }
     frame = requestAnimationFrame(draw);
     const reduce = lessMotion();
-    if (now - last < (reduce ? 500 : 32)) return;
-    const dt = clamp((now - last) / 1000, 0, 0.055);
+    // Full speed while it listens, thinks or speaks. Slower at rest, and slower still when
+    // Jarv is behind other apps or nobody has touched it for a minute.
+    const resting = phase === 'ready' || phase === 'idle',
+      away = !appActive || Date.now() - lastInput > 60000;
+    if (now - last < (reduce ? 500 : !resting ? 32 : away ? 120 : 48)) return;
+    const dt = clamp((now - last) / 1000, 0, 0.13);
     last = now;
     const pulse =
       phase === 'speaking'
