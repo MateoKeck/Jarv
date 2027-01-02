@@ -738,7 +738,7 @@ function renderPlanner(root) {
   const grid = $('.weekdash', root),
     summary = $('.snapshot', root);
   const numbers = [
-    ['Completed tasks', stats.tasks, 'tasks'],
+    ['Tasks done', stats.tasks, 'tasks'],
     ['Habit check-ins', stats.slots ? stats.marks + ' / ' + stats.slots : 'None due', 'reset'],
     ['Focus time', stats.focus ? spanText(stats.focus) : 'No sessions', 'timer'],
     ['Journal entries', stats.journals, 'notes'],
@@ -773,6 +773,18 @@ function renderPlanner(root) {
   todays
     .sort(([a], [b]) => taskOrder(a, b))
     .forEach(([t, p]) => taskRow(taskList, t, p, { cross: true, sample }));
+  // On a weekend most of what's next falls in the following week. Say so.
+  const later = pairs.filter(([t]) => !t.done && t.due > days[6] && t.due > today).sort(([a], [b]) => taskOrder(a, b));
+  if (later.length) {
+    const next = later[0][0],
+      b = make('button', { class: 'mutelink laterTasks', 'data-focus': 'later' }, esc(later.length + ' later · next ' + displayDay(next.due, { weekday: 'short', month: 'short', day: 'numeric' })) + ico('next'));
+    b.onclick = () => {
+      select(next.due);
+      // This line may be gone in the new week.
+      $('.period .iconbutton', root)?.focus({ preventScroll: true });
+    };
+    taskBox.append(b);
+  }
   const hs = dashboardCard('Daily habits', 'reset', 'habitscard', 'Add habit');
   grid.append(hs);
   on('.iconbutton', () => goalDialog('habit'), hs);
@@ -806,7 +818,8 @@ function habitGrid(area, plan, days) {
     );
   area.append(grid);
   for (const h of plan.habits) {
-    const title = make('button', { class: 'trunc', title: h.title }, esc(h.title));
+    const run = streak(h.days, dayKey()),
+      title = make('button', { class: 'trunc', title: h.title }, esc(h.title) + (run > 1 ? '<small>' + run + '-day streak</small>' : ''));
     title.onclick = () => habitMenu(h, title);
     grid.append(title);
     for (const day of days) {

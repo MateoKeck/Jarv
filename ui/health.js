@@ -36,6 +36,15 @@ function mockHistory() {
   });
   return days;
 }
+// The week behind a single reading. Distances and workouts add up, the rest average.
+function sevenDays(k, values) {
+  const seen = values.filter(Number.isFinite),
+    total = seen.reduce((n, v) => n + v, 0);
+  if (!seen.length) return 'No readings in 7 days';
+  if (k === 'distance') return measurement(k, Math.round(total * 10) / 10) + ' km in 7 days';
+  if (k === 'workouts') return measurement(k, total) + ' in 7 days';
+  return seen.length < 3 ? seen.length + ' of 7 days recorded' : measurement(k, k === 'sleep' ? total / seen.length : Math.round(total / seen.length)) + (seen.length < 7 ? ' avg, ' + seen.length + ' of 7 days' : ' avg, 7 days');
+}
 function measurement(k, val, compact = false) {
   if (!Number.isFinite(val)) return '—';
   if (k === 'sleep') {
@@ -233,7 +242,7 @@ function drawHealth() {
           recent.map((d) => history[d]?.[k]?.value)
         ) +
         '<small>' +
-        esc(row[k]?.source || '') +
+        sevenDays(k, recent.slice(-7).map((d) => history[d]?.[k]?.value)) +
         '</small>'
     );
     b.style.setProperty('--tone', m.color);
@@ -455,7 +464,7 @@ function drawTrend(box, history, limits) {
     m.color +
     '" stroke="#181e24" stroke-width="2"/></svg><div class="plotLevels" aria-hidden="true">' +
     levels
-      .map((v) => '<span style="top:' + ((100 * y(v)) / 138).toFixed(2) + '%"' + (target && y(v) - y(target) > -14 && y(v) - y(target) < 29 ? ' hidden' : '') + '>' + measurement(k, v, true) + '</span>')
+      .map((v) => '<span style="top:' + ((100 * y(v)) / 138).toFixed(2) + '%"' + (target && y(v) - y(target) > -14 && y(v) - y(target) < 50 ? ' hidden' : '') + '>' + measurement(k, v, true) + '</span>')
       .join('') +
     (target ? '<span class="targetLevel" style="top:' + ((100 * y(target)) / 138).toFixed(2) + '%">' + measurement(k, target, true) + '<small>target</small></span>' : '') +
     '</div></div>' +

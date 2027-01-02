@@ -292,7 +292,7 @@ function composerSubmit() {
   if (!keys.every((k) => session(p, k)?.term.modes.bracketedPasteMode))
     return sheet(
       'Check the terminals',
-      '<p>Finish sign-in and any trust dialogs first. Shared paste requires each CLI to enable bracketed paste. You can also copy the draft and paste manually.</p>',
+      '<p>' + keys.filter((k) => !session(p, k)?.term.modes.bracketedPasteMode).map((k) => names[k]).join(' and ') + ' can’t take pasted text yet. Finish sign-in and any trust question in the terminal, then paste again. Your draft is kept.</p>',
       [
         cancel,
         [
@@ -412,12 +412,23 @@ function handoffDialog(p, k, picked = '') {
   $('textarea', b).value = preface + source;
 }
 
-async function agentSettings() {
+// need lists the agents something was waiting for, so the dialog can say why it opened.
+async function agentSettings(need) {
   if (!mac) return macGuide();
   binaries = await api('catalog');
+  const gone = Array.isArray(need) ? need.filter((k) => !binaries[k]) : [],
+    ready = Array.isArray(need) && need.find((k) => binaries[k]);
   const body = sheet(
     'Coding tools',
-    '<p>Jarv runs the command installed on your Mac. Sign in through each tool. Your provider’s usage limits and charges still apply.</p><div>' +
+    (gone.length
+      ? '<p class="warn">' +
+        gone.map((k) => names[k]).join(' and ') +
+        (gone.length > 1 ? ' aren’t' : ' isn’t') +
+        ' set up on this Mac, so nothing started. Your draft is kept. Open the guide to install, then press Refresh.' +
+        (ready ? ' Or choose only ' + names[ready] + ' beside the prompt.' : '') +
+        '</p>'
+      : '') +
+      '<p>Jarv runs the command installed on your Mac. Sign in through each tool. Your provider’s usage limits and charges still apply.</p><div>' +
       namedCLIs
         .map(
           (k) =>
@@ -438,14 +449,14 @@ async function agentSettings() {
         .join('') +
       '</div>' +
       '<p class="subtext">Select only a trusted command. Use Shell and Second shell for other CLI agents.</p>',
-    [['Refresh', agentSettings], done]
+    [['Refresh', () => agentSettings(need)], done]
   );
   for (const k of namedCLIs) {
     on(
       '#locate-' + k,
       async () => {
         await api('binary', { kind: k });
-        await agentSettings();
+        await agentSettings(need);
       },
       body
     );
@@ -462,7 +473,7 @@ async function launchDialog(p, keys, draft = '', assignment = null, stay = false
     throw Error('The sessions changed. Save these prompts or try again.');
   const shell = start.some((k) => !agents.includes(k));
   if (!shell && start.some((k) => !binaries[k])) {
-    await agentSettings();
+    await agentSettings(keys);
     return;
   }
   if (!folders[p.id] && !(await chooseFolder(p))) return;

@@ -746,9 +746,7 @@ function floorPaste(p, k, area) {
   if (!s.term.modes.bracketedPasteMode)
     return sheet(
       'Check the terminal',
-      '<p>Finish sign-in and any trust dialogs in ' +
-        esc(names[k]) +
-        ' first. Pasting requires the CLI to enable bracketed paste. You can also copy the text and paste it yourself.</p>',
+      '<p>' + esc(names[k]) + ' can’t take pasted text yet. Finish sign-in and any trust question in the terminal, then paste again. Your instruction is kept.</p>',
       [
         cancel,
         [

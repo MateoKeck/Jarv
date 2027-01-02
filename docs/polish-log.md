@@ -251,6 +251,13 @@ Mateo chose #80 and my recommendation on every open question. PR #81 is closed, 
 - **Back up and restore** in Try-this-build.md never reuse an old or half-finished copy.
 - **CodeRabbit:** nine more comments, all fixed. **Fifteenth independent review:** eight findings, all fixed.
 
+## Round 27
+
+- **Planner:** tasks due after Sunday no longer disappear without a word. The list says how many are later and when the next one is, and opens that week. Each habit shows its streak.
+- **Health:** the small cards show your last seven days (average sleep, distance and workouts) instead of repeating "Apple Health". The source is in the tooltip. The target label no longer runs into the chart's numbers.
+- **Setup:** if an agent isn't installed, Jarv names it, says nothing started and your draft is kept, and tells you what to do next. Pasting before sign-in names the agent that isn't ready. No more "bracketed paste".
+- **Large text:** a label in the weekly totals was cut off at 120%.
+
 ## Builds
 
 Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
