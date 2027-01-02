@@ -773,32 +773,34 @@ function noteRan(p, k, on) {
   else delete p.ran;
   save();
 }
-const resumable = () =>
-  mac ? S.projects.flatMap((p) => (p.ran || []).filter((k) => folders[p.id] && binaries[k] && !running(p, k)).map((k) => ({ p, k }))) : [];
-// One dialog for the whole morning. Everything starts in review mode with no prompt.
+// Only the current workspace's agents start from here. Others are offered as a switch.
+const lastTime = () =>
+  Floor.resume(mac ? S.projects : [], proj().id, (p, k) => folders[p.id] && binaries[k] && !running(p, k));
+const resumable = () => lastTime().here;
+// Everything starts in review mode with no prompt.
 async function resumeDialog() {
-  const rows = resumable();
+  const { here: rows, elsewhere } = lastTime();
   if (!rows.length) return launchDialog(proj(), agents, '', null, true);
-  // What the dialog shows is what the user confirms.
+  // What the dialog shows is what the user confirms: the agent, its folder and its command.
   const shown = rows.map(({ p, k }) => ({ p, k, folder: folders[p.id], file: binaries[k] }));
   const b = sheet(
     'Start last time’s agents?',
-    '<p>These were open when Jarv last closed. Each starts in review mode, with no prompt.</p>' +
-      rows
+    '<p>These were open in ' + esc(proj().name) + ' when Jarv last closed. Each starts in review mode, with no prompt.</p>' +
+      shown
         .map(
-          ({ p, k }, i) =>
+          ({ p, k, folder, file }, i) =>
             '<label class="choiceRow"><input type="checkbox" data-row="' +
             i +
-            '" ' +
-            (folders[p.id] ? 'checked' : 'disabled') +
-            '> ' +
+            '" checked> ' +
             ico(k) +
             '<span>' +
             names[k] +
             ' in ' +
             esc(p.name) +
             '<small class="subtext trunc">' +
-            (folders[p.id] ? esc(folders[p.id]) : 'Choose this workspace’s folder first') +
+            esc(folder) +
+            ' · ' +
+            esc(file) +
             '</small></span></label>'
         )
         .join('') +
@@ -806,7 +808,22 @@ async function resumeDialog() {
         ? '<label class="choiceRow"><input type="checkbox" id="continueClaude"><span>Continue Claude Code’s last conversation' +
           '<small class="subtext">Picks up the latest one in each folder, still in review mode. Leave this off for a folder Claude Code hasn’t used. In Codex, type /resume.</small></span></label>'
         : '') +
-      '<p class="subtext">Any agent you leave unchecked comes off this list.</p>',
+      '<p class="subtext">Any agent you leave unchecked comes off this list.</p>' +
+      (elsewhere.length
+        ? '<p class="subtext">Also open last time. These start from their own workspace:</p>' +
+          elsewhere
+            .map(
+              ({ p, ks }, i) =>
+                '<button type="button" class="secondary" data-switch="' +
+                i +
+                '">Switch to ' +
+                esc(p.name) +
+                ' · ' +
+                ks.map((k) => names[k]).join(' and ') +
+                '</button>'
+            )
+            .join(' ')
+        : ''),
     [
       cancel,
       [
@@ -816,7 +833,7 @@ async function resumeDialog() {
           const picked = shown.filter((_, i) => $('[data-row="' + i + '"]', b).checked);
           rows.forEach((r, i) => {
             const box = $('[data-row="' + i + '"]', b);
-            if (!box.checked && !box.disabled) noteRan(r.p, r.k, false);
+            if (!box.checked) noteRan(r.p, r.k, false);
           });
           hideSheet();
           if (!picked.length) return;
@@ -829,6 +846,8 @@ async function resumeDialog() {
             );
           for (const { p, k, folder, file } of picked)
             try {
+              // Rule 3: an agent starts only in the workspace you're in.
+              if (p !== proj()) throw Error('Switch to ' + p.name + ' to start it there.');
               if (!S.projects.includes(p) || folders[p.id] !== folder || binaries[k] !== file)
                 throw Error('The folder or command changed. Start it again to review.');
               // Two terminals must not continue the same conversation.
@@ -847,6 +866,17 @@ async function resumeDialog() {
         'play',
       ],
     ]
+  );
+  // Switching starts nothing. That workspace's own dialog comes up, with its own Start.
+  $$('[data-switch]', b).forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        const { p } = elsewhere[+btn.dataset.switch];
+        hideSheet();
+        switchWorkspace(p.id);
+        reveal('floor', false);
+        if (resumable().length) return attempt(resumeDialog);
+      })
   );
 }
 // "Start Codex in Jarv" by voice or text. Every start and stop still opens its dialog.

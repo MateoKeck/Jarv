@@ -324,6 +324,18 @@ test('alerts sent to the Mac never include terminal text', () => {
   assert.doesNotMatch(src, /screenText|lastLine|\.prompt\.|term\.buffer/);
 });
 
+test('last time\'s agents start only in the current workspace; others are only offered as a switch', () => {
+  const [jarv, aina, daybook] = projects.map((p, i) => ({ ...p, ran: [['claude'], ['codex', 'claude'], undefined][i] }));
+  const ok = (p, k) => !(p === aina && k === 'claude');
+  const r = Floor.resume([jarv, aina, daybook], daybook.id, ok);
+  assert.deepEqual(r.here, []);
+  assert.deepEqual(r.elsewhere.map(({ p, ks }) => [p.name, ks]), [['Jarv', ['claude']], ['AINA', ['codex']]]);
+  const j = Floor.resume([jarv, aina, daybook], jarv.id, ok);
+  assert.deepEqual(j.here.map(({ p, k }) => [p.name, k]), [['Jarv', 'claude']]);
+  assert.deepEqual(j.elsewhere.map(({ p }) => p.name), ['AINA']);
+  assert.deepEqual(Floor.resume([jarv], jarv.id, () => false), { here: [], elsewhere: [] });
+});
+
 test('a second Press Return within 0.7 s is the same press, so a double click sends one Return', () => {
   assert.equal(Floor.again(undefined, now), false);
   assert.equal(Floor.again(0, now), false);

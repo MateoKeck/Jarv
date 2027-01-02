@@ -158,6 +158,15 @@ function makeFloor() {
   function armed({ key, current, pastedAt, released, working, live, last, shown }) {
     return key === current && live && released && !working && !!shown && last >= pastedAt && last <= pastedAt + 1500;
   }
+  // "Start last time's agents" starts only in the current workspace, like every other launch.
+  // Other workspaces are only listed, to switch to. ok says whether an agent can start there now.
+  function resume(projects, current, ok) {
+    const rows = (p) => (p.ran || []).filter((k) => ok(p, k)).map((k) => ({ p, k }));
+    return {
+      here: projects.filter((p) => p.id === current).flatMap(rows),
+      elsewhere: projects.filter((p) => p.id !== current).map((p) => ({ p, ks: rows(p).map((r) => r.k) })).filter((r) => r.ks.length),
+    };
+  }
   // A second Press Return this soon after the last is the same press, such as a double click.
   function again(last, now) {
     return now - (last || 0) < 700;
@@ -378,7 +387,7 @@ function makeFloor() {
   }
 
   return {
-    submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch, armed, again, echoed,
+    submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch, armed, again, resume, echoed,
     order, deskState, mode, plan, tally, focus, lastLine, words, said, asking, picks, simulated, since };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeFloor;
