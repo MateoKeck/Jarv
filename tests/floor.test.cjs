@@ -358,3 +358,31 @@ test('an unsent paste does not silence a later stop', () => {
   r = Floor.attend(r.next, [row({})], { now: now + 20000 });
   assert.equal(r.raised[0].reason, 'quiet');
 });
+
+test('a pasted prompt says Return is still to press, and says it the same way everywhere', () => {
+  const s = (last) => Floor.deskState({ live: true, last, started: now - 9000, pasted: now - 500 }, now);
+  for (const last of [0, now - 100, now - 60000]) {
+    assert.equal(s(last).short, 'Pasted · press Return');
+    assert.equal(s(last).label, 'Pasted · Return not pressed');
+  }
+  // The dot still follows output timing only.
+  assert.deepEqual([s(0).state, s(now - 100).state, s(now - 60000).state], ['starting', 'working', 'quiet']);
+  assert.equal(Floor.deskState({ live: false, exit: 1, pasted: now }, now).short, 'Exit 1');
+});
+test('the header counts an agent to check once', () => {
+  const desks = [{ state: 'failed', attn: {} }, { state: 'quiet', attn: {} }, { state: 'quiet' }, { state: 'working' }];
+  const counts = Floor.tally({ rows: [{ desks }] });
+  assert.deepEqual([counts.failed, counts.quiet, counts.working], [0, 1, 1]);
+});
+test('no style rule watches a whole window or the page with :has()', () => {
+  // Terminals print many times a second. These rules made every line restyle the page.
+  const { readFileSync, readdirSync } = require('node:fs');
+  const ui = require('node:path').join(__dirname, '../ui');
+  for (const f of readdirSync(ui).filter((f) => f.endsWith('.css'))) {
+    const rules = readFileSync(ui + '/' + f, 'utf8').match(/[^{}]*:has\([^{}]*\{/g) || [];
+    for (const r of rules) {
+      const allowed = /#tabUpdate/.test(r);
+      assert.ok(allowed || !/(?:^|[\s,])(?:body|html|:root|#stage|\.win)[^\s,>+~]*:has\(/.test(r), f + ': ' + r.trim().slice(0, 90));
+    }
+  }
+});

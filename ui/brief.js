@@ -34,7 +34,19 @@ function topFacts(facts) {
     skipDay = dayKey();
     skippedPriorities.clear();
   }
-  return rankFacts(facts, skippedPriorities);
+  // Dates are slow to format, so only the facts on show get their words.
+  const words = (v) => (typeof v === 'function' ? v() : v);
+  return rankFacts(facts, skippedPriorities).map((f) => ({ ...f, why: words(f.why), say: words(f.say) }));
+}
+// A title inside a sentence drops its own full stop.
+const sayTitle = (t) => t.trim().replace(/[.!?…]+$/, '');
+// One invitation can sit on two calendars. It is still one event.
+function eventsToday() {
+  const seen = new Set();
+  return appointments().filter((e) => {
+    const key = [e.title, e.start, e.end].join('\n');
+    return eventDay(e) <= dayKey() && !seen.has(key) && seen.add(key);
+  });
 }
 function showPriorities() {
   sampleBrief = false;
@@ -67,7 +79,7 @@ function collectBrief() {
     facts = [],
     sources = [];
   // `say` is the same fact as a sentence, for the spoken brief.
-  const add = (key, tier, icon, title, why, put, run, say = 'Start with ' + title + '.', finish = null) =>
+  const add = (key, tier, icon, title, why, put, run, say = 'Start with ' + sayTitle(title) + '.', finish = null) =>
     facts.push({ key, tier, icon, title, why, put, run, say, finish });
   const report = (icon, label, detail, action) => sources.push({ icon, label, detail, action });
   const due = tasks.filter(([t]) => t.due && t.due <= today);
@@ -81,12 +93,13 @@ function collectBrief() {
       soon ? 1 : late ? 4 : t.due ? 6 : 9,
       'tasks',
       t.title,
-      (p ? p.name : 'Personal') + ' · ' + (late ? 'Overdue · ' : t.due ? 'Due · ' : '') + taskWhen(t),
+      () => (p ? p.name : 'Personal') + ' · ' + (late ? 'Overdue · ' : t.due ? 'Due · ' : '') + taskWhen(t),
       'Review task',
       () => reviewPriorityTask(t, p),
-      'Start with ' + t.title + (!t.due ? '' : ', ' + (t.due < today ? 'overdue since ' : 'due ') + taskWhen({ ...t, minutes: 0 }).replace(/^(?:Today|Yesterday)/, (v) => v.toLowerCase())) + '.',
+      () => 'Start with ' + sayTitle(t.title) + (!t.due ? '' : ', ' + (t.due < today ? 'overdue since ' : 'due ') + taskWhen({ ...t, minutes: 0 }).replace(/^(?:Today|Yesterday)/, (v) => v.toLowerCase())) + '.',
       () => {
-        if (!t.done) toggleTask(t, true);
+        if (!taskOpen(t)) return toast('That task is already done or deleted.');
+        toggleTask(t, true);
         toast('Done: ' + t.title);
       }
     );
@@ -94,15 +107,15 @@ function collectBrief() {
   for (const h of S.plan.habits) {
     if (h.start <= today && !h.days.includes(today))
       add('habit-' + h.id, 8, 'reset', h.title, 'Habit · No check-in today', 'Review habit', () =>
-        ask('Check in today?', h.title, 'Mark done', () => {
+        !S.plan.habits.includes(h) || h.days.includes(dayKey()) ? toast('That habit is already checked in or deleted.') : ask('Check in today?', h.title, 'Mark done', () => {
           examplePlan = null;
           if (!h.days.includes(dayKey())) toggleHabit(h, dayKey());
         }),
-        'Only habits are left. Start with ' + h.title + '.'
+        'Start with ' + sayTitle(h.title) + ', a habit you haven’t checked in today.'
       );
   }
 
-  const events = calendarOn ? appointments().filter((e) => eventDay(e) <= today) : [];
+  const events = calendarOn ? eventsToday() : [];
   report(
     'calendar',
     'Calendar',
@@ -151,7 +164,12 @@ function collectBrief() {
             ],
           ]
         ),
-      (e.start <= now ? 'Now: ' : 'Next up: ') + e.title + (e.start <= now ? '' : ' at ' + displayTime(new Date(e.start))) + (conflict ? ', which overlaps ' + conflict.title : '') + '.'
+      // An overlap later today can come before the next event, so it isn't called next.
+      (e.start <= now ? 'Now: ' : soon || !conflict ? 'Next up: ' : 'Check ') +
+        sayTitle(e.title) +
+        (e.start <= now ? '' : ' at ' + displayTime(new Date(e.start))) +
+        (conflict ? ', which overlaps ' + sayTitle(conflict.title) : '') +
+        '.'
     );
   }
 
@@ -180,7 +198,7 @@ function collectBrief() {
         'Coding agent · ' + Floor.why(f),
         'Open agent',
         () => floorOpen(f.key),
-        'Check ' + names[k] + ' in ' + p.name + ': ' + Floor.why(f).replace(/^./, (v) => v.toLowerCase()) + '.'
+        'Check ' + names[k] + ' in ' + p.name + ': ' + Floor.why(f).replace(/^./, (v) => v.toLowerCase()).replaceAll(' · ', ', ').replace(/(\d)h\b/, '$1 hr').replace(/(\d)m\b/, '$1 min').replace(/(\d)s\b/, '$1 sec') + '.'
       );
   }
 
@@ -266,7 +284,7 @@ function collectBrief() {
         'Local reminder · ' + postDate(r.at),
         'Open draft',
         () => openPostReminder(r.ref),
-        'Your ' + r.platform + ' post is planned for ' + postDate(r.at) + '.'
+        'Your ' + r.platform + ' post ' + (r.at < now ? 'was' : 'is') + ' planned for ' + postDate(r.at).replace(' · ', ' at ') + '.'
       );
   }
   const soon = S.markets.events.filter((e) => e.brief && e.day >= today && e.day <= shiftDay(today, 1));
@@ -284,12 +302,15 @@ function collectBrief() {
           openCatalysts();
           catalystDetails(e);
         },
-        'Prepare for ' + eventLabel(e) + (e.day === today ? ' today.' : ' tomorrow.')
+        'Prepare for ' + sayTitle(eventLabel(e)).replace(' · ', ' ') + (e.day === today ? ' today.' : ' tomorrow.')
       );
   }
   return { facts, sources };
 }
+// An answer can outlive the task it offers.
+const taskOpen = (t) => !t.done && allTasks().some(([x]) => x === t);
 function reviewPriorityTask(t, p) {
+  if (!taskOpen(t)) return toast('That task is already done or deleted.');
   sheet(t.title, '<p>' + esc((p ? p.name : 'Personal') + ' · ' + taskWhen(t)) + '</p>', [
     ['Details', () => taskDialog(t, p)],
     ['Find time', () => suggestTime(t.title, t.minutes || 25, t, p)],

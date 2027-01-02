@@ -165,7 +165,7 @@ async function checkDesktop() {
     await window.jarvEvent({ kind: 'summon' });
     if (!$('#asktext') || document.activeElement !== $('#asktext') || commandCapture) return 'Summon failed';
     await askJarvis('daily brief');
-    if (!/Nothing is due today|due today\.|overdue/.test($('#answer')?.textContent || '')) return 'Daily brief failed';
+    if (!/Good (?:morning|afternoon|evening), .*(?:Nothing needs you|Start with|Check |Now: |Next up: |skipped)/s.test($('#answer')?.textContent || '')) return 'Daily brief failed';
     await askJarvis('Remind me in 20 minutes to stretch');
     if ($('#taskTitle')?.value !== 'stretch' || !$('#dueTime')?.value || S.plan.tasks.length)
       return 'Reviewing a reminder failed';

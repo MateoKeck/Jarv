@@ -173,9 +173,12 @@ function renderAgent(p, k, el) {
         : '/bin/zsh -l';
   const isAgent = agents.includes(k);
   const instructions = isAgent
-    ? 'Start in review mode or choose one agent to edit the project. Use the bar below for a shared prompt.'
+    ? folders[p.id]
+      ? 'Review the folder and permissions before anything starts.'
+      : 'Choose the project folder first. Nothing starts until you confirm.'
     : 'Run another CLI or a test command in the project folder. The shell uses your Mac account and its permissions.';
-  const missing = isAgent && !binaries[k];
+  const missing = isAgent && !binaries[k],
+    pickFolder = isAgent && !missing && !folders[p.id];
   el.innerHTML =
     '<div class="agentScroll waiting">' +
     signature(k) +
@@ -190,19 +193,17 @@ function renderAgent(p, k, el) {
     ) +
     '</div>' +
     '<button class="secondary start">' +
-    ico(missing ? 'connection' : 'play') +
-    (missing ? 'Set up ' : 'Start ') +
-    names[k] +
+    ico(missing ? 'connection' : pickFolder ? 'folder' : 'play') +
+    (pickFolder ? 'Choose folder…' : (missing ? 'Set up ' : 'Start ') + names[k]) +
     '</button></div>' +
     '<div class="winfoot"><span class="state trunc">' +
     ico('folder') +
     '<span class="trunc">' +
     esc(folders[p.id] ? titleSlug(p) : 'No folder selected') +
     '</span></span>' +
-    '<button class="mutelink choose">' +
-    (folders[p.id] ? 'Show in Finder' : 'Choose folder') +
-    '</button></div>';
-  on('.start', () => (missing ? agentSettings() : launchDialog(p, [k])), el);
+    (pickFolder ? '' : '<button class="mutelink choose">' + (folders[p.id] ? 'Show in Finder' : 'Choose folder') + '</button>') +
+    '</div>';
+  on('.start', () => (missing ? agentSettings() : pickFolder ? chooseFolder(p) : launchDialog(p, [k])), el);
   on('.choose', () => (folders[p.id] ? api('finder', { project: p.id }) : chooseFolder(p)), el);
 }
 function composerHeight() {
@@ -325,7 +326,7 @@ function agentMenu(p, k) {
   if (mac) {
     if (running(p, k)) {
       actions.push(['End session…', () => stopDialog(p, k), 'stop', '', 'danger']);
-    } else actions.push(['Start session', () => launchDialog(p, [k]), 'play']);
+    } else actions.push(['Start ' + names[k] + '…', () => launchDialog(p, [k]), 'play']);
     if (session(p, k))
       actions.push(
         ['Copy selected lines', () => copySelection(p, k), 'copy'],
@@ -334,14 +335,14 @@ function agentMenu(p, k) {
   }
   if (isAgent)
     actions.push([
-      'Target this agent',
+      'Use in prompt bar',
       () => {
         setTarget(k);
         $('#prompt').focus();
       },
       'target',
     ]);
-  actions.push([mac ? 'CLI settings' : 'Get the Mac app', mac ? agentSettings : macGuide, 'laptop'], null);
+  actions.push([mac ? 'Coding tools…' : 'Get the Mac app', mac ? agentSettings : macGuide, 'laptop'], null);
   return actions;
 }
 function screenText(s, max = 26) {
@@ -474,6 +475,8 @@ async function launchDialog(p, keys, draft = '', assignment = null, stay = false
     start.map((k) => '<option value="' + k + '">' + names[k] + '</option>').join('') +
     '</select></label>' +
     '<p class="subtext">Review starts Claude in plan mode and Codex in a read-only sandbox. An editor starts Claude in default mode or Codex in workspace-write mode. CLI permissions, hooks, and mode changes still apply.</p>';
+  const promptNotice =
+    '<p class="subtext">Before running a prompt at launch, Jarv keeps a local copy in this workspace’s Prompts. You can remove it there. Launch prompts may also appear in the local process list. Remove secrets before continuing.</p>';
   const caption = start.map((k) => names[k]).join(' and ');
   const b = sheet(
     'Start ' + caption + '?',
@@ -484,6 +487,14 @@ async function launchDialog(p, keys, draft = '', assignment = null, stay = false
         .map((k) => '<dt>' + names[k] + '</dt><dd>' + esc(agents.includes(k) ? commands[k] : '/bin/zsh') + '</dd>')
         .join('') +
       '</dl>' +
+      // You wrote a prompt, so this choice comes before the rest.
+      (canAttach
+        ? '<label class="choiceRow"><input type="checkbox" id="attachPrompt"> Run this prompt at launch</label><pre class="promptDetail"></pre>' +
+          promptNotice +
+          '<p class="subtext">Unchecked: your draft stays in the bar to paste later. Your services may bill for use.</p>'
+        : draft
+          ? '<p>Once both terminals are ready, choose Paste to share your draft.</p>'
+          : '') +
       (shell
         ? '<p>The shell can run commands as your Mac user. Only run commands and open folders you trust.</p>'
         : role) +
@@ -496,15 +507,7 @@ async function launchDialog(p, keys, draft = '', assignment = null, stay = false
             )
             .join('')
         : '') +
-      (canAttach
-        ? '<label class="choiceRow"><input type="checkbox" id="attachPrompt"> Run this prompt at launch</label><pre class="promptDetail"></pre>' +
-          '<p class="subtext">Leave this unchecked to paste later. Your services may bill for use.</p>'
-        : draft
-          ? '<p>Once both terminals are ready, choose Paste to share your draft.</p>'
-          : '') +
-      (assignment || canAttach
-        ? '<p class="subtext">Before running a prompt at launch, Jarv keeps a local copy in this workspace’s Prompts. You can remove it there. Launch prompts may also appear in the local process list. Remove secrets before continuing.</p>'
-        : ''),
+      (assignment ? promptNotice : ''),
     [
       assignment ? ['Back', () => reviewPair(p, assignment.editor, assignment.drafts)] : cancel,
       [

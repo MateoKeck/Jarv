@@ -535,3 +535,25 @@ test('a study plan can be asked for by name', () => {
   assert.equal(m.parseCommand('create a goal: stick to my study plan').kind, 'goal');
   assert.equal(m.parseCommand('make a note about the study plan').kind, 'ask');
 });
+test('Command-K finds things by their start, initials and other names', () => {
+  const row = (id, text, also = '', group = '') => ({ id, text, also, group });
+  const rows = [
+    row('next', 'Next agent to check', 'attention waiting'),
+    row('new', 'New task', 'add todo reminder'),
+    row('start', 'Start Claude Code', 'run launch'),
+    row('win', 'Claude Code'),
+    row('live', 'Claude Code · AINA', 'agent session', 'To check'),
+    row('backup', 'Data and backup', 'export restore back up'),
+    row('set', 'Settings', 'theme dark night'),
+  ];
+  const find = (q, recent) => m.paletteSearch(rows, q, recent).map((r) => r.id);
+  assert.deepEqual(find('claude'), ['live', 'win', 'start']);
+  assert.equal(find('nt')[0], 'new');
+  assert.equal(find('dark')[0], 'set');
+  assert.equal(find('back up')[0], 'backup');
+  assert.equal(find('start cl')[0], 'start');
+  assert.deepEqual(find('zzz'), []);
+  // A recent pick wins a tie, never a better match.
+  assert.equal(find('cod', ['start'])[0], 'live');
+  assert.equal(find('ne', ['new'])[0], 'new');
+});

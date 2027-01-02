@@ -118,33 +118,38 @@ function openTasks() {
 // The one thing to start with comes first, then the next event, then counts. Exercise is never spoken.
 function brief() {
   const today = dayKey(),
+    facts = collectBrief().facts.filter((f) => f.key !== 'move'),
+    [first] = topFacts(facts),
     open = openTasks(),
-    overdue = open.filter(([t]) => t.due && t.due < today).length,
-    due = open.filter(([t]) => t.due === today).length,
+    own = open.find(([t]) => t.id === first?.key)?.[0],
     count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's'),
-    [first] = topFacts(collectBrief().facts.filter((f) => f.key !== 'move')),
-    bits = [greet() + (first ? ' ' + first.say : ' Nothing needs you right now.')],
-    rest = [];
+    bits = [greet() + ' ' + (first ? first.say : facts.length ? 'You skipped everything on your list.' : 'Nothing needs you right now.')],
+    rest = [],
+    // The opening line already named one of these.
+    tally = (n, named, one, tail = '') => n - named > 0 && rest.push(count(n - named, (named ? 'more ' : '') + one) + tail);
   if (calendarOn) {
-    const events = appointments().filter((e) => eventDay(e) <= today),
-      timed = events.filter((e) => !e.allDay),
-      // The opening line may already be the next event.
-      next = timed.find((e) => 'event' + e.start + ':' + e.title !== first?.key);
-    if (next) bits.push((next.start <= Date.now() ? 'On now: ' : 'Next: ') + next.title + ' at ' + displayTime(new Date(next.start)) + '.');
-    else if (!events.length) bits.push('No more events today.');
-    const more = events.length - (next ? 1 : 0) - (first?.icon === 'calendar' ? 1 : 0);
-    if (more > 0) rest.push(count(more, 'more event'));
-    if (!/overlaps/.test(first?.say || '') && timed.some((e, i) => i && e.start < timed[i - 1].end)) bits.push('Two calendar events overlap today.');
+    const events = eventsToday(),
+      timed = events.filter((e) => !e.allDay && 'event' + e.start + ':' + e.title !== first?.key),
+      // An event under way never hides the one still to come.
+      next = timed.find((e) => e.start > Date.now()) || timed[0],
+      allDay = events.find((e) => e.allDay),
+      led = first?.key.startsWith('event') ? 1 : 0;
+    if (next) bits.push((next.start <= Date.now() ? 'On now: ' + sayTitle(next.title) : 'Next: ' + sayTitle(next.title) + ' at ' + displayTime(new Date(next.start))) + '.');
+    else if (allDay) bits.push('All day: ' + sayTitle(allDay.title) + '.');
+    else if (!led) bits.push('No more events today.');
+    tally(events.length - (next || allDay ? 1 : 0) - led, 0, 'more event');
+    const hours = events.filter((e) => !e.allDay);
+    if (!/overlaps/.test(first?.say || '') && hours.some((e, i) => i && e.start < hours[i - 1].end)) bits.push('Two calendar events overlap today.');
   }
-  const flags = Floor.waiting(watch).length - (first?.key.startsWith('agent') ? 1 : 0);
-  if (flags > 0) rest.push(count(flags, first?.key.startsWith('agent') ? 'more agent' : 'agent') + ' to check');
-  if (overdue) rest.push(overdue + ' overdue');
-  if (due) rest.push(due + ' due today');
-  const posts = Creator.briefPlans(S.posts, today).length,
-    habits = S.plan.habits.filter((h) => h.start <= today && !h.days.includes(today)).length;
-  if (posts) rest.push(count(posts, 'posting reminder'));
-  if (habits) rest.push(count(habits, 'habit') + ' left');
-  if (rest.length) bits.push((rest.length > 1 ? rest.slice(0, -1).join(', ') + ' and ' + rest.at(-1) : rest[0]).replace(/^./, (v) => v.toUpperCase()) + '.');
+  const flagged = first?.key.startsWith('agent') ? 1 : 0;
+  tally(Floor.waiting(watch).length, flagged, 'agent', ' to check');
+  const late = open.filter(([t]) => t.due && t.due < today && t !== own).length,
+    due = open.filter(([t]) => t.due === today && t !== own).length;
+  if (late) rest.push(late + (own?.due && own.due < today ? ' more' : '') + ' overdue');
+  if (due) rest.push(due + (own?.due === today ? ' more' : '') + ' due today');
+  tally(Creator.briefPlans(S.posts, today).length, first?.icon === 'creator' ? 1 : 0, 'posting reminder');
+  tally(S.plan.habits.filter((h) => h.start <= today && !h.days.includes(today)).length, first?.key.startsWith('habit-') ? 1 : 0, 'habit', ' left');
+  if (rest.length) bits.push((rest.length > 1 ? rest.slice(0, -1).join(', ') + ' and ' + rest.at(-1) : rest[0]) + '.');
   return { text: bits.join('\n'), button: first ? [first.put, first.run] : ['Show priorities', showPriorities] };
 }
 // The end of the day: what got done, what's left, what starts tomorrow, and who is still running.
@@ -250,32 +255,17 @@ async function connections() {
           'Manage',
           () => linkGitHub(proj()),
         ],
-        [
-          'timer',
-          'Briefing and task alerts',
-          alertsOn ? 'Mac notifications enabled' : 'In-app cues only',
-          'Manage',
-          alertSettings,
-        ],
       ]
     : [
         [
           'monitor',
           'Mac features',
           'Live terminals, Apple Calendar, optional Apple Intelligence and Daybook',
-          'Setup',
+          'Set up',
           macGuide,
         ],
-        ['timer', 'Briefing and task alerts', 'Cues while this page is open', 'Manage', alertSettings],
       ];
-  opts.push([
-    'dictation',
-    'Voice',
-    mac ? 'On-device recognition and wake phrase' : 'Tap to talk in a supported browser',
-    'Manage',
-    voiceSettings,
-  ]);
-  opts.push(['phone', 'Health', 'Import daily summaries or log a day', 'Setup', healthConnect]);
+  opts.push(['phone', 'Health', 'Import daily summaries or log a day', 'Set up', healthConnect]);
   const b = sheet(
     'Connections',
     '<div class="integrations"></div>' +
@@ -429,13 +419,17 @@ function drawAssist() {
     if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     if (e.key === 'ArrowUp' && !e.target.value && lastReply?.question) {
       e.preventDefault();
+      if (commandCapture) stopCapture();
       e.target.value = assistantDraft = lastReply.question;
       e.target.setSelectionRange(assistantDraft.length, assistantDraft.length);
-    } else if (e.key === 'Escape' && !commandCapture && !speaking && (e.target.value || lastReply)) {
+    } else if (e.key === 'Escape' && !e.defaultPrevented && (!commandCapture || commandCapture.wake) && !speaking && (e.target.value || lastReply)) {
       e.preventDefault();
       e.stopPropagation();
-      if (e.target.value) e.target.value = assistantDraft = '';
-      else eraseReply();
+      // Waiting for the wake phrase isn't listening to you, so it stays on.
+      if (e.target.value) {
+        e.target.value = assistantDraft = '';
+        armWake();
+      } else eraseReply();
       $('#asktext')?.focus();
     }
   };
@@ -602,7 +596,7 @@ function drawDeck() {
 
 function showCommands() {
   const b = sheet(
-    'Ask Jarvis',
+    'Jarvis commands',
     '<input class="edit" id="commandFilter" type="search" placeholder="Filter commands" aria-label="Filter commands" autofocus>' +
       '<div id="choices"></div><p class="subtext">' +
       (appleAI
@@ -1457,7 +1451,7 @@ async function voiceSettings() {
     [
       cancel,
       [
-        'Apply',
+        'Save',
         () => {
           speakOn = $('#readAloud', b).checked;
           S.voice = $('#voiceid', b).value;

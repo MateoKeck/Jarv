@@ -490,11 +490,15 @@ function settings() {
           S.font +
           '"></label>'
         : '') +
-      '<div class="buttonrow"><button class="secondary" id="connect">Connections</button><button class="secondary" id="backup">Data &amp; backup</button></div>',
+      '<div class="buttonrow">' +
+      [['agents', 'Agent alerts'], ['brief', 'Briefing and task alerts'], ['voice', 'Voice'], ...(mac ? [['tools', 'Coding tools']] : []), ['connect', 'Connections'], ['backup', 'Data and backup']]
+        .map(([id, text]) => '<button class="secondary" id="set-' + id + '">' + text + '</button>')
+        .join('') +
+      '</div>',
     [done]
   );
-  on('#connect', connections);
-  on('#backup', backups);
+  const open = { agents: agentAlertSettings, brief: alertSettings, voice: voiceSettings, tools: agentSettings, connect: connections, backup: backups };
+  for (const id in open) if ($('#set-' + id, b)) on('#set-' + id, open[id], b);
   $('#prefName').oninput = (e) => {
     S.name = e.target.value.trim() || 'Mateo';
     person();

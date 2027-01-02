@@ -1538,7 +1538,7 @@ th {
   }
   .weekdash {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'tasks' 'habits' 'goals' 'stats' 'energy' 'journal' 'map';
+    grid-template-areas: 'tasks' 'habits' 'goals' 'stats' 'map' 'energy' 'journal';
   }
   .weekdash :is(.duecard, .habitscard, .goalscard) .cardplace {
     min-height: auto;
@@ -2069,3 +2069,15 @@ body:not([data-scene]) #surface {
 body:not([data-scene='station']) #announcement { bottom: var(--inset); }
 /* Notices sit over the orb here, never over the ask bar. */
 body[data-scene='command'] #announcement { top: 8rem; bottom: auto; }
+
+/* Short windows: room for the fields, not for the space around them. */
+@media (max-height: 620px) {
+  #sheet { max-height: calc(100% - 24px); }
+  #sheet .sheetTitle { padding-block: 0.8rem 0.6rem; }
+  #sheet .sheetBody { padding-bottom: 0.9rem; }
+  #sheet .sheetBody > * + *:not(.sep) { margin-top: 0.7rem; }
+  #sheet .sheetButtons { padding-block: 0.65rem 0.75rem; }
+  #sheet .themeChoices img { height: 3.5rem; }
+  #sheet.palette { margin-top: 24px; }
+  #sheet #paletteList { height: min(24rem, calc(100vh - 7.5rem)); }
+}

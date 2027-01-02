@@ -177,6 +177,17 @@ A critique of Jarvis, the brief and the planner, and a ninth independent review.
 - **Small window:** the whole answer and the ask bar fit at 800 x 500. Notices no longer cover the ask bar.
 - **Fixed from the review:** ten findings. The most serious: closing a failed agent's window could leave the sidebar half drawn and skip saving the window layout. Selecting the same desk twice could also show two different views.
 
+## Round 20
+
+- **Command-K opens on what matters:** agents to check, running agents, where you've just been, tasks due, then actions. Return on a stopped agent opens its terminal.
+- **It finds more:** running agents by name in any workspace, initials ("nt" for New task), and other words ("dark", "voice", "back up"). It can start Claude Code or Codex, and still asks first. Finished tasks are gone from it.
+- **Settings in one place:** agent alerts, briefing alerts, voice, coding tools, connections and backup. Command-comma opens it. Menus show their shortcuts.
+- **Starting with a prompt written:** "Run this prompt at launch" is now at the top, where it used to be below the fold in a small window. Still off until you check it.
+- **First run:** each empty agent window asks for the project folder first.
+- **Small windows:** dialogs use the space for fields. In the workspace menu, "Change folder…" replaces the bare path, which looked like a link.
+- **Fixed from the tenth review:** ten findings. The Mac test still expected the old brief wording and would have failed the next build. One Escape while Jarvis was speaking also deleted the answer. "Brief me" could say the same kind of event twice, or say nothing needs you right before counting an overdue task.
+- **New tests** lock in the paste wording, the header counts, Command-K results, and a rule against the slow style rules found in round 18.
+
 ## Builds
 
 Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
@@ -193,7 +204,7 @@ Each push to this pull request runs one Mac build. The repo is public, so these 
 
 ## Next
 
-1. Independent review of round 19.
+1. Independent review of round 20.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac

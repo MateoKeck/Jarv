@@ -97,11 +97,10 @@ async function chooseFolder(p) {
   return true;
 }
 function details(p, button) {
-  const path = folders[p.id] || 'Choose project folder…';
   menu(button, [
-    p.name,
-    ['Edit workspace', () => projectDialog(p), 'pencil'],
-    [path, () => chooseFolder(p), 'folder'],
+    folders[p.id] ? p.name + ' · ' + folders[p.id] : p.name,
+    ['Edit workspace…', () => projectDialog(p), 'pencil'],
+    [folders[p.id] ? 'Change folder…' : 'Choose folder…', () => chooseFolder(p), 'folder'],
     ...(mac && folders[p.id] ? [['Show in Finder', () => api('finder', { project: p.id }), 'folder']] : []),
     [
       'Workspace notes',

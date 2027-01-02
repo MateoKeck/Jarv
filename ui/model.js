@@ -715,6 +715,39 @@ const commandGroups = {
   Creator: ['Reel idea sunrise over Koh Tao', 'Photo idea gym mirror in black and white'],
   'Memory and apps': ['Remember that my best focus time is the morning', 'Recall focus', 'Run deep work', 'Open Market Desk', 'Open Creator Studio', 'Open Coding Station', 'Ask Daybook to prepare a meeting brief'],
 };
+// Command-K. Lower is better: whole title, start of it, starts of words, initials, other names, anywhere.
+function paletteSearch(rows, query, recent = []) {
+  const q = query.trim().toLowerCase(),
+    parts = q.split(/\s+/),
+    split = (v) => v.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const score = (r) => {
+    const t = r.text.toLowerCase(),
+      words = split(r.text),
+      other = [...words, ...split(r.also || '')];
+    const n =
+      t === q
+        ? 0
+        : t.startsWith(q)
+          ? 1
+          : parts.every((v) => words.some((w) => w.startsWith(v)))
+            ? 2
+            : q.length > 1 && words.map((w) => w[0]).join('').startsWith(q)
+              ? 3
+              : parts.every((v) => other.some((w) => w.startsWith(v)))
+                ? 4
+                : parts.every((v) => t.includes(v))
+                  ? 5
+                  : 9;
+    if (n === 9) return n;
+    return n - (n < 3 && (r.group === 'To check' || r.group === 'Running') ? 1.5 : 0) - (recent.includes(r.id) ? 0.5 : 0);
+  };
+  return rows
+    .map((r) => [r, score(r)])
+    .filter(([, n]) => n < 9)
+    .sort((a, b) => a[1] - b[1])
+    .slice(0, 30)
+    .map(([r]) => r);
+}
 // Near misses only. Shared words are weighted by how rare they are in the list.
 function suggestCommands(text, list = Object.values(commandGroups).flat()) {
   const words = (v) =>
@@ -989,6 +1022,7 @@ if (typeof module !== 'undefined' && module.exports)
     weekDays,
     studyTopics,
     studyPlan,
+    paletteSearch,
     streak,
     validId,
     checkTask,
