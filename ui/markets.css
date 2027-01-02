@@ -119,11 +119,15 @@
   grid-template-columns: minmax(0, 1.54fr) minmax(21.8rem, 1fr);
   gap: 1rem;
   align-items: stretch;
-  align-items: start;
 }
 .marketChart {
   padding: clamp(1.05rem, 2.1vw, 1.8rem);
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.marketChart .emptyState {
+  flex: 1;
 }
 .instrumentHeading,
 .instrumentPrice {

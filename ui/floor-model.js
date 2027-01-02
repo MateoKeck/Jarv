@@ -133,6 +133,10 @@ function makeFloor() {
     if (active && !idle) return onScreen ? 'badge' : notices ? 'notice' : 'badge';
     return native ? 'native' : notices ? 'notice' : 'badge';
   }
+  // After a paste, Return may be offered only if nothing could have changed meanwhile.
+  function armed({ key, current, pastedAt, released, working, live, last }) {
+    return key === current && live && released && !working && (last || 0) <= pastedAt + 1500;
+  }
   // Gather flags for 3 seconds, then at most one native alert per agent each minute.
   function batch(pending, sent, now) {
     if (!pending.length || now - Math.min(...pending.map((f) => f.at)) < 3000) return { send: [], hold: pending };
@@ -281,7 +285,7 @@ function makeFloor() {
   }
 
   return {
-    submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch,
+    submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch, armed,
     order, deskState, plan, tally, focus, lastLine, simulated, since };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeFloor;

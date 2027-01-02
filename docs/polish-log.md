@@ -26,14 +26,22 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 - **Floor:** starting an agent from the floor keeps you on the floor.
 - **Empty states:** words and one clear action instead of bare dashes in Health, Markets and Creator.
 
+## Round 3
+
+- **Instruct in two keystrokes:** Command-Return pastes, then Return runs it. Holding the keys never pastes and runs. If new output arrives in between, focus moves to the output first, because it could be an approval question. Up arrow in an empty box recalls earlier instructions for that desk, kept in memory only.
+- **Daily brief** includes coding agents: every failure, and at most one quiet agent.
+- **Dock icon** shows the number of agents to check.
+- **Floor art:** skyline with lit windows, new plants. **Markets:** the chart card matches the watchlist.
+
 ## Next
 
-1. Paste then Return as two keystrokes, with the guard against new output in between (workflow item 6).
-2. Agents in the Daily brief (assistant item 6).
-3. Markets chart card should match the watchlist height.
-4. Floor art: skyline and plants. Status text still truncates with seven or more workspaces. A hover bubble can cover the workspace name.
-5. Dock badge with the number of agents to check (workflow item 9).
+1. Fresh director panel on the current build. Look at Planner, Memory, Pull requests, All sessions, Notes, Tasks, Prompts and every dialog, which no round has reviewed yet.
+2. One spoken brief that matches the Daily brief page (assistant item 6). Never speak health values, PR titles or terminal text.
+3. Finish by voice and no dead ends (assistant items 7 and 8).
+4. Row dividers curl at the ends in Sources and the watchlist (product item 14).
+5. Font sizes and weights that don't exist in the shipped fonts (product item 13).
+6. Status text truncates with seven or more workspaces. A hover bubble can cover the workspace name.
 
 ## Needs a real Mac
 
-Alert timing with live Claude Code and Codex sessions, the first notification permission prompt, and clicking a notification.
+Alert timing with live Claude Code and Codex sessions, the first notification permission prompt, clicking a notification, and the Dock count.

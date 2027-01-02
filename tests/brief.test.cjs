@@ -151,3 +151,9 @@ test('only matching head checks reach the report and PR text never becomes a pro
   assert.throws(() => readPulls({ ...payload, errors: ['partial'] }, repo));
   assert.throws(() => pullGoal(repo, { head: 'main; quit', number: 2 }));
 });
+
+test('the brief lists every failed agent but only one quiet one', () => {
+  const { agentFacts } = require('../ui/brief.js');
+  const flags = ['failed', 'quiet', 'silent', 'done'].map((reason, i) => ({ reason, key: 'p' + i }));
+  assert.deepEqual(agentFacts(flags).map((f) => f.reason), ['failed', 'quiet', 'done']);
+});

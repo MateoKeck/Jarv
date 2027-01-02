@@ -11,7 +11,8 @@ let watch = {},
   appActive = true,
   agentAlerts = { enabled: false, sound: true },
   pendingAlerts = [],
-  sentAlerts = {};
+  sentAlerts = {},
+  dockCount = 0;
 for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown'])
   window.addEventListener(type, () => (lastInput = Date.now()), { passive: true, capture: true });
 
@@ -46,6 +47,7 @@ function watchAgents() {
   if (raised.length || cleared.length) {
     nav();
     drawAttention();
+    if (briefOpen() && !$('#sheet').open) drawBrief();
   }
   // The floor already shows every flag.
   if (S.area === 'station' && front(proj()) === 'floor') $('#agentNotices').replaceChildren();
@@ -149,6 +151,10 @@ function onScreen(key) {
 function drawAttention() {
   const due = Floor.waiting(watch).length,
     b = $('#attention');
+  if (due !== dockCount) {
+    dockCount = due;
+    attempt(() => api('agentBadge', { count: due }));
+  }
   b.hidden = !due;
   setIn(b, due + ' to check');
   b.onclick = jumpNext;

@@ -3,11 +3,14 @@
 // It reads sessionMap and never sends anything by itself. Paste puts text in the
 // terminal input, and only the Press Return button sends a Return key.
 const floorDrafts = new Map();
+// Recent instructions per desk, in memory only. Up arrow in an empty box recalls them.
+const floorSent = new Map();
 const floorTilt = 52;
 let floorPick = '',
   floorFilter = 'all',
   floorCam = { x: 0, y: 0 },
   floorLaunch = null,
+  floorArm = null,
   floorLayout = null;
 
 const floorKey = (p, k) => p.id + ':' + k;
@@ -453,6 +456,7 @@ function drawInspector(app) {
     if (end) tail.scrollTop = tail.scrollHeight;
   }
   tail.dataset.stick = '';
+  disarmReturn(box);
   const live = mac ? (s?.live ? 'live' : s ? 'ended' : 'none') : 'sim';
   if (box.dataset.live !== live) {
     box.dataset.live = live;
@@ -511,6 +515,14 @@ function bindInspector(box, p, k) {
     else floorDrafts.delete(key);
   };
   area.onkeydown = (e) => {
+    const sent = floorSent.get(key) || [];
+    if (e.key === 'ArrowUp' && sent.length && (!area.value || sent.includes(area.value))) {
+      e.preventDefault();
+      const at = area.value ? sent.indexOf(area.value) : sent.length;
+      area.value = sent[Math.max(0, at - 1)];
+      area.oninput();
+      return;
+    }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing) {
       e.preventDefault();
       $('.floorGo', box).click();
@@ -546,7 +558,7 @@ function drawActions(box, p, k, live) {
       live === 'sim'
         ? 'This is a simulation. Agents run in the Mac app. Save your instruction to use it there.'
         : live === 'live'
-          ? 'Paste puts your text in the terminal input. Read the output, then choose Press Return.'
+          ? '⌘⏎ pastes it into the terminal. Read the output, then press ⏎ to run. ↑ brings back earlier instructions.'
           : shell
             ? 'Start a login shell in this workspace folder, then paste commands.'
             : 'Review the folder and role before starting. You can run this instruction at launch.';
@@ -611,12 +623,56 @@ function floorPaste(p, k, area) {
       ]
     );
   // No Return key is sent here, even when the text spans lines.
+  const working = Floor.deskState(s).state === 'working',
+    key = floorKey(p, k);
   s.term.paste(text);
+  floorArm = { key, pastedAt: Date.now(), working, released: !floorHeld };
+  floorSent.set(key, [...(floorSent.get(key) || []).filter((v) => v !== text), text].slice(-20));
+  armReturn();
   area.value = '';
   area.oninput();
   toast('Pasted into ' + names[k] + ' in ' + p.name + '. Nothing runs until you press Return.', 5200);
 }
+// Moves focus to Press Return only after the pasting key is released, so holding
+// the keys can never paste and run. A busy agent is never armed.
+let floorHeld = false;
+window.addEventListener('keydown', (e) => e.key === 'Enter' && (floorHeld = true), true);
+window.addEventListener(
+  'keyup',
+  (e) => {
+    if (e.key !== 'Enter' && e.key !== 'Meta') return;
+    if (e.key === 'Enter' || e.key === 'Meta') floorHeld = false;
+    if (floorArm && !floorArm.released) {
+      floorArm.released = true;
+      armReturn();
+    }
+  },
+  true
+);
+window.addEventListener('blur', () => ((floorHeld = false), (floorArm = null)));
+function floorArmed() {
+  if (!floorArm) return false;
+  const { p, k } = floorDesk(floorArm.key),
+    s = p && session(p, k);
+  return Floor.armed({ ...floorArm, current: floorPick, live: !!s?.live, last: s?.last });
+}
+function armReturn() {
+  const b = $('.pressReturn', getPane(proj(), 'floor') || document);
+  if (b && floorArmed()) b.focus({ preventScroll: true });
+}
+// New output after a paste could be an approval question. Step back so it gets read.
+function disarmReturn(box) {
+  if (!floorArm?.released || floorArm.key !== floorPick || floorArmed()) return;
+  const held = document.activeElement === $('.pressReturn', box);
+  floorArm = null;
+  if (!held) return;
+  const tail = $('.inspTail', box);
+  tail.tabIndex = -1;
+  tail.focus({ preventScroll: true });
+  setIn($('.instructHelp', box), 'New output since you pasted. Read it, then press Return.');
+}
 async function floorReturn(p, k) {
+  floorArm = null;
   const s = session(p, k);
   if (!s?.live) throw Error('This terminal has ended.');
   await api('input', { id: s.id, text: '\r' });

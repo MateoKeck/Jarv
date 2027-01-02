@@ -316,3 +316,13 @@ test('alerts sent to the Mac never include terminal text', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/attention.js'), 'utf8');
   assert.doesNotMatch(src, /screenText|lastLine|\.prompt\.|term\.buffer/);
 });
+
+test('Return is offered after a paste only while nothing has changed', () => {
+  const ok = { key: 'p:codex', current: 'p:codex', pastedAt: now, released: true, working: false, live: true, last: now + 200 };
+  assert.equal(Floor.armed(ok), true);
+  for (const bad of [{ released: false }, { working: true }, { live: false }, { current: 'p:claude' }, { last: now + 1501 }])
+    assert.equal(Floor.armed({ ...ok, ...bad }), false, JSON.stringify(bad));
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/floor.js'), 'utf8');
+  const paste = src.slice(src.indexOf('function floorPaste'), src.indexOf('// Moves focus to Press Return'));
+  assert.doesNotMatch(paste, /api\(|\\r/);
+});

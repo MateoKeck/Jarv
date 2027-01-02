@@ -17,7 +17,16 @@ function rankFacts(facts, skip) {
     .sort((a, b) => a.tier - b.tier)
     .slice(0, 3);
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { rankFacts };
+// At most one quiet agent, so terminals cannot crowd out the day.
+function agentFacts(flags) {
+  let quiet = false;
+  return flags.filter((f) => {
+    if (f.reason === 'failed' || f.reason === 'done') return true;
+    if (quiet) return false;
+    return (quiet = true);
+  });
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { rankFacts, agentFacts };
 
 function showPriorities() {
   sampleBrief = false;
@@ -122,6 +131,32 @@ function collectBrief() {
           ]
         )
     );
+  }
+
+  const sessions = [...sessionMap.values()].filter((s) => s.live).length,
+    flags = mac ? Floor.waiting(watch) : [];
+  report(
+    'floor',
+    'Coding agents',
+    mac
+      ? sessions || flags.length
+        ? sessions + ' running · ' + flags.length + ' to check'
+        : 'None running'
+      : 'Unavailable · Mac only',
+    () => (goArea('station'), reveal('floor'))
+  );
+  for (const f of agentFacts(flags)) {
+    const { p, k } = floorDesk(f.key);
+    if (p)
+      add(
+        'agent' + f.key + ':' + f.turn,
+        f.reason === 'failed' ? 2 : 6,
+        k,
+        names[k] + ' in ' + p.name,
+        'Coding agent · ' + Floor.why(f),
+        'Open agent',
+        () => floorOpen(f.key)
+      );
   }
 
   const projects = connectedRepos();

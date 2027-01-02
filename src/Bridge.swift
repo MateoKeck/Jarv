@@ -111,6 +111,9 @@ extension Desktop: WKScriptMessageHandlerWithReply {
             return try await planner.agentAlerts(m["enabled"] as? Bool == true, sound: m["sound"] as? Bool != false)
         case "agentNotify": try await planner.notifyAgents(m)
         case "agentClear": try planner.clearAgents(m)
+        case "agentBadge":
+            let count = m["count"] as? Int ?? 0
+            NSApp.dockTile.badgeLabel = count > 0 ? String(min(count, 99)) : nil
         case "schedule": try await planner.schedule(m)
         case "intelligence": return Intelligence.ready
         case "caption": return try await Intelligence.caption(m)
