@@ -2224,6 +2224,271 @@
     border-top: 1px solid var(--line);
   }
 }
+/* Moonrise (body.night). The same studio after dark: a moonlit bay through the window, the
+   bridge lit, the room cooled and lit by desk lamps and monitors. Big surfaces get their night
+   look on a layer of their own that fades in over the day one (opacity only, in step with the
+   wallpaper's fade); small ones switch. Golden Hour draws exactly as before. */
+.floorView::before,
+.apron::after,
+.wall::after,
+.bay::before,
+.bay .sky::before,
+.rug::after,
+.credenza::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1s cubic-bezier(0.4, 0, 0.26, 1);
+}
+.beams,
+.bay .sky::after {
+  transition: opacity 1s cubic-bezier(0.4, 0, 0.26, 1);
+}
+.bay .bridge::before {
+  transition: border-color 1s cubic-bezier(0.4, 0, 0.26, 1);
+}
+body.night .floorView::before,
+body.night .apron::after,
+body.night .wall::after,
+body.night .bay::before,
+body.night .bay .sky::before,
+body.night .rug::after,
+body.night .credenza::after {
+  opacity: 1;
+}
+body.night .beams,
+body.night .bay .sky::after {
+  opacity: 0;
+}
+/* The room's air: cool and dim, a little moonlight from the window. */
+.floorView::before {
+  inset: 0;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 18%, rgb(150 170 240 / 0.08), transparent 70%),
+    linear-gradient(180deg, #181a27 0%, #131520 40%, #0c0d16 100%);
+}
+body.night .floorView::after {
+  background:
+    radial-gradient(ellipse 80% 75% at 50% 46%, transparent 58%, rgb(5 7 16 / 0.55) 100%),
+    linear-gradient(180deg, transparent 80%, rgb(5 7 16 / 0.4));
+}
+/* The oak after dark, with the window's cool sheen in front of it in place of the sun's. */
+.apron::after {
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(160 180 240 / 0.1), rgb(150 170 235 / 0.035) 90px, transparent 190px)
+      calc(var(--side) + var(--w) * 0.04) 0 / calc(var(--w) * 0.92) 100% no-repeat,
+    radial-gradient(ellipse calc(var(--w) * 0.5) 60% at 50% 30%, rgb(130 150 220 / 0.05), transparent 70%),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.2) 0 2px, transparent 2px 76px),
+    repeating-linear-gradient(0deg, transparent 0 228px, rgb(0 0 0 / 0.14) 228px 230px),
+    linear-gradient(180deg, rgb(4 5 12 / 0.45), transparent 70px),
+    linear-gradient(180deg, #211f29 0%, #29252c 35%, #352c2d 70%, #30282a 100%);
+}
+/* Plaster in shadow, with its upper run (the wall's ::before) covered too; the opening stays clear. */
+.wall::after {
+  --plaster-n: linear-gradient(
+    180deg,
+    #0b0c15 0,
+    #191a27 360px,
+    #242636 504px,
+    #2a2b3b calc(100% - 14px),
+    #3b3d50 calc(100% - 14px) calc(100% - 12px),
+    #12131b calc(100% - 12px)
+  );
+  left: 0;
+  right: 0;
+  top: -360px;
+  bottom: 0;
+  background:
+    radial-gradient(ellipse 280px 220px at 100% 100%, rgb(150 170 235 / 0.09), transparent 70%) 0 0 /
+      var(--open-a) 100% no-repeat,
+    radial-gradient(ellipse 280px 220px at 0% 100%, rgb(150 170 235 / 0.09), transparent 70%) 100% 0 /
+      var(--open-b) 100% no-repeat,
+    var(--plaster-n) 0 0 / var(--open-a) 100% no-repeat,
+    var(--plaster-n) 100% 0 / var(--open-b) 100% no-repeat;
+}
+/* Moonrise over the bay: stars, a few moonlit clouds, the moon with its path on the water, and
+   the far shore's lights on the horizon (still 82px up the glass). */
+.bay .sky::before {
+  inset: 0;
+  background:
+    radial-gradient(
+      circle 11px at 58% calc(100% - 128px),
+      #fffcf0 0 8.5px,
+      rgb(236 232 214 / 0.9) 9.5px,
+      transparent 11px
+    ),
+    radial-gradient(
+      circle 64px at 58% calc(100% - 128px),
+      rgb(196 210 255 / 0.3),
+      rgb(160 180 240 / 0.08) 55%,
+      transparent
+    ),
+    radial-gradient(ellipse 9% 8px at 66% calc(100% - 118px), rgb(170 176 222 / 0.32), transparent),
+    radial-gradient(ellipse 16% 10px at 30% calc(100% - 172px), rgb(120 112 176 / 0.3), transparent),
+    radial-gradient(ellipse 11% 7px at 47% calc(100% - 124px), rgb(138 128 190 / 0.22), transparent),
+    repeating-linear-gradient(0deg, rgb(8 12 30 / 0.6) 0 2px, transparent 2px 6px) 58.4% 100% / 5% 80px
+      no-repeat,
+    radial-gradient(
+      ellipse 1.8% 46px at 58% calc(100% - 38px),
+      rgb(226 233 255 / 0.55),
+      rgb(200 212 255 / 0.16) 55%,
+      transparent
+    ),
+    repeating-linear-gradient(90deg, rgb(255 208 142 / 0.9) 0 2px, transparent 2px 11px) 0 calc(100% - 84px) /
+      100% 2px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 5px, rgb(255 226 182 / 0.6) 5px 7px, transparent 7px 17px)
+      0 calc(100% - 87px) / 100% 2px no-repeat,
+    linear-gradient(#131832, #131832) 0 calc(100% - 82px) / 100% 7px no-repeat,
+    radial-gradient(ellipse 60% 30px at 50% calc(100% - 86px), rgb(255 170 120 / 0.14), transparent),
+    radial-gradient(circle 1.6px at 180px 70px, rgb(255 255 255 / 0.95), transparent) 0 0 / 293px 190px
+      repeat-x,
+    radial-gradient(circle 1.3px at 37px 41px, rgb(255 255 255 / 0.85), transparent) 0 0 / 173px 190px
+      repeat-x,
+    radial-gradient(circle 1.1px at 120px 104px, rgb(230 236 255 / 0.8), transparent) 0 0 / 211px 190px
+      repeat-x,
+    radial-gradient(circle 1.1px at 64px 150px, rgb(230 236 255 / 0.6), transparent) 0 0 / 149px 190px
+      repeat-x,
+    radial-gradient(circle 0.9px at 15px 12px, rgb(255 255 255 / 0.7), transparent) 0 0 / 97px 190px repeat-x,
+    radial-gradient(circle 1.2px at 52px 128px, rgb(255 246 226 / 0.75), transparent) 0 0 / 257px 190px
+      repeat-x,
+    radial-gradient(circle 1px at 88px 58px, rgb(255 255 255 / 0.65), transparent) 0 0 / 127px 190px repeat-x,
+    linear-gradient(
+      0deg,
+      #070a18 0,
+      #0d1431 36px,
+      #1b2350 70px,
+      #2b3262 78px,
+      #4b4576 82px,
+      #3b3d72 88px,
+      #283067 110px,
+      #1a2257 160px,
+      #121a47 220px,
+      #0b1034 300px
+    );
+}
+/* The bridge after dark, drawn over the day one in the same places: floodlit towers with red
+   beacons, a lit deck and cables, and houses lit on both headlands. It rides above the sky and
+   bridge and below the transom and sheen. */
+.bay::before {
+  z-index: 1;
+  left: calc(var(--i) * -100%);
+  width: 600%;
+  bottom: 52px;
+  height: 150px;
+  background:
+    radial-gradient(circle 4px at 23.4% 3px, #ff6a55 0 1.5px, rgb(255 90 70 / 0.45) 2.5px, transparent),
+    radial-gradient(circle 4px at 76.6% 3px, #ff6a55 0 1.5px, rgb(255 90 70 / 0.45) 2.5px, transparent),
+    repeating-linear-gradient(90deg, rgb(255 218 156) 0 2px, transparent 2px 9px) 0 calc(100% - 45px) / 100%
+      2px no-repeat,
+    linear-gradient(transparent, rgb(255 170 100 / 0.3) 50%, transparent) 0 calc(100% - 41px) / 100% 10px
+      no-repeat,
+    linear-gradient(#2a1c26, #2a1c26) 0 calc(100% - 44px) / 100% 4px no-repeat,
+    linear-gradient(0deg, #7a3424, #c4603a 55%, #e0804a) 23.19% 0 / 0.8% 100% no-repeat,
+    linear-gradient(0deg, #7a3424, #c4603a 55%, #e0804a) 76.81% 0 / 0.8% 100% no-repeat,
+    radial-gradient(ellipse 1.8% 72% at 23.4% 55%, rgb(255 140 80 / 0.22), transparent),
+    radial-gradient(ellipse 1.8% 72% at 76.6% 55%, rgb(255 140 80 / 0.22), transparent),
+    linear-gradient(
+        to top right,
+        transparent calc(50% - 1.5px),
+        #a84e30 calc(50% - 1.5px) calc(50% + 0.5px),
+        transparent calc(50% + 0.5px)
+      )
+      4.88% 4px / 18.032% 98px no-repeat,
+    linear-gradient(
+        to top left,
+        transparent calc(50% - 1.5px),
+        #a84e30 calc(50% - 1.5px) calc(50% + 0.5px),
+        transparent calc(50% + 0.5px)
+      )
+      95.12% 4px / 18.032% 98px no-repeat,
+    repeating-linear-gradient(90deg, rgb(255 204 140 / 0.9) 0 2px, transparent 2px 10px) 0 calc(100% - 6px) /
+      9% 2px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 4px, rgb(255 224 176 / 0.75) 4px 6px, transparent 6px 14px)
+      0 calc(100% - 15px) / 7% 2px no-repeat,
+    repeating-linear-gradient(90deg, rgb(255 204 140 / 0.9) 0 2px, transparent 2px 10px) 100%
+      calc(100% - 8px) / 13% 2px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 4px, rgb(255 224 176 / 0.75) 4px 6px, transparent 6px 14px)
+      100% calc(100% - 20px) / 9% 2px no-repeat,
+    radial-gradient(ellipse 14% 34px at 3% 100%, #0c1021 98%, transparent),
+    radial-gradient(ellipse 18% 48px at 99% 100%, #0c1021 98%, transparent);
+}
+.bay::after {
+  z-index: 2;
+}
+/* The credenza's walnut falls into shadow against the glass. */
+.credenza::after {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30px;
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(180deg, rgb(20 24 44 / 0.3) 0 3px, rgb(8 10 22 / 0.5) 3px);
+}
+body.night .bay .bridge::before {
+  border-color: #a84e30;
+}
+/* Rugs fall into the room's shade; the lamps above light them again. */
+.rug::after {
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(8 10 22 / 0.4);
+}
+/* Each desk with an agent at it has its lamp on: a warm pool on the floor around its contact
+   shadow. A glow on the shadow's own layer, not a new one: every painted child of a desk is a
+   layer of the 3D scene. It grows in from nothing, so by day the layer stays its old size. */
+.desk::before {
+  transition: box-shadow 1s cubic-bezier(0.4, 0, 0.26, 1);
+}
+body.night .desk:is(.working, .starting, .quiet, .need)::before {
+  box-shadow:
+    0 0 52px 24px rgb(255 188 120 / 0.13),
+    inset 0 0 36px 18px rgb(255 188 120 / 0.13);
+}
+/* Nobody at the desk, nobody's lamp on. Hovered, it lights as by day. */
+body.night .desk.idle .stand.body {
+  filter: saturate(0.3) brightness(0.62);
+}
+body.night .desk.idle:hover .stand.body {
+  filter: none;
+}
+body.night .desk.dim .stand.body,
+body.night .desk.dim.idle .stand.body {
+  filter: brightness(0.46) saturate(0.55);
+}
+body.night .plant .stand {
+  filter: brightness(0.62) saturate(0.8);
+}
+/* The boss is backlit by the moon now, not the sun. */
+body.night .boss {
+  --sun: 170 188 240;
+}
+/* Tags, signs and panels take the night chrome's slate in place of plum. */
+body.night .floorHead {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent), rgb(9 11 19 / 0.3);
+}
+body.night .plate {
+  background: linear-gradient(180deg, rgb(33 37 52 / 0.95), rgb(19 21 31 / 0.95));
+}
+body.night .desk:hover .plate {
+  background: linear-gradient(180deg, rgb(47 52 71 / 0.96), rgb(27 30 42 / 0.96));
+}
+body.night .signCard {
+  background: linear-gradient(180deg, rgb(37 41 57 / 0.96), rgb(22 24 35 / 0.96));
+}
+body.night .sign .stand::after {
+  background: linear-gradient(90deg, #12141c, #3b4051 50%, #12141c);
+}
+body.night .inspector {
+  background: linear-gradient(180deg, rgb(160 180 255 / 0.03), transparent 7rem), rgb(15 17 26 / 0.97);
+}
+body.night .inspFoot {
+  background: #10121a;
+}
+body.night .inspector.compact .instruct {
+  background: #12141d;
+}
 @keyframes floorScroll {
   from {
     transform: translateY(0);
