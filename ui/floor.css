@@ -706,6 +706,13 @@
   border-radius: 4px;
   background: linear-gradient(160deg, color-mix(in srgb, var(--agent) 30%, #0e1016), #0b0d12);
 }
+/* The lines sit in one strip that scrolls as a unit (same spacing as before). */
+.feed {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+}
 .screen i {
   display: block;
   flex: none;
@@ -751,7 +758,7 @@
     0 0 30px color-mix(in srgb, var(--agent) 55%, transparent),
     0 8px 16px rgb(0 0 0 / 0.4);
 }
-.desk.working .screen i {
+.desk.working .feed {
   animation: floorScroll 1.6s linear infinite;
 }
 .desk.starting .screen {
@@ -2230,6 +2237,12 @@
   50% {
     transform: translateY(-4px) scale(var(--boost, 1));
   }
+}
+/* No one can see the floor (Jarv unfocused, Mateo away, floor covered): loops hold their pose. */
+.floorApp.resting *,
+.floorApp.resting *::before,
+.floorApp.resting *::after {
+  animation-play-state: paused !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .room,

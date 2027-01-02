@@ -5,6 +5,8 @@
 const floorDrafts = new Map();
 const floorTilt = 48;
 let floorPick = '',
+  // The desk that holds the floor's one Tab stop when none is picked: the last one focused.
+  floorRove = '',
   floorFilter = 'all',
   floorCam = { x: 0, y: 0 },
   floorLaunch = null,
@@ -95,7 +97,8 @@ function buildFloor(el) {
     '<button type="button" class="secondary floorNext" hidden></button>' +
     '<button type="button" class="secondary floorStartAll"></button></div>' +
     '<div class="floorBody"><div class="floorView" tabindex="-1">' +
-    '<div class="room"><div class="plane"></div></div>' +
+    // One Tab stop for the whole room (a roving tabindex); arrow keys move between desks.
+    '<div class="room" role="group" aria-label="Agent desks. Arrow keys move between desks."><div class="plane"></div></div>' +
     // Over the boss's shoulder: Mateo in his chair at the corner of the frame, his desk edge below.
     '<div class="boss" aria-hidden="true"><span class="bossDesk"><i class="bossLaptop"></i><i class="mug"></i><i class="bossPlant"><i></i><i></i><i></i><i></i><i></i></i></span>' +
     '<span class="bossMe"><i class="bmBody"></i><i class="bmHead"></i><i class="bcBack"></i></span></div>' +
@@ -148,7 +151,10 @@ function buildFloor(el) {
     // Only on the floor itself: header and inspector buttons keep their own arrow keys.
     if (dir && e.target.closest('.floorView') && !e.metaKey && !e.altKey && !e.ctrlKey && floorLayout) {
       e.preventDefault();
-      floorSelect(Floor.neighbor(floorLayout, floorPick, dir), false);
+      // With no desk picked, the first arrow picks the focused desk (the room's Tab stop),
+      // or the first desk when focus is on the room itself.
+      const held = !floorPick && e.target.closest('.desk')?.dataset.key;
+      floorSelect(held || Floor.neighbor(floorLayout, floorPick, dir), false);
       $('.desk[data-key="' + floorPick + '"]', app)?.focus({ preventScroll: true });
       return;
     }
@@ -169,10 +175,31 @@ function buildFloor(el) {
       floorSelect('');
     }
   });
+  // Focus decides which desk keeps the Tab stop, however it got there (click, arrows, N, ⌥5).
+  app.addEventListener('focusin', (e) => {
+    const desk = e.target.closest?.('.desk');
+    if (!desk || !app.contains(desk)) return;
+    floorRove = desk.dataset.key;
+    rove(app);
+  });
   new ResizeObserver(() => {
+    // Layout is fresh here, so the size is cheap to read. Ticks use this copy instead of
+    // reading the view after their own writes, which forced a style pass over the 3D room.
+    floorSizes.set(view, [view.clientWidth, view.clientHeight]);
     fitRoom(app);
     compactInspector(app);
   }).observe(view);
+}
+const floorSizes = new WeakMap();
+// One desk is in the Tab order: the picked one, else the last one focused, else the first.
+function rove(app) {
+  const desks = $$('.desk', app),
+    has = (key) => key && desks.some((b) => b.dataset.key === key),
+    stop = has(floorPick) ? floorPick : has(floorRove) ? floorRove : desks[0]?.dataset.key;
+  for (const b of desks) {
+    const index = b.dataset.key === stop ? 0 : -1;
+    if (b.tabIndex !== index) b.tabIndex = index;
+  }
 }
 function buildPlane(plane, layout) {
   plane.style.width = layout.width + 'px';
@@ -249,7 +276,7 @@ function buildPlane(plane, layout) {
       r.desks
         .map(
           (d) =>
-            '<button type="button" class="desk k-' +
+            '<button type="button" tabindex="-1" class="desk k-' +
             d.k +
             '" data-key="' +
             d.key +
@@ -259,7 +286,8 @@ function buildPlane(plane, layout) {
             d.y +
             // The bubble and badge have their own billboard, so shading a desk never dims them.
             'px"><span class="stand sig"><span class="bubble"><span></span></span><span class="beacon"></span></span>' +
-            '<span class="stand body"><span class="monitor"><span class="screen"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>' +
+            // The lines scroll as one strip: one animation per screen, not eight.
+            '<span class="stand body"><span class="monitor"><span class="screen"><span class="feed"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></span>' +
             '<span class="tabletop"><i class="lamp"></i><i class="deskKeys"></i></span>' +
             '<span class="worker"><span class="head"></span><span class="torso"></span><span class="arm l"></span><span class="arm r"></span></span>' +
             '<span class="chair"></span></span>' +
@@ -314,17 +342,17 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
       (floorPick && d.key !== floorPick ? ' dim' : '');
     if (b.className !== cls) b.className = cls;
     const label = (mac ? '' : 'Sample · ') + (need ? need.label : d.label);
-    b.setAttribute(
-      'aria-label',
-      names[d.k] + ' in ' + p.name + ' · ' + label + (d.mode ? ' · ' + d.mode : '')
-    );
-    b.title = names[d.k] + ' · ' + p.name + ' · ' + label;
-    b.setAttribute('aria-pressed', String(d.key === floorPick));
+    // Attributes are written only when they change, so a quiet tick leaves the room's styles alone.
+    setAttr(b, 'aria-label', names[d.k] + ' in ' + p.name + ' · ' + label + (d.mode ? ' · ' + d.mode : ''));
+    setAttr(b, 'title', names[d.k] + ' · ' + p.name + ' · ' + label);
+    setAttr(b, 'aria-pressed', String(d.key === floorPick));
     setIn($('.plate small', b), need ? need.label.split(' · ')[0] : d.short);
     const line = floorBubble(p, d);
     setIn($('.bubble span', b), line);
-    $('.bubble', b).classList.toggle('has', !!line);
+    const bubble = $('.bubble', b);
+    if (bubble.classList.contains('has') !== !!line) bubble.classList.toggle('has', !!line);
   }
+  rove(app);
   const c = Floor.tally(layout);
   const parts = [
     ['working', c.working, 'working'],
@@ -339,7 +367,7 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   const box = $('.floorCounts', app);
   if (box.innerHTML !== counts) box.innerHTML = counts;
   $$('[data-filter]', app).forEach((b) =>
-    b.setAttribute('aria-pressed', String(b.dataset.filter === floorFilter))
+    setAttr(b, 'aria-pressed', String(b.dataset.filter === floorFilter))
   );
   const startAll = $('.floorStartAll', app),
     both = mac && agents.every((k) => running(proj(), k));
@@ -364,14 +392,42 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     next.setAttribute('aria-label', nextText);
     next.innerHTML = ico('bolt') + '<span>Needs you</span><b class="floorNeedN">' + waiting + '</b>';
   }
-  next.title = 'Jump to the next desk with unread output (N or ⌥5)';
-  fitRoom(app);
+  setAttr(next, 'title', 'Jump to the next desk with unread output (N or ⌥5)');
+  // The tick's size check uses the ResizeObserver's copy; a resize refits from there.
+  fitRoom(app, true);
   placeCamera(app);
   drawInspector(app);
+  floorMotion();
 }
 function setIn(el, text) {
   if (el && el.textContent !== text) el.textContent = text;
 }
+function setAttr(el, name, value) {
+  if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+// The floor's looping motion (typing arms, nods, scrolling screens, beacons) runs only while
+// someone can see it: Jarv focused and in front, Mateo here (any input in the last five
+// minutes), and the floor not minimized, under a zoomed window, or behind the wallpaper view.
+// Paused loops hold their pose, so the room looks the same, only still.
+function floorMotion() {
+  const p = proj(),
+    pane = p && getPane(p, 'floor'),
+    app = pane && $('.floorApp', pane);
+  if (!app) return;
+  const seen =
+    !document.hidden &&
+    document.hasFocus() &&
+    S.area === 'station' &&
+    !document.body.classList.contains('art-only') &&
+    p.visible.includes('floor') &&
+    !p.min.includes('floor') &&
+    (!p.zoom || p.zoom === 'floor') &&
+    (typeof mateoHere !== 'function' || mateoHere());
+  if (app.classList.contains('resting') === seen) app.classList.toggle('resting', !seen);
+}
+addEventListener('focus', () => floorMotion());
+addEventListener('blur', () => floorMotion());
+document.addEventListener('visibilitychange', () => floorMotion());
 // Name tags and signs keep a readable size on screen (about 0.86 of their full size) however
 // small the room gets. Tags stop growing at the desk pitch, so neighbors never touch.
 const floorBoost = (scale) => clamp(0.86 / scale, 1, 1.6);
@@ -380,15 +436,20 @@ const floorBoost = (scale) => clamp(0.86 / scale, 1, 1.6);
 // front row's tags end at 86% of the height, clear of the boss and the hint. A wide floor
 // is centered on what is on it, not on the bare boards around it. Walking with the scroll
 // wheel reaches any clipped rows.
-function fitRoom(app) {
+function fitRoom(app, cached = false) {
   const view = $('.floorView', app),
     room = $('.room', app),
     plane = $('.plane', app);
-  if (!floorLayout || !view.clientWidth) return;
+  if (!floorLayout) return;
+  // A tick checks against the size the ResizeObserver saw, with no layout read; only a new
+  // floor shape measures. Picking a desk resizes the view, so that path reads it fresh.
+  const seen = cached && floorSizes.get(view);
+  if (seen && (!seen[0] || app.dataset.fit === plane.dataset.shape + '@' + seen[0] + 'x' + seen[1])) return;
   const w = view.clientWidth,
     h = view.clientHeight,
     key = plane.dataset.shape + '@' + w + 'x' + h;
-  if (app.dataset.fit === key) return;
+  floorSizes.set(view, [w, h]);
+  if (!w || app.dataset.fit === key) return;
   app.dataset.fit = key;
   const before = plane.style.transform;
   plane.style.transition = room.style.transition = 'none';
@@ -503,7 +564,8 @@ function zoomRoom(app) {
     const xs = row.desks.map((d) => d.x),
       pod = Math.min(Math.max(...xs) - Math.min(...xs), 400) + 224;
     const most = Math.max(fit * 1.6, Math.min(fit * 2.6, 1.2)),
-      podFit = ($('.floorView', app).clientWidth * 0.82) / pod;
+      view = $('.floorView', app),
+      podFit = ((floorSizes.get(view)?.[0] || view.clientWidth) * 0.82) / pod;
     // Never zoom in past what frames the chosen pod, even on a sparse floor.
     scale = clamp(podFit, Math.min(fit * 1.6, podFit), most);
     drop = Math.round(Math.max(0, parseFloat(room.style.bottom) || 0) * 0.75);
@@ -790,6 +852,9 @@ function bindInspector(box, p, k) {
     },
     box
   );
+  // Paste acts on release, like the other buttons that stage something, so a Return held from a
+  // dialog that hands focus back here can't press it again.
+  onRelease($('.floorGo', box));
   on(
     '.floorGo',
     () => {
