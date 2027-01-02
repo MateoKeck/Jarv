@@ -64,6 +64,10 @@ function makeFloor() {
       .replace(/\x1b\r/g, '')
       .includes('\r');
   }
+  // One key that chooses in an approval menu: a number, a Codex letter, or Shift-Tab in Claude Code.
+  function picks(data) {
+    return /^(?:[1-9yapd]|\x1b\[Z)$/i.test(data);
+  }
   // Focus, mouse, color, mode and device reports that xterm answers on its own.
   function typed(data) {
     return String(data).replace(/\x1b(?:\[(?:[IO]|<[\d;]+[mM]|[?>]?[\d;]*(?:[cnR]|\$y))|[\]P][\s\S]*?(?:\x07|\x1b\\))/g, '') !== '';
@@ -371,6 +375,6 @@ function makeFloor() {
 
   return {
     submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch, armed, echoed,
-    order, deskState, mode, plan, tally, focus, lastLine, words, said, asking, simulated, since };
+    order, deskState, mode, plan, tally, focus, lastLine, words, said, asking, picks, simulated, since };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeFloor;

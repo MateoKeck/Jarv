@@ -719,7 +719,8 @@ async function spawnTerminal(p, k, writer, prompt, resume = false) {
     };
     term.onData((text) => {
       if (Floor.typed(text)) s.touched = Date.now();
-      if (Floor.submits(text)) s.asked = Date.now();
+      // A key such as y or 1 answers an approval without Return, and work goes on. The next question is a new turn.
+      if (Floor.submits(text) || (agents.includes(k) && Floor.picks(text) && Floor.asking('', screenText(s, 125, true)))) s.asked = Date.now();
       // Typing here means the pasted text was seen. The paste itself doesn't count.
       const seen = s.pasted && Floor.typed(text) && !text.startsWith('\x1b[200~');
       if (seen) s.pasted = 0;

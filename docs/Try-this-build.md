@@ -19,12 +19,13 @@ It opens your existing Jarv data. Leave your current Jarv in Applications until 
 
 ## 2. Check these first
 
-They need a real Mac with live agents. Nothing here was tested that way.
+They need a real Mac with live agents. Nothing here was tested that way. Alerts were checked against recordings of the real Claude Code and Codex on Linux.
 
 - [ ] Start Claude Code and Codex in one workspace. Choose the folder, read the dialog, press Start.
 - [ ] Write a prompt in the bottom bar and press Return. It should appear in the terminal **without running**. Then press Return in the terminal yourself.
 - [ ] Press **⌥4** for the floor. Pick a desk, type an instruction, press Paste, then Press Return.
 - [ ] Turn on alerts with the bell on the floor. Ask an agent for something short, switch to another app and wait. You should get one notification. Click it: the right agent should open.
+- [ ] **The one that matters most:** ask an agent for something that needs your approval, such as running a command, and switch to another app. An alert should arrive about 20 seconds after it asks. Turn on the bell first. Jarv should say Stopped, not Working. Answer in the terminal.
 - [ ] Look at the Dock icon while an agent needs a look. It should show a count.
 - [ ] Press **⌘2**, tap the orb and say "remind me tomorrow at 3 pm to call Sam". Say "save" when it asks.
 - [ ] If you use VoiceOver or Increase Contrast, turn it on and try the floor.

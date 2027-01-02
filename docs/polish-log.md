@@ -303,6 +303,12 @@ Walked through a whole day with the keyboard, using the recordings: brief, start
 - **Claude Code's plan approval** was recorded and is recognized. This is what Jarv's review mode shows when a plan is ready. Its first choice is "Yes, and use auto mode", so look before pressing Return.
 - **Twentieth independent review:** two findings, both fixed ("and tmrw?" used the wrong day, and "two and a half minutes" lost its time).
 
+## Round 32, the last
+
+- **A second approval right after the first now alerts.** Answering with one key, such as "y", didn't count as a new turn, so a question a few seconds later raised nothing.
+- **Alert path read end to end,** Swift included. Replayed with Jarv behind another app, the alert leaves about 17 seconds after the question. Each agent gets at most one Mac alert a minute. Mac alerts are off until you turn them on with the bell on the floor.
+- **Twenty-first independent review:** that one finding, fixed.
+
 ## Builds
 
 Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
@@ -313,8 +319,7 @@ Each push to this pull request runs one Mac build. The repo is public, so these 
 
 ## Next
 
-1. Independent review of round 31.
-2. Full regression pass and final screenshots.
+1. Mateo tries this build with [Try-this-build.md](Try-this-build.md), then merges PR #80.
 
 ## Needs a real Mac
 

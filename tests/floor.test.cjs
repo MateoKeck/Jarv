@@ -488,3 +488,15 @@ test('an agent that failed shows what it printed last, not its earlier reply', (
   r.s.live = false;
   assert.equal(Floor.lastLine(r.agentText(r.s, 40)), 'Error: no space left on device');
 });
+test('a key that answers an approval without Return starts a new turn', () => {
+  for (const key of ['y', 'P', '1', '\x1b[Z']) assert.ok(Floor.picks(key), key);
+  for (const key of ['\r', '\x1b', '\x1b[A', 'yes', 'x', ' ']) assert.ok(!Floor.picks(key), key);
+  const t = 1e6, row = (v) => [{ key: 'p:codex', id: 'a', k: 'codex', live: true, started: 1, resized: 0, ...v }];
+  const first = Floor.attend({}, row({ asked: t, touched: t, burst: t + 100, last: t + 4000 }), { now: t + 17000 });
+  assert.equal(first.raised.length, 1);
+  // Answered at 20 s with y, three seconds of work, then the next question.
+  const again = row({ asked: t + 20000, touched: t + 20000, burst: t + 20100, last: t + 23000 });
+  assert.equal(Floor.attend(first.next, again, { now: t + 36000 }).raised.length, 1);
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/agents.js'), 'utf8');
+  assert.match(src, /Floor\.picks\(text\) && Floor\.asking\(/);
+});
