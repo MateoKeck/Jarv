@@ -32,6 +32,13 @@ body[data-scene='creator'] {
 .creator button.mutelink:disabled {
   color: rgb(255 255 255 / 0.36);
 }
+/* Back links and edge links line up with the page edge (their padding sat 8px inside it). */
+:is(#postBack, #returnStudio) {
+  margin-left: -0.5rem;
+}
+#studioPrefs {
+  margin-right: -0.5rem;
+}
 .studioCover {
   isolation: isolate;
   position: relative;
@@ -137,9 +144,10 @@ body[data-scene='creator'] {
   width: min(15rem, 48vw);
   font-size: 0.95rem;
 }
+/* 22rem: both platform chips fit on one line, so every card's title sits at the same height. */
 #postDeck {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
   gap: 1rem;
 }
 .draftCard {
@@ -1588,14 +1596,29 @@ em.chip-draft {
   display: grid;
   gap: 0.56rem;
 }
-.postStats h3,
+.postStats h2,
 .insightRow > b:last-child {
   color: #ffcfb1;
 }
+/* A stat tile reads number first: a small label over a large figure (was a 17px bold label over a
+   28px figure, so the labels outweighed the numbers), the same order as the Market Desk tiles. */
+.postStats h2 {
+  font: 600 var(--t-sm) / 1.3 var(--ui);
+  letter-spacing: 0;
+}
 .postStats strong {
-  font: 400 var(--t-2xl) / 1.15 var(--head);
+  font: 400 clamp(1.75rem, 2.4vw, 2.25rem) / 1.1 var(--head);
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
+}
+/* No data is a calm caption (it was drawn at figure size), on the figure's line so tiles keep one height. */
+.postStats strong.novalue {
+  display: flex;
+  align-items: flex-end;
+  min-height: calc(clamp(1.75rem, 2.4vw, 2.25rem) * 1.1);
+  font: 400 var(--t-body) / 1.35 var(--ui);
+  letter-spacing: -0.01em;
+  color: var(--mute);
 }
 .postStats span,
 .insightRow small {

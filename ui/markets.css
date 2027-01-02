@@ -258,11 +258,12 @@ body[data-scene='markets'] {
   max-height: clamp(20.2rem, 47vh, 32rem);
   overflow: auto;
 }
+/* Fixed outer columns, so every row's sparkline sits on one center line (it moved with the name width). */
 .tickerRow {
   width: 100%;
   padding: 0.625rem 0.75rem;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) minmax(5.75rem, auto);
   gap: 0.75rem;
   border-top: 1px solid #97afdc1f;
   border-radius: var(--r-sm);
@@ -1300,4 +1301,14 @@ body[data-scene='markets'] {
   font-size: var(--t-md);
   text-align: center;
   padding: 1rem;
+}
+
+/* Tall displays: the price chart and the watchlist use the extra height. */
+@media (min-width: 1500px) and (min-height: 1200px) {
+  .pricePlot svg {
+    height: clamp(10rem, 30vh, 27rem);
+  }
+  .symbolRows {
+    max-height: clamp(20.2rem, 52vh, 44rem);
+  }
 }

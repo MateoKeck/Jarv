@@ -479,11 +479,11 @@ body:not([data-scene='station']) .moonlit {
   color: #a9c0cf;
   padding: 0.25rem 0 0.125rem;
 }
-.hudtile h3 {
+.hudtile :is(h2, h3) {
   font: 700 1.46rem/1.24 var(--head);
   letter-spacing: -0.03em;
 }
-.hudtile h3 small {
+.hudtile :is(h2, h3) small {
   display: block;
   font: 400 0.91rem var(--ui);
   letter-spacing: -0.017em;
@@ -809,11 +809,12 @@ h3 + .text-small {
   min-height: 1.63rem;
   margin-bottom: 0.76rem;
 }
-.cardtop h3 {
+.cardtop :is(h2, h3) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   font-size: var(--t-body);
+  line-height: 1.45;
   letter-spacing: -0.015em;
 }
 .cardtop .ico {
@@ -1400,7 +1401,7 @@ h3 + .text-small {
   margin: 0 auto;
   padding: 0.5rem 0 0.75rem;
 }
-.healthEmpty h4 {
+.healthEmpty :is(h3, h4) {
   margin: 0.35rem 0 0;
   font: 700 var(--t-lg) / 1.3 var(--ui);
   letter-spacing: -0.015em;
@@ -2397,8 +2398,14 @@ body:not([data-scene]) #surface {
   line-height: 1.45;
 }
 .targetCopy b,
-.targetCopy h3 {
+.targetCopy :is(h2, h3) {
   color: var(--tone);
+}
+/* Target history became an h2 (page outline); it keeps the h3 size. */
+.targetCopy header h2 {
+  font-size: 1rem;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
 }
 .targetCopy small {
   color: var(--mute);
@@ -2975,7 +2982,7 @@ body:not([data-scene]) #surface {
   break-inside: avoid;
   padding-bottom: 0.875rem;
 }
-.cmdGroup h4 {
+.cmdGroup :is(h3, h4) {
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -2987,7 +2994,7 @@ body:not([data-scene]) #surface {
   text-transform: uppercase;
   color: var(--app);
 }
-.cmdGroup h4 .ico {
+.cmdGroup :is(h3, h4) .ico {
   width: 0.95rem;
   height: 0.95rem;
 }
@@ -3025,7 +3032,7 @@ body:not([data-scene]) #surface {
   width: 1rem;
   height: 1rem;
 }
-.cardtop h3 .cardCount {
+.cardtop :is(h2, h3) .cardCount {
   margin-left: 0.125rem;
   font-size: var(--t-xs);
   font-weight: 400;
@@ -3246,8 +3253,10 @@ body:not([data-scene]) #surface {
 .slotTime b {
   font-weight: 700;
 }
+/* Soft, not mute: the dialog is translucent, and a bright card behind it (the Planner's check squares on a
+   wide display) brought the 12px length under 4.5:1. */
 .slotTime small {
-  color: var(--mute);
+  color: var(--soft);
   font-size: var(--t-xs);
 }
 .slotTime .ico:last-child {
@@ -3273,5 +3282,46 @@ body:not([data-scene]) #surface {
 @media (max-width: 890px) {
   .snapshot.welcome > .buttonrow {
     grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Round 6: one page frame for every app page ----------
+   Brief, Planner, Memory, Health, Markets and Creator each had their own width (77 to 89rem, 91 to 94%),
+   so the page title jumped 20 to 120px sideways when switching apps, and on a 2560 or 3440 display
+   every page was a 1,230 to 1,420px island. One gutter and one measure now, and the measure grows with
+   big displays (84rem up to 1,920px). The Jarvis tab row and the Command tiles share the same edges. */
+:root {
+  --page-gutter: clamp(1.5rem, 3vw, 4rem);
+  --page-max: clamp(84rem, 68vw, 120rem);
+}
+@media (min-width: 1056px) {
+  .altspace :is(.dashboard, #briefPage) {
+    width: min(100% - 2 * var(--page-gutter), var(--page-max));
+  }
+  #assistantSpace > .subheader {
+    width: min(100% - 2 * var(--page-gutter), var(--page-max));
+    max-width: none;
+    padding: 0;
+  }
+  /* Command: the tiles start where the tab row and every page title start. */
+  #deck {
+    max-width: none;
+    --hmargin: max(var(--page-gutter), (100% - var(--page-max)) / 2);
+  }
+  /* Page-level notes keep a readable line on wide pages. */
+  .altspace .dashboard > :is(p.subtext, p.disclosures, .helptext) {
+    max-width: 52rem;
+  }
+}
+/* Big displays: the Command tiles, rings and charts grow a little instead of staying laptop-sized. */
+@media (min-width: 2200px) and (min-height: 1200px) {
+  .hudpane {
+    width: 23.5rem;
+  }
+  .rings {
+    max-width: clamp(18rem, 26vh, 24rem);
+  }
+  .trendSvg {
+    height: clamp(8.1rem, 22vh, 20rem);
   }
 }

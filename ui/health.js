@@ -187,9 +187,9 @@ function renderHealth() {
     '</span><span class="stretch"></span><button class="secondary records">' +
     ico('receipt') +
     'Records</button></div>' +
-    '<div class="healthpanels"><article class="dashCard movement"><div class="cardtop"><h3>' +
+    '<div class="healthpanels"><article class="dashCard movement"><div class="cardtop"><h2>' +
     ico('pulse') +
-    'Daily movement</h3>' +
+    'Daily movement</h2>' +
     '<button class="mutelink goalsbutton">' +
     ico('target') +
     'Targets</button></div>' +
@@ -322,7 +322,7 @@ function weeklyTarget(card, history, limits, selectDay) {
     data = targetProgress(history, k, healthDate, target);
   card.style.setProperty('--tone', m.color);
   card.innerHTML =
-    '<div class="targetCopy"><header><h3>Target history</h3><select class="select" aria-label="Weekly target metric">' +
+    '<div class="targetCopy"><header><h2>Target history</h2><select class="select" aria-label="Weekly target metric">' +
     dailyKeys.map((id) => '<option value="' + id + '">' + metrics[id].label + '</option>').join('') +
     '</select></header>' +
     '<p>' +
@@ -487,9 +487,9 @@ function trend(box, history) {
     plot.innerHTML =
       '<div class="healthEmpty"><span class="emptyBadge">' +
       ico(m.icon) +
-      '</span><h4>' +
+      '</span><h3>' +
       (first ? 'Start your health log' : 'No ' + m.label.toLowerCase() + ' in these ' + period + ' days') +
-      '</h4><p class="helptext">' +
+      '</h3><p class="helptext">' +
       (first
         ? 'Log a day by hand or import a summary from your iPhone. Everything stays on this device.'
         : 'Pick a longer range or another metric, or log a day.') +

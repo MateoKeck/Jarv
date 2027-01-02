@@ -46,9 +46,9 @@ function creatorStats(root) {
       make(
         'div',
         { class: 'studioPanel' },
-        '<h3>' +
+        '<h2>' +
           label +
-          '</h3>' +
+          '</h2>' +
           (value === '—' ? '<strong class="novalue">No data</strong>' : '<strong>' + value + '</strong>') +
           '<span>' +
           detail +

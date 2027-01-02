@@ -442,14 +442,19 @@ function togglePlanExample() {
   }
   showPlanner();
 }
-function dashboardCard(label, icon, cls, plusLabel) {
+// level: the card title's heading tag; Memory's cards are top-level sections (h2), Planner's sit under an h2.
+function dashboardCard(label, icon, cls, plusLabel, level = 'h3') {
   const el = make(
     'article',
     { class: 'dashCard ' + (cls || '') },
-    '<div class="cardtop"><h3>' +
+    '<div class="cardtop"><' +
+      level +
+      '>' +
       ico(icon) +
       esc(label) +
-      '</h3>' +
+      '</' +
+      level +
+      '>' +
       (plusLabel ? iconbtn('plus', plusLabel) : '') +
       '</div><div class="cardplace"></div>'
   );
@@ -457,7 +462,7 @@ function dashboardCard(label, icon, cls, plusLabel) {
 }
 // A quiet count next to a card title ("5 open", "3 saved").
 function cardCount(card, text) {
-  if (text) $('.cardtop h3', card).append(make('small', { class: 'cardCount' }, esc(text)));
+  if (text) $('.cardtop :is(h2, h3)', card).append(make('small', { class: 'cardCount' }, esc(text)));
 }
 function emptyLine(parent, msg) {
   parent.append(make('p', { class: 'helptext empty' }, esc(msg)));

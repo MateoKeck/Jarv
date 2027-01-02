@@ -442,11 +442,11 @@ function updateDeck() {
     'Agenda' +
     iconbtn('more', 'Agenda options', 'a-options') +
     '</header>' +
-    '<h3>' +
+    '<h2>' +
     displayDay(today, { weekday: 'long' }) +
     '<small>' +
     displayDay(today, { month: 'long', day: 'numeric' }) +
-    '</small></h3>' +
+    '</small></h2>' +
     (calendarOn
       ? top.length
         ? top
@@ -656,7 +656,7 @@ function showCommands() {
   const list = $('#choices', b),
     filter = $('#cmdFilter', b);
   for (const [title, sym, items] of commandGroups) {
-    const group = make('section', { class: 'cmdGroup' }, '<h4>' + ico(sym) + esc(title) + '</h4>');
+    const group = make('section', { class: 'cmdGroup' }, '<h3>' + ico(sym) + esc(title) + '</h3>');
     for (const ex of items) {
       const btn = onRelease(make('button', { class: 'mitem', 'data-text': ex.toLowerCase() }, esc(ex)));
       btn.onclick = () => draftQuestion(ex);
@@ -1416,7 +1416,8 @@ function memoryPage(root) {
         title,
         mem ? 'layers' : 'bolt',
         mem ? 'memcard' : 'routinecard',
-        'Add ' + (mem ? 'memory' : 'routine')
+        'Add ' + (mem ? 'memory' : 'routine'),
+        'h2'
       );
       on('.iconbutton', add, card);
       cols.append(card);
