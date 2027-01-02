@@ -39,7 +39,7 @@ function topFacts(facts) {
   return rankFacts(facts, skippedPriorities).map((f) => ({ ...f, why: words(f.why), say: words(f.say) }));
 }
 // A title inside a sentence drops its own full stop.
-const sayTitle = (t) => t.trim().replace(/[.!?…]+$/, '');
+const sayTitle = (t) => t.trim().replace(/[.!?…]+$/, '') || t.trim();
 // One invitation can sit on two calendars. It is still one event.
 function eventsToday() {
   const seen = new Set();

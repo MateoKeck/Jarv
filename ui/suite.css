@@ -2081,3 +2081,17 @@ body[data-scene='command'] #announcement { top: 8rem; bottom: auto; }
   #sheet.palette { margin-top: 24px; }
   #sheet #paletteList { height: min(24rem, calc(100vh - 7.5rem)); }
 }
+
+.promptrow { padding: 0.3rem 0.06rem; }
+.promptrow > .chooseprompt { font-size: var(--fs-md); padding-block: 0.35rem; }
+.promptrow .snippettext { -webkit-line-clamp: 2; }
+.promptrow .subtext { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.25rem; }
+.promptrow .subtext .ico { width: 0.9rem; height: 0.9rem; }
+.psect { margin-block: 0.9rem 0.2rem; }
+.doneTasks { margin-top: 0.6rem; font-size: var(--fs-md); }
+.doneTasks summary { cursor: pointer; padding: 0.4rem 0; color: var(--mute); }
+.add-task { margin-bottom: 0.5rem; }
+.prTools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.8rem; margin-top: 0.6rem; }
+.prTools .prFilter { width: auto; min-width: 13rem; }
+.prTools > p { margin: 0; color: var(--mute); }
+.prTools > .buttonrow { margin: 0 0 0 auto; }

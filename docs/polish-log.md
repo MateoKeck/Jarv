@@ -188,6 +188,19 @@ A critique of Jarvis, the brief and the planner, and a ninth independent review.
 - **Fixed from the tenth review:** ten findings. The Mac test still expected the old brief wording and would have failed the next build. One Escape while Jarvis was speaking also deleted the answer. "Brief me" could say the same kind of event twice, or say nothing needs you right before counting an overdue task.
 - **New tests** lock in the paste wording, the header counts, Command-K results, and a rule against the slow style rules found in round 18.
 
+## Round 21
+
+The windows used beside agents, and an eleventh independent review.
+
+- **Tasks** understands dates as you type: "Ship the build Friday at 3 pm" becomes a task due then. If the words aren't clear, it saves them as typed. Finished tasks fold under "Done".
+- **Notes:** "Make task" turns the line with your cursor into a task. With text selected, the buttons say "Use selection" and "Copy selection".
+- **Prompts:** choose the agent from each row's menu. Type, then Return, to draft the first match. More prompts fit.
+- **Pull requests:** a card says what's wrong first, such as "Changes requested" or which check failed. "Needs action" is a filter.
+- **Pair agents:** Back keeps the goal and both edited prompts.
+- **Handoff** says where the text goes and that you still paste it and press Return.
+- **Keys:** Option-6 to Option-9 open Notes, Tasks, Prompts and Pull requests. Inside a text field they still type symbols such as •.
+- **Safety fix: a held Return.** Choosing a saved prompt in Command-K and holding Return could paste it into running agents. It never pressed Return for them. Now one held Return acts once, everywhere in the app. Command-Return in Command-K could also confirm the dialog it opened. Fixed.
+
 ## Builds
 
 Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
@@ -204,7 +217,7 @@ Each push to this pull request runs one Mac build. The repo is public, so these 
 
 ## Next
 
-1. Independent review of round 20.
+1. Independent review of round 21.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac

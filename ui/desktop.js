@@ -227,6 +227,7 @@ function drawNav() {
         '</span>' +
         (counts[k] ? '<span class="count' + (k === 'floor' ? ' due' : '') + '">' + counts[k] + '</span>' : '')
     );
+    if (keyHint[k]) b.title = names[k] + ' ' + keyHint[k];
     b.onclick = () => reveal(k);
     toolBox.append(b);
   }
@@ -393,6 +394,7 @@ function reveal(k, focus = true) {
     else if (k === 'notes') $('.notearea', getPane(p, k)).focus();
     else if (k === 'tasks') $('.add-task input', getPane(p, k)).focus();
     else if (k === 'prompts') $('.toolarea input', getPane(p, k)).focus();
+    else if (k === 'shell' && !mac) $('.deskConsole input', getPane(p, k))?.focus();
     else if (k === 'floor') floorFocus();
     else {
       // Never leave the keyboard in a terminal that this window now covers.

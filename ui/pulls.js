@@ -247,6 +247,11 @@ function investigate(p, s, pr) {
   // Always start an investigation as a proposal, even if an editor is running.
   $('#pairEditor').value = '';
 }
+// Names only, for reading here. They never go into an agent's prompt.
+function badNames(pr) {
+  const bad = pr.checks.filter((c) => /^(?:failure|error|timed out|cancelled|action required|startup failure)$/.test(c.result));
+  return bad.length ? bad.slice(0, 2).map((c) => c.name + ' ' + (c.result === 'failure' ? 'failed' : c.result)).join(', ') + (bad.length > 2 ? ' and ' + (bad.length - 2) + ' more' : '') : '';
+}
 function pullView(p, host) {
   const repo = watched[p.id],
     state = pullStates.get(p.id);
@@ -313,9 +318,11 @@ function pullView(p, host) {
   if (!state.rows.length) return;
   const unconfirmed = state.rows.filter((pr) => pr.review !== 'Finished');
   const failed = state.rows.filter((pr) => pr.ci === 'failed');
+  const action = state.rows.filter((pr) => pr.ci === 'failed' || pr.changes);
   const filter = make('select', { class: 'select prFilter', 'aria-label': 'Filter loaded PRs' });
   filter.append(
     new Option('All loaded PRs · ' + state.rows.length, 'all'),
+    new Option('Needs action · ' + action.length, 'action'),
     new Option('CodeRabbit unconfirmed · ' + unconfirmed.length, 'review'),
     new Option('Failed checks · ' + failed.length, 'failed')
   );
@@ -325,10 +332,14 @@ function pullView(p, host) {
     pullView(p, host);
     $('.prFilter', host)?.focus({ preventScroll: true });
   };
-  root.append(filter);
+  const tools = make('div', { class: 'prTools' });
+  tools.append(filter, root.querySelector(':scope > .helptext:last-of-type'));
+  const more = root.querySelector(':scope > .buttonrow');
+  if (more) tools.append(more);
+  root.append(tools);
   // Failed checks and requested changes first. Each group keeps GitHub's newest-first order.
   const needs = (pr) => (pr.ci === 'failed' ? 0 : pr.changes ? 1 : 2);
-  const shown = (filter.value === 'review' ? unconfirmed : filter.value === 'failed' ? failed : [...state.rows]).sort(
+  const shown = (filter.value === 'action' ? action : filter.value === 'review' ? unconfirmed : filter.value === 'failed' ? failed : [...state.rows]).sort(
     (a, b) => needs(a) - needs(b)
   );
   if (!shown.length) note('No matches among the PRs loaded here.');
@@ -337,13 +348,11 @@ function pullView(p, host) {
       'article',
       { class: 'island pritem' + (needs(pr) < 2 ? ' needs' : '') },
       '<header><b class="prState ' +
-        pr.ci +
+        (needs(pr) === 1 ? 'failed' : pr.ci) +
         '">' +
-        pullLabels[pr.ci] +
+        (needs(pr) === 1 ? 'Changes requested' : pullLabels[pr.ci]) +
         '</b><span class="mono">#' +
         pr.number +
-        ' · ' +
-        pr.head.slice(0, 7) +
         '</span></header>' +
         '<h3>' +
         esc(pr.title) +
@@ -352,7 +361,8 @@ function pullView(p, host) {
     root.append(item);
     const checks = [
       pr.draft ? 'Draft' : '',
-      pr.changes ? 'Changes requested' : '',
+      pr.ci === 'failed' ? badNames(pr) : '',
+      pr.changes ? (pr.ci === 'failed' ? 'Changes requested' : pullLabels[pr.ci]) : '',
       'CodeRabbit · ' + pr.review,
     ].filter(Boolean);
     note(checks.join(' · '), item);
@@ -371,7 +381,7 @@ function pullView(p, host) {
     }
     const row = make('div', { class: 'buttonrow' });
     button(row, 'Open PR', () => api('openPull', { project: p.id, repo, number: pr.number }));
-    button(row, 'Draft handoff', () => investigate(p, state, pr));
+    button(row, 'Pair on this…', () => investigate(p, state, pr));
     item.append(row);
     for (const b of $$('button', item)) b.dataset.focus = pr.number + ' ' + b.textContent.trim();
   }

@@ -139,7 +139,7 @@ function brief() {
     else if (!led) bits.push('No more events today.');
     tally(events.length - (next || allDay ? 1 : 0) - led, 0, 'more event');
     const hours = events.filter((e) => !e.allDay);
-    if (!/overlaps/.test(first?.say || '') && hours.some((e, i) => i && e.start < hours[i - 1].end)) bits.push('Two calendar events overlap today.');
+    if (!(led && /, which overlaps /.test(first.say)) && hours.some((e, i) => i && e.start < hours[i - 1].end)) bits.push('Two calendar events overlap today.');
   }
   const flagged = first?.key.startsWith('agent') ? 1 : 0;
   tally(Floor.waiting(watch).length, flagged, 'agent', ' to check');

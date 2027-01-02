@@ -261,7 +261,7 @@ function menu(anchor, rows) {
       continue;
     }
     if (typeof row === 'string') {
-      layer.append(make('div', { class: 'mhead trunc' }, esc(row)));
+      layer.append(make('div', { class: 'mhead trunc', title: row }, esc(row)));
       continue;
     }
     const [label, action, icon, extra = '', cls = ''] = row;
@@ -348,7 +348,8 @@ function sheet(title, html, buttons = []) {
   }
   // Command Return confirms. Anything destructive, or that starts an agent or a review, needs its own press.
   box.onkeydown = (e) => {
-    if (e.key !== 'Enter' || !e.metaKey || e.repeat || e.isComposing) return;
+    // A field that already used this press may have opened the dialog now showing.
+    if (e.key !== 'Enter' || !e.metaKey || e.repeat || e.isComposing || e.defaultPrevented) return;
     e.preventDefault();
     e.stopPropagation();
     $('.sheetButtons .primary:not(.danger, .deliberate)', box)?.click();

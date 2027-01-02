@@ -1795,12 +1795,12 @@ select option {
   padding: 0.5rem;
   overflow: auto;
 }
-#paletteList > button {
+#paletteList button {
   min-height: 2.25rem;
   padding: 0.35rem 0.6rem;
   font-size: var(--fs-md);
 }
-#paletteList > button:hover:not(.cur) {
+#paletteList button:hover:not(.cur) {
   background: none;
 }
 #paletteList .cur {

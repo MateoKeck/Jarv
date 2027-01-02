@@ -719,11 +719,10 @@ const commandGroups = {
 function paletteSearch(rows, query, recent = []) {
   const q = query.trim().toLowerCase(),
     parts = q.split(/\s+/),
+    // Kept on the row, so long saved prompts are read once and not on every key.
     split = (v) => v.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const score = (r) => {
-    const t = r.text.toLowerCase(),
-      words = split(r.text),
-      other = [...words, ...split(r.also || '')];
+    const { t, words, other } = (r.found ||= { t: r.text.toLowerCase(), words: split(r.text.slice(0, 500)), other: split(r.text.slice(0, 500) + ' ' + (r.also || '')) });
     const n =
       t === q
         ? 0

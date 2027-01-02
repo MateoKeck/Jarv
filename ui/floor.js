@@ -744,6 +744,11 @@ window.addEventListener(
     if (e.key !== 'Enter') return;
     floorHeld = true;
     if (!e.repeat) returnFrom = e.target;
+    // One held Return acts once. It never carries into the field, button or dialog that gets focus next.
+    else if (returnFrom !== e.target) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
   },
   true
 );

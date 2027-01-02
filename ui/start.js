@@ -150,6 +150,7 @@ function help() {
     ['All sessions', '⌥3'],
     ['Agent floor', '⌥4'],
     ['Next agent to check', '⌥5'],
+    ['Notes, Tasks, Prompts, Pull requests', '⌥6 – ⌥9'],
     ['Confirm a dialog', '⌘ Return'],
     ['New line in shared prompt', 'Shift Return'],
     ['Restore wallpaper view', 'Esc'],
@@ -235,7 +236,7 @@ function windowMenu(btn) {
 }
 // One place for every shortcut shown in menus, Command-K and the shortcut list.
 const keyHint = {
-  split: '⌥0', claude: '⌥1', codex: '⌥2', activity: '⌥3', floor: '⌥4', next: '⌥5',
+  split: '⌥0', claude: '⌥1', codex: '⌥2', activity: '⌥3', floor: '⌥4', next: '⌥5', notes: '⌥6', tasks: '⌥7', prompts: '⌥8', pulls: '⌥9',
   ...(mac ? { station: '⌘1', jarvis: '⌘2', health: '⌘3', markets: '⌘4', creator: '⌘5', task: '⌘N', prompt: '⌘L', settings: '⌘,' } : {}),
 };
 // The last things opened here, by id. Kept in memory only.
@@ -261,7 +262,7 @@ function paletteRows() {
     row('new-task', 'New task', () => taskDialog(), 'plus', keyHint.task || 'Jarvis', 'add todo reminder', 'Actions'),
     row('brief', 'Daily brief', showPriorities, 'sun', 'Jarvis', 'today morning priorities', 'Actions'),
     row('pair', 'Pair agents', () => pairAgents(), 'swap', 'Coding Station', 'both start', 'Actions'),
-    ...agents.map((k) => row('start-' + k, 'Start ' + names[k], () => launchDialog(proj(), [k]), k, proj().name, 'run launch new session', 'Actions')),
+    ...agents.filter((k) => !running(proj(), k)).map((k) => row('start-' + k, 'Start ' + names[k], () => launchDialog(proj(), [k]), k, proj().name, 'run launch new session', 'Actions')),
     ...(resumable().length ? [row('resume', 'Start last time’s agents', resumeDialog, 'play', 'Agents', 'resume continue', 'Actions')] : []),
     ...S.projects.map((p) => row('ws' + p.id, p.name, () => switchWorkspace(p.id), p.hue, p === proj() ? 'Current workspace' : 'Workspace', 'project repo')),
     row('station', 'Coding Station', () => goArea('station'), 'shell', keyHint.station || 'App', 'agents terminal'),
@@ -289,7 +290,7 @@ function paletteRows() {
     row('keys', 'Keyboard shortcuts', help, 'command', 'Help', 'windows'),
     row('shortcuts', 'App shortcuts', appShortcuts, 'grid', 'Help', 'dock icons'),
     ...S.plan.routines.map((r) => row('routine' + r.id, r.title, () => askJarvis('run ' + r.title), 'bolt', 'Routine')),
-    ...S.projects.flatMap((p) => p.prompts.map((d, i) => row('prompt' + p.id + (d.id || i), d.text, () => stageText(d.text, d.target, p), 'bookmark', 'Prompt'))),
+    ...S.projects.flatMap((p) => p.prompts.map((d) => row('prompt' + p.id + d.target + d.text, d.text, () => stageText(d.text, d.target, p), 'bookmark', 'Prompt'))),
   ].filter(Boolean);
 }
 // Before typing: what needs you, what runs, where you were, what's due, then actions and places.
@@ -342,15 +343,20 @@ function palette() {
     list.replaceChildren();
     i = 0;
     const typed = field.value.trim();
-    let heading = '';
+    let heading = '',
+      box = list;
     for (const r of typed ? paletteSearch(rows, typed, recentPicks) : paletteHome(rows)) {
-      if (!typed && r.group !== heading) list.append(make('div', { class: 'mhead', role: 'presentation' }, esc((heading = r.group))));
+      if (!typed && r.group !== heading) {
+        heading = r.group;
+        box = make('div', { role: 'group', 'aria-label': heading }, '<div class="mhead" aria-hidden="true">' + esc(heading) + '</div>');
+        list.append(box);
+      }
       const b = make(
         'button',
         { class: 'mitem', role: 'option', id: 'hit' + $$('button', list).length, tabindex: -1 },
         (typeof r.icon === 'number' ? chip(r.icon) : ico(r.icon)) +
           '<span class="trunc">' +
-          esc(r.text) +
+          esc(r.text.slice(0, 200)) +
           '</span><span class="cat">' +
           esc(r.cat) +
           '</span>'
@@ -360,7 +366,7 @@ function palette() {
         hideSheet();
         attempt(r.run);
       };
-      list.append(b);
+      box.append(b);
     }
     if (!list.childElementCount)
       list.innerHTML = '<div class="emptyState">' + ico('search') + '<h3>No results</h3><p>Try an app, a workspace or a task title.</p></div>';
@@ -458,7 +464,8 @@ function register() {
   $('#prompt').onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      attempt(composerSubmit);
+      // A Return still held from choosing a prompt or a button must not paste into agents.
+      if (!e.repeat) attempt(composerSubmit);
     }
   };
   $('#composer').onsubmit = (e) => {
@@ -493,7 +500,7 @@ function register() {
       if (e.isComposing || $('#sheet').open) return;
       if (
         e.key === 'Escape' &&
-        (menuButton || (commandCapture && !(commandCapture.wake && e.target.id === 'asktext' && lastReply)) || speaking || document.body.matches('.art-only,.drawer'))
+        (menuButton || (commandCapture && !(commandCapture.wake && e.target.id === 'asktext' && (lastReply || e.target.value))) || speaking || document.body.matches('.art-only,.drawer'))
       ) {
         closeMenu(true);
         hideArt();
@@ -537,7 +544,9 @@ function register() {
           return;
         }
       }
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-5]$/.test(e.code)) {
+      // Option 6 to 9 type symbols such as • in a text field, so they open tools only from elsewhere.
+      const typingText = e.target.matches?.('input, textarea') && !e.target.matches('.xterm-helper-textarea');
+      if (e.altKey && !e.metaKey && !e.ctrlKey && (typingText ? /^Digit[0-5]$/ : /^Digit[0-9]$/).test(e.code)) {
         e.preventDefault();
         e.stopPropagation();
         const key = Number(e.code.slice(-1));
@@ -545,7 +554,7 @@ function register() {
         if (S.area !== 'station') goArea('station');
         if (key === 0) arrange('split');
         else {
-          reveal(['claude', 'codex', 'activity', 'floor'][key - 1]);
+          reveal(['', 'claude', 'codex', 'activity', 'floor', '', 'notes', 'tasks', 'prompts', 'pulls'][key]);
           if (key === 4) floorFocus();
         }
       }
