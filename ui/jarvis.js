@@ -106,6 +106,13 @@ function brief() {
         '.'
     );
   const live = [...sessionMap.values()].filter((s) => s.live).length;
+  const waiting = floorQueue.length;
+  if (waiting)
+    bits.push(
+      (waiting === 1 ? '1 agent needs you: ' : waiting + ' agents need you, first ') +
+        deskName(floorQueue[0].key) +
+        '.'
+    );
   if (live) bits.push(live + ' terminal sessions running.');
   return bits.join('\n');
 }
@@ -439,33 +446,9 @@ function updateDeck() {
   $$('[data-t]', left).forEach((btn) => (btn.onclick = () => taskDialog(...items[Number(btn.dataset.t)])));
   on('.add-t', () => taskDialog(), left);
   on('.toPlan', showPlanner, left);
-  const active = [...sessionMap.values()].filter((s) => s.live);
-  const agentList = active.length ? active.slice(0, 3) : agents.map((k) => ({ k, p: proj() }));
+  // The Agents tile is drawn by assist.js (drawAgentTile) and kept current every tick.
   right.innerHTML =
-    '<article class="hudtile"><header>' +
-    ico('activity') +
-    'Agents' +
-    iconbtn('floor', 'Agent floor', 'agentsFloor') +
-    iconbtn('grid', 'All sessions', 'agentsAll') +
-    '</header>' +
-    agentList
-      .map(
-        ({ k, id, p, live }, i) =>
-          '<button class="hudrow" data-a="' +
-          i +
-          '">' +
-          ico(k) +
-          '<span>' +
-          names[k] +
-          (live ? '<small class="trunc">' + esc(p.name) + '</small>' : '') +
-          '</span>' +
-          (id
-            ? '<small data-status="' + id + '"></small>'
-            : '<small>' + (mac ? 'Idle' : 'Preview') + '</small>') +
-          '</button>'
-      )
-      .join('') +
-    '</article><article class="hudtile"><header>' +
+    '<article class="hudtile agentTile"></article><article class="hudtile"><header>' +
     ico('bolt') +
     'Quick actions</header>' +
     '<button class="hudrow" id="daily">' +
@@ -480,16 +463,7 @@ function updateDeck() {
     formatLeft(remaining) +
     '</small></button>' +
     '</article>';
-  on('.agentsAll', () => reveal('activity'), right);
-  on('.agentsFloor', () => reveal('floor'), right);
-  $$('[data-a]', right).forEach(
-    (btn) =>
-      (btn.onclick = () => {
-        const { p, k } = agentList[+btn.dataset.a];
-        switchWorkspace(p.id);
-        reveal(k);
-      })
-  );
+  drawAgentTile();
   on('#daily', showPriorities);
   on('#recap', () => askJarvis('Weekly review'));
   on('#focusRow', timerMenu);
@@ -521,6 +495,7 @@ const commandExamples = [
   'Start a 25 minute focus timer',
   'Agent status',
   'What needs me?',
+  'What did I miss?',
   'Open Codex in Jarv',
   'Start both agents in AINA',
   'Show the agent floor',
@@ -754,7 +729,10 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
           );
         break;
       case 'agents':
-        answer(activeBrief(), ['All sessions', () => reveal('activity')]);
+        answer(
+          activeBrief(),
+          floorQueue.length ? ['Open next desk', floorNext] : ['All sessions', () => reveal('activity')]
+        );
         break;
       case 'nextAgent': {
         if (!mac) {

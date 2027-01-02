@@ -679,6 +679,13 @@ function parseCommand(text, today = dayKey()) {
   if (/^(?:what's on (?:my )?calendar|next meeting|calendar|agenda)[.!?]?$/i.test(t)) return action('agenda');
   if (/^(?:where are my agents|who(?:'s| is) working|agent status|active agents)[.!?]?$/i.test(t))
     return action('agents');
+  // Catch-up after a night or a flight: the same roster, needs first, with clock times.
+  if (
+    /^(?:catch me up|what did i miss|what happened (?:overnight|last night|while i was (?:away|out|gone))|what did (?:my |the )?agents do(?: overnight| last night| while i was (?:away|out|gone))?)[.!?]?$/i.test(
+      t
+    )
+  )
+    return action('agents');
   if (/^(?:weekly review|progress report|review my week|how was my week)[.!?]?$/i.test(t))
     return action('review');
   if (/^(?:help|what can you do)[.!?]?$/i.test(t)) return action('help');

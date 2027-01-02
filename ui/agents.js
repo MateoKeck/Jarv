@@ -225,8 +225,10 @@ function drawComposer() {
     names[target] +
     '</span>' +
     ico('down');
+  // With the floor open, its inspector can show another workspace. Name the bar's target.
+  const where = p.visible.includes('floor') ? ' in ' + p.name : '';
   $('#prompt').placeholder = mac
-    ? 'Ask ' + (target === 'both' ? 'both agents' : names[target]) + '…'
+    ? 'Ask ' + (target === 'both' ? 'both agents' : names[target]) + where + '…'
     : small()
       ? 'Draft a prompt…'
       : 'Draft a prompt for ' + (target === 'both' ? 'both agents' : names[target]) + '…';
@@ -741,18 +743,23 @@ function terminalEvent(e) {
 }
 function activityText(s) {
   if (!s.live) return 'Ended' + (s.exit == null ? '' : ' · ' + s.exit);
+  // Minutes and seconds for the first hour, then "7h 2m" so an overnight run stays readable.
+  const up = Math.max(0, Math.floor((Date.now() - s.started) / 1000));
   return !s.last
     ? 'Starting'
     : (Date.now() - s.last < 2700 ? 'Output now' : 'Running') +
         ' · ' +
-        formatLeft(Math.max(0, Math.floor((Date.now() - s.started) / 1000)));
+        (up < 3600 ? formatLeft(up) : Floor.since(up * 1000));
 }
 function updateActivity() {
   for (const s of sessionMap.values()) {
-    $$('[data-status="' + s.id + '"]').forEach((el) => (el.textContent = activityText(s)));
-    // Window footers say whether the agent is working, quiet, or waiting on you.
+    // Window footers and All sessions say whether the agent is working, quiet, or needs you.
     const need = floorNeeds.get(s.p.id + ':' + s.k),
       live = need ? need.label : activityText(s);
+    $$('[data-status="' + s.id + '"]').forEach((el) => {
+      if (el.textContent !== live) el.textContent = live;
+      el.classList.toggle('need', !!need);
+    });
     $$('[data-foot="' + s.id + '"]').forEach((el) => {
       if (el.textContent !== live) el.textContent = live;
       el.classList.toggle('need', !!need);
@@ -763,18 +770,25 @@ function updateActivity() {
     }
   }
   attentionTick();
+  paintNeeds();
   if (proj()?.visible.includes('floor')) syncFloor();
 }
+// "Agent status" and "What did I miss?": needs first, then the rest, with clock times for
+// long waits. Timing and exit codes only.
 function activeBrief() {
-  const list = [...sessionMap.values()].filter((x) => x.live);
-  return list.length
-    ? list.map((s) => names[s.k] + ' in ' + s.p.name + ' · ' + activityText(s)).join('\n')
-    : mac
+  const rows = mac ? agentRoster() : [];
+  if (!rows.length)
+    return mac
       ? 'No terminals are running.'
       : 'The web preview has no live terminals. Use Coding Station on your Mac to run the agents.';
+  return Floor.digest(rows, deskName, (t) => displayTime(new Date(t)), Date.now()).join('\n');
 }
 function sessionView(el) {
-  const all = [...sessionMap.values()];
+  // The same order as the Jarvis tile: desks that need you first.
+  const order = agentRoster().map((r) => r.key);
+  const all = [...sessionMap.values()].sort(
+    (a, b) => order.indexOf(paneKey(a.p, a.k)) - order.indexOf(paneKey(b.p, b.k))
+  );
   el.innerHTML =
     '<div class="toolarea"><h2>All sessions</h2><p class="helptext">' +
     (all.length

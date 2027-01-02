@@ -201,6 +201,101 @@ function makeFloor() {
     };
   }
 
+  // ---- The queue across Jarv: sidebar counts, the Jarvis tile, the brief and catch-up.
+  // Output timing and exit codes only. Callers add agent and workspace names, never text
+  // from a terminal.
+  const groupRank = { working: 0, starting: 1, quiet: 2, ended: 3, failed: 3, idle: 4 };
+  // Every session, the attention queue first in queue order, then working, starting, quiet
+  // and ended sessions in the order they started, so a live list doesn't reshuffle.
+  function roster(entries, now = Date.now()) {
+    const needs = new Map(queue(entries, now).map((v, i) => [v.key, [i, v]]));
+    return entries
+      .filter(([, s]) => s)
+      .map(([key, s]) => {
+        const d = deskState(s, now),
+          [i, n] = needs.get(key) || [];
+        const ran = s.burst && s.last ? s.last - s.burst : 0;
+        return {
+          key,
+          state: d.state,
+          need: n ? n.need : '',
+          label: n ? n.label : d.label,
+          short: n ? n.label.split(' · ')[0] : d.short,
+          at: n ? n.at : (s.live ? s.last || s.started : s.stopped) || 0,
+          started: s.started || 0,
+          up: s.started ? (s.live ? now : s.stopped || now) - s.started : 0,
+          // The latest stretch of output, when it was long enough to be real work.
+          ran: ran >= minBurst ? ran : 0,
+          rank: n ? i : needs.size + groupRank[d.state],
+        };
+      })
+      .sort((a, b) => a.rank - b.rank || a.started - b.started || (a.key < b.key ? -1 : 1));
+  }
+  // How many desks need Mateo, in total and per workspace id.
+  function needCounts(q) {
+    const by = {};
+    for (const v of q) {
+      const pid = v.key.split(':')[0];
+      by[pid] = (by[pid] || 0) + 1;
+    }
+    return { total: q.length, by };
+  }
+  // What joined the queue after t, the moment Mateo stepped away.
+  const newSince = (q, t) => q.filter((v) => v.at > t);
+  function headline(rows) {
+    const need = rows.filter((r) => r.need).length,
+      live = rows.filter((r) => r.state !== 'ended' && r.state !== 'failed').length;
+    return (
+      (need ? need + (need === 1 ? ' agent needs you' : ' agents need you') : 'Nothing needs you') +
+      ' · ' +
+      live +
+      ' running'
+    );
+  }
+  // One catch-up line. clock(ms) formats a time of day: after half an hour, "quiet since
+  // 3:12 AM" reads better than "quiet 5h 12m".
+  function statusLine(row, clock, now = Date.now()) {
+    const long = now - row.at >= 1800000,
+      when = long ? ' at ' + clock(row.at) : ' · ' + since(now - row.at) + ' ago';
+    let text = row.label;
+    if (row.need === 'unread' && long) text = 'New output · quiet since ' + clock(row.at);
+    else if (row.need === 'failed' || row.need === 'ended')
+      text = row.label.replace(' · unread', '') + when + ' · unread';
+    else if (!row.need && (row.state === 'ended' || row.state === 'failed'))
+      text = row.label.replace(/^Ended/, 'Ended' + when);
+    else if (!row.need && row.state === 'quiet' && long) text = 'Quiet since ' + clock(row.at);
+    else if (!row.need && row.state === 'working' && row.up) text = 'Working · running ' + since(row.up);
+    return text + (row.ran >= 60000 && row.state !== 'working' ? ' · worked ' + since(row.ran) : '');
+  }
+  // The catch-up answer: each desk that needs Mateo on its own line, then the rest grouped by
+  // state so four running agents take one line. name(key) gives "Codex in Jarv".
+  function digest(rows, name, clock, now = Date.now(), max = 6) {
+    const line = (r) => name(r.key) + ' · ' + statusLine(r, clock, now),
+      needs = rows.filter((r) => r.need),
+      lines = [headline(rows), ...needs.slice(0, max).map(line)];
+    if (needs.length > max) lines.push('And ' + (needs.length - max) + ' more need you.');
+    for (const [title, states] of [
+      ['Working', ['working']],
+      ['Starting', ['starting']],
+      ['Quiet', ['quiet']],
+      ['Ended', ['ended', 'failed']],
+    ]) {
+      const list = rows.filter((r) => !r.need && states.includes(r.state));
+      if (list.length === 1) lines.push(line(list[0]));
+      else if (list.length)
+        lines.push(
+          title +
+            ' · ' +
+            list
+              .slice(0, 4)
+              .map((r) => name(r.key))
+              .join(', ') +
+            (list.length > 4 ? ' and ' + (list.length - 4) + ' more' : '')
+        );
+    }
+    return lines;
+  }
+
   return {
     quietAfter,
     order,
@@ -215,6 +310,12 @@ function makeFloor() {
     queue,
     neighbor,
     userInput,
+    roster,
+    needCounts,
+    newSince,
+    headline,
+    statusLine,
+    digest,
   };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeFloor;

@@ -2365,3 +2365,60 @@ select option {
 .prState.pending {
   color: #ffee93;
 }
+
+/* ---- Attention across Jarv (assist.js): sidebar counts, Jarvis Agents tile, All sessions.
+   New selectors only, so nothing above changes. Amber is the floor's "needs you" color. */
+#side .needCount {
+  flex: none;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  margin-left: auto;
+  padding: 0 0.32rem;
+  border-radius: 999px;
+  background: rgb(242 207 134 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(242 207 134 / 0.34);
+  color: var(--warn);
+  font: 600 var(--t-2xs) / 1.15rem var(--mono);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#side .needCount[hidden] {
+  display: none;
+}
+#side .pick .needCount {
+  margin-right: 0.2rem;
+}
+#side .tool-btn .needCount {
+  margin-right: 0.5rem;
+}
+#side .tool-btn .needCount + .count {
+  margin-left: 0.5rem;
+}
+.nested button.need {
+  color: var(--warn);
+}
+.nested button.need .dot {
+  background-color: var(--warn);
+  box-shadow: 0 0 0 2px rgb(242 207 134 / 0.2);
+}
+.hudtile .hudNeed {
+  min-height: 1.4rem;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  background: rgb(242 207 134 / 0.14);
+  box-shadow: inset 0 0 0 1px rgb(242 207 134 / 0.32);
+  color: var(--warn);
+  font: inherit;
+  letter-spacing: 0.06em;
+}
+.hudrow [data-desk] {
+  max-width: 6.5rem;
+  font-size: 0.75rem;
+  text-align: right;
+  white-space: normal;
+  color: var(--soft);
+}
+.hudrow.need [data-desk],
+.activity-tile [data-status].need {
+  color: var(--warn);
+}

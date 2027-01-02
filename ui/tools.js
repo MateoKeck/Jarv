@@ -348,7 +348,7 @@ function tick() {
     remaining = Math.max(0, Math.ceil((timerEnd - now.getTime()) / 1000));
     if (!remaining) {
       timerEnd = 0;
-      toast('Focus session complete.', 8500);
+      toast('Focus session complete.' + agentsWaiting(), 8500);
     }
   }
   const time = formatLeft(remaining);

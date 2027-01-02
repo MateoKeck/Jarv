@@ -166,6 +166,10 @@ function nav() {
         esc(x.name) +
         '</span>' +
         (x !== p && projectBusy(x) ? '<span class="dot" title="Running session"></span>' : '') +
+        // Desks in this workspace that need Mateo. paintNeeds fills it in place.
+        '<span class="needCount" data-need="' +
+        x.id +
+        '" hidden></span>' +
         '</button>' +
         iconbtn('more', 'Options for ' + x.name)
     );
@@ -185,6 +189,7 @@ function nav() {
         {
           class: (live ? 'live ' : '') + (visible ? 'on' : 'faint'),
           title: (visible ? 'Focus ' : 'Show ') + names[k],
+          'data-desk': paneKey(p, k),
         },
         ico(k) +
           '<span>' +
@@ -217,12 +222,14 @@ function nav() {
         '<span class="label">' +
         names[k] +
         '</span>' +
+        (k === 'floor' ? '<span class="needCount" data-need="floor" hidden></span>' : '') +
         (counts[k] ? '<span class="count">' + counts[k] + '</span>' : '')
     );
     b.onclick = () => reveal(k);
     toolBox.append(b);
   }
   $('#expand .trunc').textContent = p.name;
+  paintNeeds(true);
 }
 function titleLabel(p, k) {
   return agents.includes(k)

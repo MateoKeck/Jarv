@@ -172,6 +172,7 @@ function collectBrief() {
         .filter(Boolean)
         .join(' · ');
   report('pulls', 'GitHub', github, repoOptions);
+  briefAgents(add, report);
 
   let movement = 'Hidden · Show exercise progress';
   if (S.briefHealth) {
@@ -392,7 +393,7 @@ function drawBrief() {
   hook('rank', () =>
     sheet(
       'What gets priority?',
-      '<p>The next three actions come from local rules. Meetings, timed tasks and posting reminders within 30 minutes lead, followed by failed checks, conflicts or requested changes, overdue work and today’s plans. Exercise, habits and undated tasks come last.</p>' +
+      '<p>The next three actions come from local rules. Meetings, timed tasks and posting reminders within 30 minutes lead, followed by failed checks or agent exits, conflicts, requested changes or an unsent paste, overdue work, then agents with new output and today’s plans. Exercise, habits and undated tasks come last.</p>' +
         '<p>Use Skip to see an alternative until tomorrow or until you reopen the app. Missing readings are excluded. The Operator prepares changes for your approval.</p>',
       [done]
     )
