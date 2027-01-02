@@ -378,6 +378,10 @@ function renderAssist() {
     if (commandCapture) stopCapture();
     syncStarters();
   };
+  // A Return held down elsewhere (the commands sheet, a reply button) must not run the draft.
+  $('#asktext').onkeydown = (e) => {
+    if (e.key === 'Enter' && (imeEnter(e) || (e.repeat && enterFrom !== e.target))) e.preventDefault();
+  };
   $('#askbar').onsubmit = (e) => {
     e.preventDefault();
     if (!assistantDraft.trim()) return showCommands();
@@ -583,7 +587,6 @@ const commandGroups = [
   ['Health', 'pulse', ['How did I sleep?', 'How many steps did I take yesterday?']],
   ['Creator and Daybook', 'creator', ['Open Creator Studio', 'Ask Daybook to prepare a meeting brief']],
 ];
-const commandExamples = commandGroups.flatMap(([, , list]) => list);
 function showCommands() {
   const b = sheet(
     'Ask Jarvis',
@@ -605,7 +608,7 @@ function showCommands() {
   for (const [title, sym, items] of commandGroups) {
     const group = make('section', { class: 'cmdGroup' }, '<h4>' + ico(sym) + esc(title) + '</h4>');
     for (const ex of items) {
-      const btn = make('button', { class: 'mitem', 'data-text': ex.toLowerCase() }, esc(ex));
+      const btn = onRelease(make('button', { class: 'mitem', 'data-text': ex.toLowerCase() }, esc(ex)));
       btn.onclick = () => draftQuestion(ex);
       group.append(btn);
     }
@@ -624,19 +627,32 @@ function showCommands() {
     }
     $('.cmdNone', b).hidden = !!visible().length;
   };
+  // Return drafts on release, like the palette, so a held key can't go on to run the draft.
+  let armed = false;
+  const pick = () => {
+    const first = visible()[0];
+    if (first) first.click();
+    else if (filter.value.trim()) draftQuestion(filter.value.trim());
+  };
   filter.onkeydown = (e) => {
-    if (e.isComposing) return;
+    if (imeEnter(e)) return;
     if (e.key === 'ArrowDown' && visible().length) {
       e.preventDefault();
       visible()[0].focus();
     }
     if (e.key === 'Enter') {
       e.preventDefault();
-      const first = visible()[0];
-      if (first) first.click();
-      else if (filter.value.trim()) draftQuestion(filter.value.trim());
+      if (e.repeat) return;
+      if (e.metaKey) return pick();
+      armed = true;
     }
   };
+  filter.onkeyup = (e) => {
+    if (e.key !== 'Enter' || !armed) return;
+    armed = false;
+    pick();
+  };
+  filter.onblur = () => (armed = false);
   list.onkeydown = (e) => {
     if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
     const all = visible(),
@@ -742,9 +758,8 @@ function renderReply() {
     $('.replyWait span', body).textContent = reply;
   } else replyBlocks(body, reply);
   if (tag) $('.replyTag', e).innerHTML = ico(/daybook/i.test(tag) ? 'studio' : 'atom') + esc(tag);
-  if (button) {
-    on('.act', button[1], e).textContent = button[0];
-  }
+  // The reply's action can draft or open something; it acts on release, like menu items.
+  if (button) onRelease(on('.act', button[1], e)).textContent = button[0];
   on('.splitrow button', eraseReply, e);
   on('.copyAnswer', () => copy(reply), e);
   on(

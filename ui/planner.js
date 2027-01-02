@@ -43,12 +43,9 @@ function dueLabel(t, dayless = false) {
   if (!t.due) return '';
   const late = !t.done && t.due < dayKey();
   const day = dayless ? '' : relDay(t.due);
-  return (
-    (late ? 'Overdue · ' : '') +
-    day +
-    (t.time ? (day ? ' at ' : '') + taskClock(t) : '') +
-    (t.minutes ? ' · ' + t.minutes + ' min' : '')
-  );
+  // Built from parts so a task with minutes but no day or time never starts with a separator.
+  const when = day ? day + (t.time ? ' at ' + taskClock(t) : '') : t.time ? taskClock(t) : '';
+  return [late && 'Overdue', when, t.minutes && t.minutes + ' min'].filter(Boolean).join(' · ');
 }
 function planChanged() {
   save();
@@ -461,13 +458,8 @@ function dashboardCard(label, icon, cls, plusLabel) {
 function cardCount(card, text) {
   if (text) $('.cardtop h3', card).append(make('small', { class: 'cardCount' }, esc(text)));
 }
-function emptyLine(parent, msg, action, text) {
+function emptyLine(parent, msg) {
   parent.append(make('p', { class: 'helptext empty' }, esc(msg)));
-  if (action) {
-    const button = make('button', { class: 'secondary' }, ico('plus') + esc(text));
-    button.onclick = action;
-    parent.append(button);
-  }
 }
 // One empty state for Planner and Memory cards: badge, a short title, one line, next steps.
 function emptyState(parent, icon, title, text, actions = []) {
@@ -679,7 +671,9 @@ function renderPlanner(root) {
   journalView(journal, plan, select, () => renderPlanner(root));
   if (focusKey) {
     const key = CSS.escape(focusKey);
-    $('[data-focus="' + key + '"], #' + key, root)?.focus({ preventScroll: true });
+    const target = $('[data-focus="' + key + '"], #' + key, root);
+    // Today disables itself once you're on today; keep the keyboard in the date controls.
+    (target?.disabled ? $('button[aria-label="Next week"]', root) : target)?.focus({ preventScroll: true });
   }
 }
 
@@ -984,6 +978,8 @@ function dateChanged(was, now) {
   if (S.area === 'health') renderHealth();
   if (studio.day === was) studio.day = now;
   if (S.area === 'creator' && !studio.post && $('.postCalendar')) drawQueue($('.postCalendar'));
+  // Station task and pull windows show relative days ("Today", "Overdue").
+  for (const p of S.projects) for (const k of ['tasks', 'pulls']) if (getPane(p, k)) fillPane(p, k);
   refreshAssist();
 }
 async function syncAlerts() {

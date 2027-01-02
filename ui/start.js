@@ -228,11 +228,18 @@ function appMenu(btn) {
   ]);
 }
 // Window rows: a check for windows on screen, Live for running sessions, and the Option shortcut.
-const windowKeys = { claude: '⌥ 1', codex: '⌥ 2', activity: '⌥ 3', floor: '⌥ 4' };
+const optKey = () => (systemMac ? '⌥' : 'Alt'),
+  shiftKey = () => (systemMac ? '⇧' : 'Shift');
+const windowKeys = () => ({
+  claude: optKey() + ' 1',
+  codex: optKey() + ' 2',
+  activity: optKey() + ' 3',
+  floor: optKey() + ' 4',
+});
 function openItems() {
   return presented.map((k) => {
     const state = running(proj(), k) ? 'live' : proj().visible.includes(k) ? 'on' : '';
-    return [names[k], () => reveal(k), k, windowKeys[k] || '', state ? 'mitem-' + state : ''];
+    return [names[k], () => reveal(k), k, windowKeys()[k] || '', state ? 'mitem-' + state : ''];
   });
 }
 const sidebarHidden = () => (drawer() ? !document.body.classList.contains('drawer') : S.fold);
@@ -269,8 +276,8 @@ function workspaceMenu(btn) {
     [folders[p.id] ? 'Change folder…' : 'Choose folder…', () => chooseFolder(p), 'folder'],
     ...(mac && folders[p.id] ? [['Show in Finder', () => api('finder', { project: p.id }), 'folder']] : []),
     null,
-    ['Next workspace', S.projects.length > 1 ? step(1) : null, 'next', mod + ' ⇧ ]'],
-    ['Previous workspace', S.projects.length > 1 ? step(-1) : null, 'prev', mod + ' ⇧ ['],
+    ['Next workspace', S.projects.length > 1 ? step(1) : null, 'next', mod + ' ' + shiftKey() + ' ]'],
+    ['Previous workspace', S.projects.length > 1 ? step(-1) : null, 'prev', mod + ' ' + shiftKey() + ' ['],
     null,
     'Workspaces',
     ...S.projects.map((x) => [x.name, () => switchWorkspace(x.id), x.hue, S.current === x.id ? '✓' : '']),
@@ -318,7 +325,7 @@ function palette() {
     'Find in Jarv',
     '<div class="findRow">' +
       ico('search') +
-      '<input autofocus id="find" type="search" aria-label="Find commands" aria-controls="paletteList" autocomplete="off" spellcheck="false" placeholder="Search apps, workspaces, windows, tasks and prompts">' +
+      '<input autofocus id="find" type="search" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-label="Find commands" aria-controls="paletteList" autocomplete="off" spellcheck="false" placeholder="Search apps, workspaces, windows, tasks and prompts">' +
       '<button type="button" class="escKey" aria-label="Close search" title="Close (Esc)"><kbd class="cap">esc</kbd></button></div>' +
       '<div id="paletteList" role="listbox" aria-label="Results"></div>' +
       '<div class="paletteHints" aria-hidden="true">' +
@@ -342,15 +349,22 @@ function palette() {
   let i = 0;
   const highlightChoice = (scroll = true) => {
     $$('button', list).forEach((x, index) => {
+      x.id ||= 'paletteOption' + index;
       x.classList.toggle('cur', index === i);
       x.setAttribute('aria-selected', String(index === i));
     });
+    // Screen readers follow the highlight while focus stays in the field.
+    const cur = list.children[i];
+    if (cur) field.setAttribute('aria-activedescendant', cur.id);
+    else field.removeAttribute('aria-activedescendant');
     if (scroll) list.children[i]?.scrollIntoView({ block: 'nearest' });
   };
   // Bold the words that matched. Every piece of text is escaped on its own.
   const marked = (text, query) => {
     const lower = text.toLowerCase(),
       spans = [];
+    // A few characters lower-case to more code units; skip bolding rather than bold the wrong text.
+    if (lower.length !== text.length) return esc(text);
     for (const word of query.toLowerCase().trim().split(/\s+/).filter(Boolean)) {
       const at = lower.indexOf(word);
       if (at >= 0) spans.push([at, at + word.length]);
@@ -423,7 +437,7 @@ function palette() {
   field.onblur = () => (armed = false);
   field.onkeydown = (e) => {
     const choices = $$('button', list);
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (e.key === 'Enter' && !imeEnter(e)) {
       e.preventDefault();
       if (!e.repeat) armed = true;
     }
@@ -503,7 +517,7 @@ function register() {
     save();
   };
   $('#prompt').onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    if (e.key === 'Enter' && !e.shiftKey && !imeEnter(e)) {
       e.preventDefault();
       // A Return held down elsewhere that moved focus here must not paste the draft.
       if (e.repeat && enterFrom !== e.target) return;

@@ -412,15 +412,20 @@ function textDialog(title, label, start, max, action, long = false, confirm = 'S
   );
   if (!long) enterSubmit($('input', body));
 }
+// WebKit sends the Return that confirms an IME candidate after compositionend, marked only by
+// keyCode 229. That Return picks the candidate and must not submit anything.
+const imeEnter = (e) => e.isComposing || e.keyCode === 229;
 // Return in a dialog field submits when the key is released, so holding it can't repeat into
-// whatever takes focus after the dialog closes.
+// whatever takes focus after the dialog closes. macOS sends no keyup for a key released while
+// Command is held, so Command-Return acts on the first keydown instead.
 function enterSubmit(field) {
   let armed = false;
   field.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.isComposing) {
-      e.preventDefault();
-      if (!e.repeat) armed = true;
-    }
+    if (e.key !== 'Enter' || imeEnter(e)) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (e.metaKey) return void $('.sheetButtons .primary')?.click();
+    armed = true;
   };
   field.onkeyup = (e) => {
     if (e.key !== 'Enter' || !armed) return;
@@ -435,9 +440,11 @@ function enterSubmit(field) {
 function onRelease(btn) {
   let armed = false;
   btn.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.isComposing) return;
+    if (e.key !== 'Enter' || imeEnter(e)) return;
     e.preventDefault();
-    if (!e.repeat) armed = true;
+    if (e.repeat) return;
+    if (e.metaKey) return void btn.click();
+    armed = true;
   });
   btn.addEventListener('keyup', (e) => {
     if (e.key !== 'Enter' || !armed) return;

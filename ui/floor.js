@@ -794,11 +794,12 @@ function watching(s) {
   if (document.hidden || !document.hasFocus() || S.area !== 'station') return false;
   // Wallpaper view hides every window.
   if (document.body.classList.contains('art-only')) return false;
-  // An open floor covers the windows behind it, even with Notes or another tool in front
-  // of it. Only the desk in its inspector counts, and only while the floor is in front.
-  const here = proj();
-  if (here.visible.includes('floor') && !here.min.includes('floor'))
-    return front(here) === 'floor' && floorPick === s.p.id + ':' + s.k;
+  // An open floor covers the windows behind it, even with Notes or another tool in front of it.
+  // In front, it shows one desk in its inspector; windows stacked above it stay in view.
+  const here = proj(),
+    floorOpen = here.visible.includes('floor') && !here.min.includes('floor');
+  if (floorOpen && front(here) === 'floor') return floorPick === s.p.id + ':' + s.k;
+  if (floorOpen && s.p === here && here.visible.indexOf(s.k) < here.visible.indexOf('floor')) return false;
   const p = s.p;
   if (p !== proj()) return false;
   const pane = getPane(p, s.k);

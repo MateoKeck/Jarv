@@ -2300,7 +2300,7 @@ select option {
 /* Fields in dialogs and tool windows: a sunk well with a soft focus ring, no white outline.
    :where() keeps dialog rules at class weight so an app's own field rules (search icons) still win. */
 :where(#sheet) :is(.edit, .select),
-.win.toolbox :is(.edit, .select) {
+.win.toolbox:not(.floor) :is(.edit, .select) {
   background-color: var(--sunk);
   border: 1px solid rgb(255 255 255 / 0.12);
   border-radius: var(--r-sm);
@@ -2311,17 +2311,17 @@ select option {
     box-shadow 0.13s;
 }
 :where(#sheet) :is(.edit, .select):hover,
-.win.toolbox :is(.edit, .select):hover {
+.win.toolbox:not(.floor) :is(.edit, .select):hover {
   border-color: rgb(255 255 255 / 0.18);
 }
 :where(#sheet) :is(.edit, .select):focus,
-.win.toolbox :is(.edit, .select):focus {
+.win.toolbox:not(.floor) :is(.edit, .select):focus {
   border-color: rgb(255 255 255 / 0.34);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--app) 12%, transparent);
   outline: none;
 }
 :where(#sheet) select.select,
-.win.toolbox select.select {
+.win.toolbox:not(.floor) select.select {
   min-height: 2.375rem;
   padding-right: 2rem;
 }
@@ -2333,13 +2333,14 @@ select option {
 }
 /* Checkboxes in dialogs and tool windows take the app accent. */
 :where(#sheet) input[type='checkbox'],
-.win.toolbox input[type='checkbox'] {
+.win.toolbox:not(.floor) input[type='checkbox'] {
   -webkit-appearance: none;
   appearance: none;
   flex: none;
   width: 1rem;
   height: 1rem;
-  margin: 0;
+  /* A gap before the label text, for plain labels outside .choiceRow. */
+  margin: 0 0.5rem 0 0;
   border-radius: 4px;
   border: 1.5px solid rgb(255 255 255 / 0.38);
   background: rgb(0 0 0 / 0.15) center / 0.75rem no-repeat;
@@ -2348,11 +2349,11 @@ select option {
     border-color 0.13s;
 }
 :where(#sheet) input[type='checkbox']:hover,
-.win.toolbox input[type='checkbox']:hover {
+.win.toolbox:not(.floor) input[type='checkbox']:hover {
   border-color: rgb(255 255 255 / 0.6);
 }
 :where(#sheet) input[type='checkbox']:checked,
-.win.toolbox input[type='checkbox']:checked {
+.win.toolbox:not(.floor) input[type='checkbox']:checked {
   border-color: var(--app);
   background-color: var(--app);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6l4.6-5.1' fill='none' stroke='%231d1b20' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -2546,6 +2547,9 @@ select option {
   font-size: var(--t-body);
   color: var(--soft);
   cursor: pointer;
+}
+.sheetBody .choiceRow input[type='checkbox'] {
+  margin: 0;
 }
 .sheetBody .choiceRow .chip {
   align-self: flex-start;
