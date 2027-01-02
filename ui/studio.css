@@ -2317,6 +2317,11 @@ select option {
   right: var(--inset);
   width: min(21rem, calc(100vw - 2rem));
 }
+/* Most pages have buttons at the top right, so the card waits at the bottom. */
+body:not([data-scene='station'], [data-scene='command']) #agentNotices { top: auto; bottom: var(--inset); }
+@media (max-width: 1180px) {
+  body:not([data-scene='station'], [data-scene='command']) #agentNotices { bottom: calc(var(--inset) + 4rem); }
+}
 body[data-scene='station'] #agentNotices.inRow { top: var(--rowTop); right: var(--rowRight); width: auto; max-width: 29rem; transform: translateY(-50%); }
 body[data-scene='station'] .inRow .agentCard { padding: 0.3rem 0.35rem 0.3rem 0.8rem; border-radius: 1rem; }
 body[data-scene='station'] .inRow .agentCard > div { display: flex; align-items: baseline; gap: 0.55rem; }

@@ -103,7 +103,7 @@ Reminders open a task draft. Check the suggested local date and time, then save 
 
 **Daily brief** ranks up to three actions from upcoming events, tasks, local posting reminders and linked PRs. A missed posting reminder stays available until you clear the plan or mark it posted. Open the draft to see its content. You can opt in to exercise progress and select individual market events to include. **Find time** looks for three openings between 8 am and 8 pm over the next three days, starting today. To narrow the search, request today, tomorrow or a weekday, or pick a single day in the coming week. It checks timed tasks, planned posts and, when connected, Apple Calendar events. A post or a timed task without a duration reserves 15 minutes. Choose a suggestion, review the task and save. The resulting block lives in your Jarv planner.
 
-**Planner** has dated tasks, linked goals, habit check-ins, energy, journal entries and a weekly report. **Memory** lets you search what you saved and name a command as a routine. You can export Markdown for Obsidian or a routine as `SKILL.md`. No vault access is required. **Example week** and **Example data** are separate from your saved records.
+**Planner** has dated tasks, linked goals, habit check-ins with streaks, a note of what's due after this week, energy, journal entries and a weekly report. **Memory** lets you search what you saved and name a command as a routine. You can export Markdown for Obsidian or a routine as `SKILL.md`. No vault access is required. **Example week** and **Example data** are separate from your saved records.
 
 In **Connections** and **Settings**, enable only what you want. Voice and alerts are under Settings.
 

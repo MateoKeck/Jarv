@@ -123,7 +123,7 @@ function collectBrief() {
     'Calendar',
     calendarOn
       ? events.length +
-          ' events left · ' +
+          (events.length === 1 ? ' event left · ' : ' events left · ') +
           (agenda.length >= 300 ? 'Partial' : displayTime(new Date(calendarReadAt)))
       : 'Unavailable · ' + (mac ? 'Connect Calendar' : 'Mac only'),
     () =>

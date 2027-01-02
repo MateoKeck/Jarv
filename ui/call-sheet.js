@@ -158,11 +158,9 @@ function callPage(root, state) {
     '<aside class="panel marketChart"><h2>Relative to SPY</h2><p class="subtext">' +
     esc(desc) +
     '</p>' +
-    '<p class="helptext">' +
-    ranked.length +
-    ' of ' +
-    n +
-    ' tickers share both SPY dates and its source. Differences are in percentage points.</p>' +
+    (ranked.length
+      ? '<p class="helptext">' + ranked.length + ' of ' + n + ' tickers share both SPY dates and its source. Differences are in percentage points.</p>'
+      : '') +
     '<div class="relativeRows"></div></aside>';
   const notes = $('#deskNotes', root);
   notes.readOnly = simulated;

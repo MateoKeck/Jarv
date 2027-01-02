@@ -2104,6 +2104,11 @@ body[data-scene='command'] #announcement { top: 8rem; bottom: auto; }
 
 /* Larger app text: keep the agent's output, and nothing under the ask bar or past a card edge. */
 .largeText .inspFacts { display: none; }
+/* Side cards and a long answer stop above the ask bar in low windows. */
+@media (max-height: 800px) {
+  .largeText .hudpane { max-height: 51%; }
+  .largeText .has-reply #answer { max-height: 46%; }
+}
 .largeText .inspTail { min-height: 4.6rem; }
 .largeText .instruct textarea { min-height: 2.6rem; height: 2.6rem; }
 .largeText #deck[data-state='ready'] #coreStatus { visibility: hidden; }
