@@ -1109,6 +1109,8 @@
 }
 .tag .plate {
   pointer-events: auto;
+  /* Lifted off the floor plane, which would otherwise clip its ring and bottom corners. */
+  bottom: 5px;
 }
 .plate {
   position: absolute;
@@ -1386,7 +1388,7 @@
   height: 63%;
   /* Props are measured in em, set from the view's height, so on a short window they stay
      below the front row's name tags. */
-  font-size: 0.66cqh;
+  font-size: clamp(0.6px, 0.66cqh, 1.05px);
   border-radius: 50% 50% 0 0 / 22px 22px 0 0;
   background:
     linear-gradient(180deg, #a57a5b 0 2px, #6e4e3c 2px 6px, transparent 6px),
@@ -2069,12 +2071,12 @@
   color: var(--text);
   background: var(--fill-2);
 }
-.inspFoot .startStop:not(.lead):hover {
+.inspector[data-live='live'] .inspFoot .startStop:hover {
   color: #ffb4a6;
   background: rgb(255 125 112 / 0.1);
 }
 /* Starting again is the main action when there is no instruction box. */
-.inspFoot .startStop.lead {
+.inspFoot .startStop.main {
   padding: 0 0.75rem;
   font-weight: 700;
   color: var(--text);
@@ -2083,97 +2085,97 @@
 }
 /* Short windows: tighter spacing and a smaller draft box, so recent output stays visible;
    the panel scrolls for the rest. */
-@media (max-height: 800px) {
-  .inspHead {
-    padding-block: 0.5rem 0.4375rem;
-  }
-  .inspAvatar {
-    width: 2rem;
-    height: 2rem;
-  }
-  .inspStatus {
-    gap: 0.5rem;
-    padding-bottom: 0.5625rem;
-  }
-  .inspState {
-    min-height: 1.75rem;
-  }
-  /* Facts collapse to one line: "Editor · 12s · jarv". */
-  .inspFacts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.375rem;
-  }
-  .inspFacts div,
-  .inspFacts div:first-child,
-  .inspFacts div + div {
-    display: flex;
-    min-width: 0;
-    padding: 0 0 0 0.125rem;
-    border: 0;
-  }
-  .inspFacts dt {
-    display: none;
-  }
-  .inspFacts dd {
-    margin: 0;
-    font-size: var(--t-sm);
-    color: var(--soft);
-  }
-  .inspFacts div + div dd::before {
-    content: '·';
-    margin-right: 0.375rem;
-    color: var(--mute);
-  }
-  .inspScroll {
-    min-height: 6.5rem;
-    padding-block: 0.625rem;
-    gap: 0.5rem;
-  }
-  .inspScroll > .inspTail {
-    min-height: 3.5rem;
-  }
-  /* The instruction box and both steps stay in view above the footer; what is above
-     them scrolls. */
-  .instruct {
-    position: sticky;
-    z-index: 1;
-    bottom: 2.5625rem;
-    padding-block: 0.5rem 0.625rem;
-    background: #161318;
-  }
-  .instruct textarea {
-    min-height: 2.75rem;
-    height: 2.75rem;
-  }
-  /* Step two moves up beside Paste, after a divider, so both stay in view. */
-  .instruct {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-  .instruct > .field,
-  .instruct > .instructHelp {
-    grid-column: 1 / -1;
-  }
-  .instructBar {
-    grid-row: 2;
-    grid-column: 1;
-  }
-  .returnRow,
-  .returnRow.pending {
-    grid-row: 2;
-    grid-column: 2;
-    margin: 0.5rem 0 0.375rem 0.5rem;
-    padding: 0 0 0 0.5rem;
-    border-radius: 0;
-    background: none;
-    box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.12);
-  }
-  .returnText {
-    display: none;
-  }
+/* Short inspector panels (set from JS by the panel's own height, not the screen's). */
+.inspector.compact .inspHead {
+  padding-block: 0.5rem 0.4375rem;
 }
+.inspector.compact .inspAvatar {
+  width: 2rem;
+  height: 2rem;
+}
+.inspector.compact .inspStatus {
+  gap: 0.5rem;
+  padding-bottom: 0.5625rem;
+}
+.inspector.compact .inspState {
+  min-height: 1.75rem;
+}
+/* Facts collapse to one line: "Editor · 12s · jarv". */
+.inspector.compact .inspFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.inspector.compact .inspFacts div,
+.inspector.compact .inspFacts div:first-child,
+.inspector.compact .inspFacts div + div {
+  display: flex;
+  min-width: 0;
+  padding: 0 0 0 0.125rem;
+  border: 0;
+}
+.inspector.compact .inspFacts dt {
+  display: none;
+}
+.inspector.compact .inspFacts dd {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--soft);
+}
+.inspector.compact .inspFacts div + div dd::before {
+  content: '·';
+  margin-right: 0.375rem;
+  color: var(--mute);
+}
+.inspector.compact .inspScroll {
+  min-height: 6.5rem;
+  padding-block: 0.625rem;
+  gap: 0.5rem;
+}
+.inspector.compact .inspScroll > .inspTail {
+  min-height: 3.5rem;
+}
+/* The instruction box and both steps stay in view above the footer; what is above
+     them scrolls. */
+.inspector.compact .instruct {
+  position: sticky;
+  z-index: 1;
+  bottom: 2.5625rem;
+  padding-block: 0.5rem 0.625rem;
+  background: #161318;
+}
+.inspector.compact .instruct textarea {
+  min-height: 2.75rem;
+  height: 2.75rem;
+}
+/* Step two moves up beside Paste, after a divider, so both stay in view. */
+.inspector.compact .instruct {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.inspector.compact .instruct > .field,
+.inspector.compact .instruct > .instructHelp {
+  grid-column: 1 / -1;
+}
+.inspector.compact .instructBar {
+  grid-row: 2;
+  grid-column: 1;
+}
+.inspector.compact .returnRow,
+.inspector.compact .returnRow.pending {
+  grid-row: 2;
+  grid-column: 2;
+  margin: 0.5rem 0 0.375rem 0.5rem;
+  padding: 0 0 0 0.5rem;
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.12);
+}
+.inspector.compact .returnText {
+  display: none;
+}
+
 @container (max-width: 760px) {
   .floorBody {
     flex-direction: column;

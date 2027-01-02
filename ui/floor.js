@@ -438,7 +438,7 @@ function fitRoom(app) {
         ? glass.bottom - glass.height * 0.62
         : Math.min(glass.top, plane.getBoundingClientRect().top);
     if (!rects.length) box.bottom = plane.getBoundingClientRect().bottom;
-    shift = ((box.left + box.right) / 2 - (v.left + w / 2)) / scale;
+    shift = rects.length ? ((box.left + box.right) / 2 - (v.left + w / 2)) / scale : 0;
     bottom = Math.round(bottom + box.bottom - line);
     scale = clamp(
       scale *
@@ -449,6 +449,27 @@ function fitRoom(app) {
       0.3,
       1.1
     );
+  }
+  // The boss figure and the mug beside him must not cover a front-row tag. Nudge the floor right,
+  // or up when there is no room to the right.
+  const parts = [...$$('.bossMe i', app), ...$$('.bossDesk .mug', app)]
+    .map((e) => e.getBoundingClientRect())
+    .filter((r) => r.width && r.height);
+  // A nudge can change which tag is nearest, so check again after each move.
+  for (let pass = 0; pass < 3 && parts.length && tags.length; pass++) {
+    room.style.bottom = bottom + 'px';
+    room.style.transform = 'translate(' + (-shift * scale).toFixed(1) + 'px,0) scale(' + scale + ')';
+    // Measure the tags at the size they will have at this scale.
+    tagSize(app, scale);
+    const hits = [];
+    for (const t of tags.map((e) => e.getBoundingClientRect()))
+      for (const m of parts)
+        if (t.left < m.right && t.right > m.left && t.bottom > m.top && t.top < m.bottom) hits.push([t, m]);
+    if (!hits.length) break;
+    const over = Math.max(...hits.map(([t, m]) => m.right - t.left)) + 6,
+      right = Math.max(...[...rugs, ...tags].map((e) => e.getBoundingClientRect().right));
+    if (right + over <= v.right - 4) shift -= over / scale;
+    else bottom += Math.round(Math.max(...hits.map(([t, m]) => t.bottom - m.top)) + 6);
   }
   room.style.bottom = bottom + 'px';
   app.dataset.scale = scale.toFixed(3);
@@ -472,16 +493,25 @@ function zoomRoom(app) {
     // Wide pods are framed as three desks around the chosen one.
     const xs = row.desks.map((d) => d.x),
       pod = Math.min(Math.max(...xs) - Math.min(...xs), 400) + 224;
-    const most = Math.max(fit * 1.6, Math.min(fit * 2.6, 1.2));
-    scale = clamp(($('.floorView', app).clientWidth * 0.82) / pod, fit * 1.6, most);
+    const most = Math.max(fit * 1.6, Math.min(fit * 2.6, 1.2)),
+      podFit = ($('.floorView', app).clientWidth * 0.82) / pod;
+    // Never zoom in past what frames the chosen pod, even on a sparse floor.
+    scale = clamp(podFit, Math.min(fit * 1.6, podFit), most);
     drop = Math.round(Math.max(0, parseFloat(room.style.bottom) || 0) * 0.75);
     // The camera centers the chosen desk itself.
     dx = 0;
   }
   room.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + drop + 'px) scale(' + scale.toFixed(3) + ')';
+  // frameDesk reads the camera from here rather than parsing the transform string.
+  app.dataset.zoom = scale.toFixed(3);
+  app.dataset.drop = String(drop);
+  tagSize(app, scale);
+}
+// Tags and signs grow as the room shrinks. Crowded tags drop the agent icon for a colored
+// edge, so the name keeps its size.
+function tagSize(app, scale) {
   const boost = floorBoost(scale);
   app.style.setProperty('--boost', boost.toFixed(3));
-  // Crowded tags drop the agent icon for a colored edge, so the name keeps its size.
   app.classList.toggle('packed', 136 * boost > Number($('.plane', app).dataset.pitch || 200) - 14);
 }
 function placeCamera(app) {
@@ -536,20 +566,19 @@ function frameDesk(app, key) {
   const d = floorLayout.rows.flatMap((r) => r.desks).find((v) => v.key === key),
     view = $('.floorView', app),
     room = $('.room', app),
-    m = /translate\(([-\d.]+)px, ?([-\d.]+)px\) scale\(([\d.]+)\)/.exec(room.style.transform),
     dist = parseFloat(getComputedStyle(view).perspective);
-  if (!d || !m || !view.clientHeight || !dist) return null;
-  const drop = Number(m[2]),
-    scale = Number(m[3]),
+  if (!d || !app.dataset.zoom || !view.clientHeight || !dist) return null;
+  const drop = Number(app.dataset.drop) || 0,
+    scale = Number(app.dataset.zoom),
     tilt = (floorTilt * Math.PI) / 180,
     h = view.clientHeight,
     boost = Number(app.style.getPropertyValue('--boost')) || 1;
-  // The tag stands 34px in front of the desk; its middle is about 21px up. With no row
+  // The tag stands 34px in front of the desk; its middle is about 26px up. With no row
   // in front there is only bare floor below, so a front-row desk sits near the bottom
   // edge and the row behind it fills the view above.
   const inFront = floorLayout.rows.some((r) => r.y > d.y),
     target = h * (inFront ? 0.66 : 0.85),
-    start = h - (parseFloat(room.style.bottom) || 0) + drop - scale * 21 * boost;
+    start = h - (parseFloat(room.style.bottom) || 0) + drop - scale * 26 * boost;
   const depth = (dist * (target - start)) / (scale * Math.cos(tilt) * dist + target * Math.sin(tilt));
   return Math.round(depth - (d.y + 34 - floorLayout.depth));
 }
@@ -604,7 +633,11 @@ function drawInspector(app) {
   const state = $('.inspState', box),
     need = floorNeeds.get(floorPick);
   state.className = 'inspState ' + d.state + (d.check ? ' check' : '') + (need ? ' need' : '');
-  $('.returnRow', box)?.classList.toggle('pending', !!(s?.live && s.pasted));
+  const waiting = !!(s?.live && s.pasted);
+  $('.returnRow', box)?.classList.toggle('pending', waiting);
+  $('.pressReturn', box)?.setAttribute('aria-describedby', waiting ? 'returnWait' : 'returnIdle');
+  // Short panels move Press Return up beside Paste so both steps stay in view.
+  box.classList.toggle('compact', box.clientHeight < 560);
   setIn(
     $('.inspLabel', box),
     (mac ? '' : 'Sample · ') + (need && need.need === 'pasted' ? need.label : d.label)
@@ -688,9 +721,10 @@ function inspectorMarkup(p, k) {
         // Step two has its own row, apart from Paste, and answers only to a click.
         '<div class="returnRow" hidden><span class="returnText">' +
         '<b class="returnIdle">Nothing runs yet</b><b class="returnWait">Waiting for Return</b>' +
-        '<small class="returnIdle">Paste only fills the input.</small>' +
-        '<small class="returnWait">Check the pasted text first.</small>' +
-        '</span><button type="button" class="secondary pressReturn">⏎ Press Return</button></div></div>') +
+        '<small class="returnIdle" id="returnIdle">Paste only fills the input.</small>' +
+        '<small class="returnWait" id="returnWait">Check the pasted text first.</small>' +
+        '</span><button type="button" class="secondary pressReturn" aria-describedby="returnIdle">' +
+        '<span aria-hidden="true">⏎</span> Press Return</button></div></div>') +
     '<footer class="inspFoot"><button type="button" class="mutelink openTerm">' +
     ico('shell') +
     'Open terminal</button><span class="stretch"></span><button type="button" class="mutelink startStop"></button></footer>'
@@ -753,7 +787,7 @@ function drawActions(box, p, k, live) {
   }
   end.hidden = live === 'sim' || (live === 'none' && !!go);
   // With no instruction box (CodeRabbit), starting again is the panel's main action.
-  end.classList.toggle('lead', !go && live !== 'live');
+  end.classList.toggle('main', !go && live !== 'live');
   if (live === 'live') {
     buttonLabel(end, 'stop', 'Stop session');
     end.onclick = () => attempt(() => stopDialog(p, k));
