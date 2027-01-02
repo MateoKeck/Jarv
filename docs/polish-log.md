@@ -124,6 +124,12 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 - **Fourth independent review**, of rounds 11 and 12. Nine findings, all fixed. The most serious: after "am I free tomorrow at 3 pm", "and at 10?" checked 10 pm instead of 10 am. Logging a health total now shows the old one it would replace.
 - **Speed:** with 12 agents running and nothing printing, every screen but one uses 2% or less of the page's processor time. The exception was the Jarvis orb. At rest it now uses about a fifth less, and about 60% less when Jarv is behind other apps or untouched for a minute. Measured in Chromium without a graphics chip, so the Mac's own numbers will be lower. With all 12 printing 120 lines a second each, screens other than Jarvis stayed under half of one core.
 
+## Round 14
+
+- **Large displays:** checked every app at 1920 x 1080 and 2560 x 1440. Windows, pages and the floor stopped growing at laptop size, so a big screen was mostly wallpaper. They now fill it, text grows slightly, and desk labels grow with the desks. Windows you moved or resized yourself keep their place. Nothing changes below 1880 x 950, except that an agent window or the floor can use a little more of a tall window.
+- **Recent output** shows more lines in tall windows.
+- **Checked round 13:** typing in the journal survives a focus session ending, and a session counts on the day it ended.
+
 ## For Mateo to decide
 
 - Which pull request to merge, #80 or #81.
@@ -134,9 +140,8 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 
 ## Next
 
-1. Floor and window polish on a large display (1920 x 1080 and up).
-2. Review of round 13.
-3. Full regression pass and final screenshots.
+1. Independent review of rounds 13 and 14.
+2. Full regression pass and final screenshots.
 
 ## Needs a real Mac
 

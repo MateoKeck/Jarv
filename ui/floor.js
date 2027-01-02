@@ -357,10 +357,12 @@ function fitRoom(app) {
       scale * Math.min((w * 0.47) / Math.max(1, half), (h - bottom - sky) / Math.max(1, v.bottom - bottom - top)),
       // Every row fits. Chromium stops drawing a desk that crosses the top edge.
       0.4,
-      1.5
+      2.4
     );
   }
   app.dataset.scale = scale.toFixed(3);
+  // On a large display, labels grow with the desks.
+  app.style.setProperty('--big', clamp(scale / 1.15, 1, 1.5).toFixed(3));
   app.classList.toggle('dense', scale < 0.72);
   app.classList.toggle('short', h < 330);
   room.style.transform = 'scale(' + scale + ')';

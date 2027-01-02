@@ -43,7 +43,7 @@
   --fs-h1: 2rem;
   --ctl-sm: 1.75rem;
   --ctl: 2.125rem;
-  --page: min(92vw, 80rem);
+  --page: min(92vw, max(80rem, 66vw));
   --page-top: 2rem;
   --card: linear-gradient(135deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.025)), rgb(18 26 36 / 0.78);
   --card-line: rgb(214 228 255 / 0.17);
@@ -60,6 +60,17 @@
 }
 [hidden] {
   display: none !important;
+}
+/* Large displays sit farther away. Everything sized in rem grows a little. */
+@media (min-width: 1880px) and (min-height: 950px) {
+  :root {
+    font-size: 17px;
+  }
+}
+@media (min-width: 2400px) and (min-height: 1250px) {
+  :root {
+    font-size: 19px;
+  }
 }
 html,
 body {

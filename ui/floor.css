@@ -804,7 +804,7 @@
 .floorView { perspective: 1800px; perspective-origin: 50% 0; }
 .rug { height: 192px; }
 /* Labels keep a minimum size on screen. */
-.desk, .sign { --lx: calc(var(--px, 1) / var(--zoom, 1)); }
+.desk, .sign { --lx: calc(var(--px, 1) / var(--zoom, 1) * var(--big, 1)); }
 .stand { left: -110px; width: 220px; height: 182px; }
 /* Fade the parts, not the desk. Opacity on the desk would flatten its 3D box and break measuring. */
 .away { pointer-events: none; }
@@ -940,3 +940,8 @@
 }
 
 .inspTitle .handOff { margin-left: auto; }
+
+/* Tall windows show more of the output. */
+@media (min-height: 1000px) {
+  .inspTail { max-height: 42vh; }
+}
