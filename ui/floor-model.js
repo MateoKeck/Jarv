@@ -157,10 +157,32 @@ function makeFloor() {
   // Claude Code and Codex fold long text into a line such as [Pasted text #1 +12 lines].
   // Only a copy that wasn't there before the paste counts.
   function echoed(text, screen, before = '') {
+    if (asking(text, screen)) return false;
     const plain = (v) => String(v).replace(/[\s│|]/g, '').toLowerCase(),
       count = (v, part) => plain(v).split(part).length - 1,
-      more = (part) => count(screen, part) > count(before, part);
-    return more(plain(text).slice(0, 24)) || more('[pastedtext') || more('[pastedcontent');
+      more = (part) => count(screen, part) > count(before, part),
+      own = plain(text);
+    if (!own) return false;
+    // A word as short as "yes" can turn up anywhere. It counts only at the end of a line.
+    const ends = (v) => String(v).split('\n').filter((line) => plain(line).endsWith(own)).length;
+    if (own.length < 6) return ends(screen) > ends(before);
+    // A tall paste can scroll its own start out of the input box, so its end counts too.
+    return (
+      more(own.slice(0, 24)) || more(own.slice(-24)) || more('[pastedtext') || more('[pastedcontent') ||
+      (/\.(?:png|jpe?g|gif|webp)\b/i.test(text) && more('[image#'))
+    );
+  }
+  // A menu that Return would answer: a chosen numbered option, and the words such menus come with.
+  // A numbered list you pasted yourself is not one.
+  function asking(text, screen) {
+    const bare = (v) => v.replace(/[\s│|]/g, '').toLowerCase(),
+      lines = String(screen).split('\n').slice(-26);
+    return (
+      lines.some((v) => {
+        const option = v.match(/^[\s│|]*[❯›>]\s*(\d+[.)].*)$/);
+        return option && !bare(String(text)).startsWith(bare(option[1]).slice(0, 24));
+      }) && /do you want|would you like|esc to cancel|enter to (?:confirm|select)/i.test(lines.join('\n'))
+    );
   }
   // Gather flags for 3 seconds, then at most one native alert per agent each minute.
   function batch(pending, sent, now) {

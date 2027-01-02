@@ -482,6 +482,7 @@ function register() {
     closeMenu(true);
     drawComposer();
     layout();
+    placeNotice();
   });
   const ro = new ResizeObserver(() => layout());
   ro.observe($('#canvasSpace'));

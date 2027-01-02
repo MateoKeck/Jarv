@@ -340,6 +340,7 @@ function formatLeft(seconds) {
   return two(Math.floor(seconds / 60)) + ':' + two(seconds % 60);
 }
 function initTimer(minutes = S.duration) {
+  skipSleep();
   // A session that has just run out still counts.
   if (timerEnd && Date.now() >= timerEnd) tick();
   S.duration = minutes;
@@ -349,6 +350,8 @@ function initTimer(minutes = S.duration) {
   tick();
 }
 function toggleTimer() {
+  // First, so time asleep is never added to a session that starts now.
+  skipSleep();
   // A session that has just run out still counts.
   if (timerEnd && Date.now() >= timerEnd) return tick();
   if (timerEnd) {
@@ -401,7 +404,8 @@ function skipSleep() {
     slept = wallAt ? wall - wallAt - (awake - awakeAt) : 0;
   wallAt = wall;
   awakeAt = awake;
-  if (timerEnd && slept > 60000) timerEnd += slept;
+  // Negative when the clock was set back.
+  if (timerEnd && Math.abs(slept) > 60000) timerEnd += slept;
 }
 function tick() {
   skipSleep();

@@ -413,7 +413,8 @@ function reveal(k, focus = true) {
 // Typing must never reach a terminal that another window now covers.
 function leaveCovered() {
   const held = document.activeElement?.closest('.win');
-  if (!held || held === getPane(proj(), proj().zoom || front(proj())) || !document.activeElement.matches('.xterm-helper-textarea')) return;
+  // A window that was just put away can't keep the keyboard either.
+  if (!held || held === getPane(proj(), proj().zoom || front(proj())) || !(held.hidden || document.activeElement.matches('.xterm-helper-textarea'))) return;
   document.activeElement.blur();
   settleFocus();
 }
@@ -480,7 +481,7 @@ function geo(p, k, w, h, y) {
       return [(w - pw - dx) / 2 + i * dx, (h - ph - dy) * 0.62 + i * dy, pw, ph];
     }
     // One rule for idle and live pairs, so windows never jump when a session starts.
-    const ph = Math.min(h, mac && agents.some((a) => session(p, a)) ? Math.max(900, h * 0.85) : Math.max(720, h * 0.72)),
+    const ph = Math.min(h, mac ? Math.max(900, h * 0.85) : Math.max(720, h * 0.72)),
       t = (h - ph) / 2;
     const pw = (span - gap) / 2;
     return [(w - span) / 2 + (pw + gap) * i, t, pw, ph];
@@ -493,9 +494,10 @@ function geo(p, k, w, h, y) {
   }
   const pw = Math.min(w * 0.92, ['activity', 'pulls', 'shell', 'aux', 'coderabbit'].includes(k) ? Math.max(812, w * 0.42) : Math.max(552, w * 0.28)),
     ph = Math.min(h * 0.96, Math.max(k === 'activity' ? 540 : 490, h * 0.56));
-  const stagger = kinds.indexOf(k) - 4;
+  // Tools take turns in the middle. Other windows can be open together, so they step aside.
+  const stagger = tools.includes(k) ? 0 : kinds.indexOf(k) - 4;
   return [
-    clamp((w - pw) * 0.52 + 20 * stagger, 0, w - pw),
+    clamp((w - pw) * 0.5 + 20 * stagger, 0, w - pw),
     clamp((h - ph) * 0.43 + 22 * stagger, 0, h - ph),
     pw,
     ph,

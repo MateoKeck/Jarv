@@ -851,3 +851,27 @@ test('a focus session does not count time the Mac was asleep', () => {
   wall += 3600000, awake += 1000; // an hour asleep
   assert.equal(run(), 1e12 + 1500000 + 3599000);
 });
+
+test('casual wording leaves questions alone and keeps half titles out', () => {
+  for (const q of ['have codex changes been merged', 'have claude and codex finished', 'get codex usage', 'have codex tokens run out'])
+    assert.equal(m.parseCommand(q, today).kind, 'ask', q);
+  assert.equal(m.parseCommand('get codex to run the tests', today).kind, 'handoff');
+  for (const q of ['check if the tests are done', 'check that codex is finished']) assert.equal(m.parseCommand(q, today).kind, 'ask', q);
+  assert.equal(m.parseCommand('what do you know about duration', today).soft, true);
+  assert.equal(m.parseCommand('see you later', today).soft, true);
+  for (const [said, title] of [
+    ['remind me to cancel the 5pm', 'cancel the 5pm'],
+    ['remind me to buy a ticket for friday night', 'buy a ticket for friday night'],
+    ['add task read about Black Friday night', 'read about Black Friday night'],
+    ['remind me to text Sam thanks', 'text Sam thanks'],
+  ])
+    assert.equal(m.extractTask(m.parseCommand(said, today).body, today).title, title);
+});
+
+test('time asleep is never added to a session that starts after waking', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/tools.js'), 'utf8');
+  for (const name of ['initTimer', 'toggleTimer']) {
+    const body = src.slice(src.indexOf('function ' + name));
+    assert.ok(body.indexOf('skipSleep()') < body.indexOf('timerEnd'), name);
+  }
+});

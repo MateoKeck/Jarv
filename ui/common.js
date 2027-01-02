@@ -80,7 +80,10 @@ async function attempt(action) {
   }
 }
 function toast(msg, ms = 3100) {
-  const el = $('#announcement');
+  const el = $('#announcement'),
+    bar = $('#composer');
+  // A long prompt makes the bar taller. Stay above it.
+  el.style.setProperty('--above', innerHeight - (bar?.getBoundingClientRect().top || 0) + 10 + 'px');
   el.textContent = msg;
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => (el.textContent = ''), ms);

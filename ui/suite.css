@@ -210,8 +210,10 @@ body:not([data-scene='station']) .moonlit {
   font-size: var(--fs-md);
 }
 .activity-tile pre {
-  height: 3.2rem;
+  height: 3.3rem;
   overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
   margin: 0.65rem 0;
 }
 .activity-tile b,

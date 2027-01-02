@@ -333,6 +333,14 @@ test('Return is offered after a paste only while nothing has changed', () => {
   assert.ok(Floor.echoed('a\nb\nlong', '> [Pasted text #1 +40 lines]'));
   assert.ok(!Floor.echoed('run the tests', 'Do you want to proceed?\n> 1. Yes'));
   assert.ok(!Floor.echoed('run the tests', '> run the tests\nProceed? 1. Yes', '> run the tests'));
+  // A short answer is not found inside an approval question, and no question counts as an echo.
+  const ask = 'Would you like to run the following command?\n  $ run the tests\n› 1. Yes, proceed (y)\n  2. No (esc)\nPress enter to confirm or esc to cancel';
+  assert.ok(!Floor.echoed('yes', ask, '›'));
+  assert.ok(!Floor.echoed('run the tests', ask, '›'));
+  assert.ok(Floor.echoed('yes', '› yes', '›'));
+  assert.ok(Floor.echoed('1. fix it\n2. would you like tea', '› 1. fix it\n  2. would you like tea', '›'));
+  assert.ok(Floor.echoed('/Users/m/shot one.png', '› [Image #1]', '›'));
+  assert.ok(Floor.echoed('start of a long plan\n'.repeat(3) + 'and finish with the very last step', 'and finish with the very last step', '›'));
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/floor.js'), 'utf8');
   const paste = src.slice(src.indexOf('function floorPaste'), src.indexOf('// Moves focus to Press Return'));
   assert.doesNotMatch(paste, /api\(|\\r/);

@@ -94,7 +94,10 @@ function agendaReport({ day = '', next = false } = {}) {
   let upcoming = appointments();
   if (next) {
     upcoming = upcoming.filter((e) => !e.allDay && e.start > Date.now()).slice(0, 1);
-    if (!upcoming.length) return 'No timed events on your connected calendars in the next seven days.';
+    if (!upcoming.length)
+      return calendarPartial()
+        ? 'I can’t be sure. I see no timed events in the next seven days, but your calendar holds more events than Jarv reads.'
+        : 'No timed events on your connected calendars in the next seven days.';
   }
   if (day) {
     if (day > shiftDay(dayKey(), 6)) return 'Jarv reads the next seven days of your calendar.';
@@ -170,8 +173,13 @@ function evening() {
   if (habits.length)
     bits.push(missed.length ? 'Habits left: ' + missed.slice(0, 4).map((h) => h.title).join(', ') + '.' : 'Every habit is checked in.');
   if (calendarOn) {
-    const next = appointments().filter((e) => !e.allDay && eventDay(e) === tomorrow);
-    bits.push(
+    const timed = appointments().filter((e) => !e.allDay),
+      next = timed.filter((e) => eventDay(e) === tomorrow),
+      dawn = fromKey(tomorrow).setHours(0, 0, 0, 0),
+      over = timed.find((e) => e.start < dawn && e.end > dawn);
+    if (over)
+      bits.push(sayTitle(over.title) + (dayKey(new Date(over.end - 1)) === tomorrow ? ' runs until ' + displayTime(new Date(over.end)) + ' tomorrow.' : ' runs through tomorrow.'));
+    if (next.length || !over) bits.push(
       next.length
         ? 'Tomorrow starts with ' + next[0].title + ' at ' + displayTime(new Date(next[0].start)) + (next.length > 1 ? ', then ' + (next.length - 1) + ' more' : '') + '.'
         : calendarPartial()
@@ -678,6 +686,8 @@ function answerVoiceTask(card, word) {
   const item = word === 'save' ? saveTask(card.draft) : null;
   voiceDraft = null;
   const q = card.reply.question;
+  // The microphone was open for this answer only.
+  stopCapture();
   silence();
   if (word === 'cancel') return showReply(q, 'Nothing saved.');
   const done = (t) => showReply(q, 'Saved “' + t.title + '” · ' + taskWhen(t) + '.', false, ['Open planner', showPlanner]);
@@ -694,6 +704,7 @@ function answerVoiceTask(card, word) {
 }
 function eraseReply() {
   lastAsk = { command: null, at: 0 };
+  if (voiceDraft) stopCapture();
   voiceDraft = null;
   ++currentRun;
   thinking = false;
@@ -997,7 +1008,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
       case 'log':
         // The numbers go straight to the form, never into the reply or speech.
         showReply(q, 'Check the day and the total, then save.', false, ['Open Health', () => goArea('health')]);
-        logDay(shiftDay(dayKey(), -c.ago), c.values, ['minutes']);
+        logDay(shiftDay(dayKey(), -c.ago), c.values, ['minutes', 'distance']);
         break;
       case 'idea': {
         const post = saveIdea(c.format, c.body);
@@ -1166,6 +1177,11 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         break;
       case 'recall': {
         const matches = S.plan.memory.filter((m) => matchesQuery(m.text, c.body));
+        // "What do you know about duration" is a question unless a memory answers it.
+        if (!matches.length && c.soft) {
+          await openQuestion();
+          break;
+        }
         answer(
           matches
             .slice(0, 5)

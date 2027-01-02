@@ -8,10 +8,10 @@ For Mateo, on your Mac. About 15 minutes. PR #80, branch `polish/round-1`.
 2. Copy your data. Paste this into Terminal:
 
    ```
-   [ -e ~/Desktop/Jarv-data-before-80 ] && echo 'Already backed up' || cp -R ~/Library/Application\ Support/Jarv ~/Desktop/Jarv-data-before-80
+   B=~/Desktop/Jarv-data-before-80; [ -e $B ] && B=$B-$(date +%m%d-%H%M%S); cp -R ~/Library/Application\ Support/Jarv $B.partial && mv $B.partial $B && echo "Saved to $B"
    ```
 
-   If it says there is no such file, you have no saved data yet. Carry on.
+   Wait for "Saved to". If it says there is no such file, you have no saved data yet. Carry on. Any other error means the copy isn't complete, so fix that first. Running it again makes a new copy with the time in its name.
 3. On GitHub, open the repository, switch to the branch `polish/round-1`, then **Code → Download ZIP**. Unzip it.
 4. In Terminal, type `bash` and a space, drag **Launch.command** from the unzipped folder onto the window and press Return. The first build takes a few minutes.
 
@@ -37,13 +37,13 @@ If something is wrong, note what you pressed and what you saw. That's enough to 
 - **⌘K** opens on agents to check, then what's running and what's due.
 - **⌘2** then "brief me" starts with the one thing to do.
 - **⌥5** goes to the next agent that needs you.
-- **⌥6** to **⌥9** open Notes, Tasks, Prompts and Pull requests.
+- **⌥6** to **⌥9** open Notes, Tasks, Prompts and Pull requests. Each replaces the last one unless you've moved it.
 
 ## 4. Go back
 
 Quit this build and open your old Jarv from Applications. It reads the same data. The first time it saves, it drops the few things only this build knows: app text size, minutes of finished focus sessions, which agents to offer again after a restart, and whether in-app agent alerts are off. Everything else was checked both ways in a browser, not on a Mac.
 
-To restore the copy from step 1, quit Jarv, then paste this into Terminal. It keeps the newer data beside it as `Jarv-newer`. If there is no copy, or `Jarv-newer` is already there, it changes nothing.
+To restore the copy from step 1, quit Jarv, then paste this into Terminal. If you made more than one, change the name to the one you want. It keeps the newer data beside it as `Jarv-newer`. If there is no copy, or `Jarv-newer` is already there, it changes nothing.
 
 ```
 [ -d ~/Desktop/Jarv-data-before-80 ] && cd ~/Library/Application\ Support && [ ! -e Jarv-newer ] && mv Jarv Jarv-newer && cp -R ~/Desktop/Jarv-data-before-80 Jarv
@@ -51,6 +51,5 @@ To restore the copy from step 1, quit Jarv, then paste this into Terminal. It ke
 
 ## 5. Then decide
 
-- Merge #80 or #81. [The comparison](Compare-80-81.md) recommends #80.
-- The short list under "For Mateo to decide" in [the log](polish-log.md).
+- Merge #80 when you're happy with it. #81 is closed.
 - Jarv on your phone: [setup](Phone-setup.md).

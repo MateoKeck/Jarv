@@ -1815,7 +1815,7 @@ select option {
 }
 #announcement {
   position: absolute;
-  bottom: calc(var(--inset) + 5rem);
+  bottom: var(--above, calc(var(--inset) + 5rem));
   left: 50%;
   transform: translateX(-50%);
   padding: 0.67rem 1.05rem;
@@ -2317,6 +2317,10 @@ select option {
   right: var(--inset);
   width: min(21rem, calc(100vw - 2rem));
 }
+body[data-scene='station'] #agentNotices.inRow { top: var(--rowTop); right: var(--rowRight); width: auto; max-width: 29rem; transform: translateY(-50%); }
+body[data-scene='station'] .inRow .agentCard { padding: 0.3rem 0.35rem 0.3rem 0.8rem; border-radius: 1rem; }
+body[data-scene='station'] .inRow .agentCard > div { display: flex; align-items: baseline; gap: 0.55rem; }
+body[data-scene='station'] .inRow .agentCard b { flex: none; }
 .agentCard {
   display: flex;
   align-items: center;

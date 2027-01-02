@@ -238,9 +238,18 @@ Opening this build for the first time, an accessibility check, and a twelfth ind
 Mateo chose #80 and my recommendation on every open question. PR #81 is closed, not merged. Its branch is kept.
 
 - **Notes, Tasks, Prompts and Pull requests take turns** in one spot instead of piling up over the agents. A window you moved stays. Text in them is kept.
-- **Logging a workout adds** to the day's exercise. The form shows the sum and its source, in case a synced total already counts it. Steps, sleep and distance still replace.
+- **Logging a workout adds** to the day's exercise. The form shows the sum and its source, in case a synced total already counts it. A run or walk in miles or kilometers adds too. Steps and sleep still replace.
 - **Focus time skips sleep.** If the Mac sleeps during a session, the timer picks up where it was. Checked in a browser with a faked clock, not on a Mac.
 - **From #81, rebuilt in this design:** trend lines on the top market cards, key numbers on the call sheet, a clip area for new reels, and each post's status under its title.
+
+## Round 26
+
+- **Approval questions and Return:** two gaps left from round 24 are closed. If an approval question replaces your pasted text, Jarv steps back from Press Return at once. A short word such as "yes" no longer counts as shown because it appears inside "1. Yes, proceed". Approval menus are recognized by their wording, so one worded differently could be missed. Read the output first.
+- **Fewer false warnings** that your text isn't in the terminal: slow terminals, tall pastes, images and repeats.
+- **Coding Station:** the alert card sits beside the layout buttons instead of over an agent's title. Messages stay above a long prompt. Tool windows open in the middle. All sessions shows three clean lines for each agent. Agent windows keep their height when a session starts.
+- **Jarvis:** questions such as "have codex changes been merged" stay questions. The evening wrap-up includes an event that runs past midnight. Canceling a spoken reminder closes the microphone.
+- **Back up and restore** in Try-this-build.md never reuse an old or half-finished copy.
+- **CodeRabbit:** nine more comments, all fixed. **Fifteenth independent review:** eight findings, all fixed.
 
 ## Builds
 
@@ -252,7 +261,7 @@ Each push to this pull request runs one Mac build. The repo is public, so these 
 
 ## Next
 
-1. Independent review of round 24.
+1. Independent review of round 26.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac

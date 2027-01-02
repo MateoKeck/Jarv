@@ -658,7 +658,7 @@ function bindInspector(box, p, k) {
     }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !composing(e)) {
       e.preventDefault();
-      $('.floorGo', box).click();
+      if (!e.repeat) $('.floorGo', box).click();
     }
   };
   on('.floorMic', () => captureToggle('station', area), box);
@@ -765,7 +765,7 @@ function floorPaste(p, k, area) {
   const working = Floor.deskState(s).state === 'working',
     key = floorKey(p, k);
   // Counted before the paste, so an earlier copy on screen is not taken for this one.
-  const before = screenText(s);
+  const before = screenText(s, 125);
   pasteInto(s, text);
   floorArm = { key, pastedAt: Date.now(), working, released: !floorHeld, text, before };
   floorSent.set(key, [...(floorSent.get(key) || []).filter((v) => v !== text), text].slice(-20));
@@ -816,16 +816,17 @@ function floorArmed() {
   if (!floorArm) return false;
   const { p, k } = floorDesk(floorArm.key),
     s = p && session(p, k);
-  if (s?.live && !floorArm.shown && s.last >= floorArm.pastedAt) {
-    const screen = screenText(s);
-    floorArm.shown = Floor.echoed(floorArm.text, screen, floorArm.before);
-  }
+  // Read again each time. An approval question can replace the text after it was shown.
+  floorArm.shown = !!s?.live && s.last >= floorArm.pastedAt && Floor.echoed(floorArm.text, screenText(s, 125), floorArm.before);
   return Floor.armed({ ...floorArm, current: floorPick, live: !!s?.live, last: s?.last });
 }
 function armReturn() {
   const box = $('.inspector', getPane(proj(), 'floor') || document),
     b = $('.pressReturn', box || document);
-  if (!b || !floorArmed() || floorArm.ready) return;
+  if (!b) return;
+  // An approval question can arrive between two redraws. Step back at once, not at the next one.
+  if (!floorArmed()) return floorArm?.ready && disarmReturn(box);
+  if (floorArm.ready) return;
   floorArm.ready = true;
   // Typing that has moved on stays where it is.
   const at = document.activeElement;
@@ -838,7 +839,10 @@ function disarmReturn(box) {
   // Give the terminal a moment to show the text.
   if (!floorArm.ready && Date.now() - floorArm.pastedAt < 1500) return;
   if (!floorArm.ready && !floorArm.working) {
+    const late = floorArm.shown;
     floorArm = null;
+    // The text is there. It only came too late to offer Return.
+    if (late) return;
     const note = 'Jarv can’t see your text in the terminal. Open the terminal and check before you press Return.';
     setIn($('.instructHelp', box), note);
     toast(note, 7000);

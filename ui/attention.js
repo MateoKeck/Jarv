@@ -161,6 +161,19 @@ function drawAttention() {
   b.onclick = jumpNext;
   if (!due) $('#agentNotices').replaceChildren();
 }
+// In the Coding Station the card sits beside the layout buttons when there is room, so it
+// doesn't cover an agent's title and menu.
+function placeNotice() {
+  const host = $('#agentNotices'),
+    bar = $('#layout').getBoundingClientRect(),
+    taken = [$('#expand'), $('#minimized').lastElementChild].map((e) => e?.getBoundingClientRect().right || 0),
+    from = Math.max(...taken, $('#stageHead').getBoundingClientRect().left);
+  const room = S.area === 'station' && bar.width && bar.left - from > 400;
+  host.classList.toggle('inRow', !!room);
+  if (!room) return;
+  host.style.setProperty('--rowTop', (bar.top + bar.bottom) / 2 + 'px');
+  host.style.setProperty('--rowRight', innerWidth - bar.left + 10 + 'px');
+}
 function agentNotice() {
   const list = Floor.waiting(watch),
     f = list[0];
@@ -180,6 +193,7 @@ function agentNotice() {
         iconbtn('close', 'Dismiss', 'hideCard')
     );
   $('#agentNotices').replaceChildren(card);
+  placeNotice();
   const hide = () => card.remove();
   on('.showAgent', () => (hide(), jumpNext()), card);
   on('.hideCard', hide, card);

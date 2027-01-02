@@ -923,7 +923,7 @@ function updateActivity() {
     });
     if (S.area === 'station') {
       const e = $('[data-peek="' + s.id + '"]', getPane(proj(), 'activity') || document);
-      if (e?.getBoundingClientRect().width) e.textContent = screenText(s, 2).slice(-350);
+      if (e?.getBoundingClientRect().width) setIn(e, peekText(s));
     }
   }
   const due = Floor.waiting(watch).map((f) => f.key);
@@ -971,6 +971,15 @@ function runningText() {
   const due = Floor.waiting(watch).length;
   return [...sessionMap.values()].filter((s) => s.live).length + ' running' + (due ? ' · ' + due + ' to check' : '');
 }
+// The last three lines that say something. An empty prompt or a box edge doesn't.
+const peekText = (s) =>
+  screenText(s)
+    .split('\n')
+    .map((v) => v.trim())
+    .filter((v) => /[\p{L}\p{N}]/u.test(v))
+    .slice(-3)
+    .map((v) => (v.length > 120 ? v.slice(0, 119) + '…' : v))
+    .join('\n');
 function sessionView(el) {
   // Agents to check come first, in the order ⌥5 visits them.
   const due = Floor.waiting(watch).map((f) => f.key),
