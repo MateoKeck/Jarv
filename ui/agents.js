@@ -668,8 +668,10 @@ async function spawnTerminal(p, k, writer, prompt) {
     term.attachCustomKeyEventHandler(
       (e) =>
         !(e.metaKey && ['k', 'b', 'j'].includes(e.key.toLowerCase())) &&
-        // Auto-repeats of a Return pressed outside this terminal never reach the agent.
-        !(e.key === 'Enter' && e.repeat && enterFrom !== term.textarea)
+        // Auto-repeats of a Return pressed outside this terminal never reach the agent, and
+        // Command-Return (which confirms dialogs) never reaches it at all: Mac terminals don't
+        // pass Command keys to the program.
+        !(e.key === 'Enter' && ((e.repeat && enterFrom !== term.textarea) || e.metaKey))
     );
     await api('start', { project: p.id, kind: k, id, rows: term.rows, cols: term.cols, writer, prompt });
     term.onResize(({ cols, rows }) => {
