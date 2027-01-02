@@ -610,7 +610,7 @@ function toBytes(str) {
   for (let i = 0; i < data.length; i++) data[i] = raw.charCodeAt(i);
   return data;
 }
-async function spawnTerminal(p, k, writer, prompt) {
+async function spawnTerminal(p, k, writer, prompt, resume = false) {
   if (!mac || running(p, k)) return;
   const key = paneKey(p, k);
   const el = ensurePane(p, k),
@@ -679,7 +679,7 @@ async function spawnTerminal(p, k, writer, prompt) {
         // A Return held since before this terminal had focus must not reach it.
         !(e.key === 'Enter' && e.repeat && returnFrom !== term.textarea)
     );
-    await api('start', { project: p.id, kind: k, id, rows: term.rows, cols: term.cols, writer, prompt });
+    await api('start', { project: p.id, kind: k, id, rows: term.rows, cols: term.cols, writer, prompt, ...(resume ? { resume } : {}) });
     noteRan(p, k, true);
     term.onResize(({ cols, rows }) => {
       s.resized = Date.now();
@@ -723,7 +723,7 @@ async function resumeDialog() {
   if (rows.some(({ k }) => !binaries[k])) return agentSettings();
   const b = sheet(
     'Start last time’s agents?',
-    '<p>These were open when Jarv last closed. Each starts a new session in review mode, with no prompt.</p>' +
+    '<p>These were open when Jarv last closed. Each starts in review mode, with no prompt.</p>' +
       rows
         .map(
           ({ p, k }, i) =>
@@ -742,12 +742,17 @@ async function resumeDialog() {
             '</small></span></label>'
         )
         .join('') +
-      '<p class="subtext">Anything you leave unchecked comes off this list.</p>',
+      (rows.some(({ k }) => k === 'claude')
+        ? '<label class="choiceRow"><input type="checkbox" id="continueClaude"><span>Continue Claude Code’s last conversation' +
+          '<small class="subtext">Picks up the latest one in each folder, still in review mode. Leave this off for a folder Claude Code hasn’t used. In Codex, type /resume.</small></span></label>'
+        : '') +
+      '<p class="subtext">Any agent you leave unchecked comes off this list.</p>',
     [
       cancel,
       [
         'Start',
         async () => {
+          const resume = !!$('#continueClaude', b)?.checked;
           const picked = rows.filter((_, i) => $('[data-row="' + i + '"]', b).checked);
           rows.forEach((r, i) => {
             const box = $('[data-row="' + i + '"]', b);
@@ -760,7 +765,7 @@ async function resumeDialog() {
           floorFilter = 'all';
           const errors = [];
           for (const { p, k } of picked)
-            await spawnTerminal(p, k, false, '').catch((e) =>
+            await spawnTerminal(p, k, false, '', resume && k === 'claude').catch((e) =>
               errors.push(names[k] + ' in ' + p.name + ' · ' + String(e.message || e))
             );
           reveal('floor', false);
@@ -842,7 +847,9 @@ function activityText(s) {
     ? 'Starting'
     : (Date.now() - s.last < 2700 ? 'Output now' : 'Running') +
         ' · ' +
-        formatLeft(Math.max(0, Math.floor((Date.now() - s.started) / 1000)));
+        (Date.now() - s.started < 3600000
+          ? formatLeft(Math.max(0, Math.floor((Date.now() - s.started) / 1000)))
+          : Floor.since(Date.now() - s.started));
 }
 function updateActivity() {
   watchAgents();

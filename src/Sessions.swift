@@ -83,6 +83,7 @@ final class Sessions: NSObject {
         let path = try files.binary(kind)
         let prompt = try m.string("prompt", limit: 24000)
         let writer = m["writer"] as? Bool == true
+        let resume = m["resume"] as? Bool == true
         let rows = try m.size("rows")
         let cols = try m.size("cols")
         guard live[id] == nil, live.count < 16 else { throw Problem("End a session before opening another.") }
@@ -112,7 +113,7 @@ final class Sessions: NSObject {
         guard !entries.contains(where: { $0 == nil }) else { throw Problem("Not enough memory.") }
         entries.append(nil)
         var fd: Int32 = -1
-        let pid = jarv_spawn(kind, path, folder, writer ? 1 : 0, prompt, &entries, rows, cols, &fd)
+        let pid = jarv_spawn(kind, path, folder, writer ? 1 : 0, resume ? 1 : 0, prompt, &entries, rows, cols, &fd)
         guard pid > 0 else { throw Problem("Could not start this terminal. Check the project and command.") }
         live[id] = Session(pid: pid, fd: fd, id: id, project: project, folderKey: folderKey, kind: kind, editor: writer)
         idleSince = nil

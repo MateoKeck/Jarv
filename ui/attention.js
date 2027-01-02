@@ -200,6 +200,8 @@ function agentNotice() {
 }
 // Failed first, then the one that has waited longest. Repeat to cycle.
 function jumpNext() {
+  // The card has done its job.
+  $('#agentNotices').replaceChildren();
   const now = S.area === 'station' && front(proj()) === 'floor' ? floorPick : viewingKey(Date.now());
   const key = Floor.nextWaiting(watch, now);
   if (!key) return toast('No agents to check.');

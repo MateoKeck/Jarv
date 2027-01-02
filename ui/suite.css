@@ -635,10 +635,14 @@ h3 + .text-small {
 #deck.has-reply #coreStatus {
   top: 91%;
 }
+/* A long answer would cut this label in half. The ask bar has the same microphone. */
+#deck.has-reply[data-state='idle'] #coreStatus {
+  visibility: hidden;
+}
 .has-reply #answer {
   position: absolute;
   width: min(44%, 38rem);
-  max-height: 32%;
+  max-height: 42%;
   left: 50%;
   translate: -50%;
   bottom: calc(clamp(0.92rem, 3.6vh, 3rem) + 7.4rem);

@@ -600,7 +600,7 @@ function addressed(body, names) {
 }
 // Every line here must parse to a command. A test checks them all.
 const commandGroups = {
-  'Your day': ['Good morning', 'What should I work on next?', "What's on my calendar tomorrow?", 'When is my next meeting?', 'Am I free tomorrow at 3 pm?', 'Find time for a 30 minute workout tomorrow', 'Start a 25 minute focus timer', 'How much time is left?'],
+  'Your day': ['Good morning', 'Wrap up my day', 'What should I work on next?', "What's on my calendar tomorrow?", 'When is my next meeting?', 'Am I free tomorrow at 3 pm?', 'Find time for a 30 minute workout tomorrow', 'Start a 25 minute focus timer', 'How much time is left?'],
   Agents: ['Who needs me?', 'What are my agents doing?', 'What is Codex doing?', 'Tell Codex in Jarv to run the tests', 'Ask both agents to plan a new feature', 'Start Codex in Jarv', 'Start my agents', 'Pair agents to add a voice shortcut', 'Show the agent floor', 'Check my pull requests', 'Review my changes'],
   Planner: ['Remind me to call Sam tomorrow at 9 am', 'Remind me in 20 minutes to take a walk', 'Remind me Friday at 3 pm to send the invoice', 'Add a habit Read', 'Add a goal Launch AINA', 'Check off Read', 'Journal Today I learned…', 'Weekly review'],
   Markets: ['Read my market brief', 'How did NVIDIA do versus SPY?', 'What is the ten-year Treasury yield?', 'Quote Bitcoin'],
@@ -703,6 +703,8 @@ function parseCommand(text, today = dayKey()) {
       return { ...action('agent'), verb, agent, place: m[3] || '' };
   }
   if (say("what(?:'s| is) on my plate|what(?:'s| is) most important(?: today)?").test(t)) return action('priorities');
+  if (say("good (?:evening|night)|(?:wrap|finish|close) up (?:my|the) day|end (?:my|the) day|how (?:did|was) my day(?: go)?|what(?:'s| is) left today").test(t))
+    return action('evening');
   if (say("good morning|brief me|catch me up|what(?:'s| is) the plan(?: for)? today").test(t)) return action('brief');
   if ((m = t.match(say('(pause|stop|resume|continue) (?:the |my )?(?:focus )?timer'))))
     return action('timer', /^(?:pause|stop)$/i.test(m[1]) ? 'pause' : 'resume');

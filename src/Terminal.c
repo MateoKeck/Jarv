@@ -27,10 +27,16 @@ static int good_prompt(const char *p) {
 }
 
 int jarv_spawn(const char *kind, const char *file, const char *folder,
-               int writer, const char *prompt, char *const envp[],
+               int writer, int resume, const char *prompt, char *const envp[],
                int rows, int cols, int *master) {
     if (!kind || !file || *file != '/' || !folder || *folder != '/' ||
         !master || !prompt || !envp || !good_prompt(prompt) || !good_size(rows, cols)) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    // Only Claude Code documents that its permission flag overrides a restored mode.
+    if (resume && (strcmp(kind, "claude") != 0 || writer || *prompt)) {
         errno = EINVAL;
         return -1;
     }
@@ -40,6 +46,7 @@ int jarv_spawn(const char *kind, const char *file, const char *folder,
     if (strcmp(kind, "claude") == 0) {
         args[n++] = "--permission-mode";
         args[n++] = writer ? "default" : "plan";
+        if (resume) args[n++] = "--continue";
     } else if (strcmp(kind, "codex") == 0) {
         args[n++] = "--sandbox";
         args[n++] = writer ? "workspace-write" : "read-only";

@@ -22,6 +22,40 @@ const taskWhen = (t) =>
       (t.time ? ' at ' + taskClock(t) : '') +
       (t.minutes ? ' · ' + t.minutes + ' min' : '')
     : 'No date';
+// Pick which unfinished tasks move. Times of day stay as they are.
+function moveToTomorrow(rows) {
+  const b = sheet(
+    'Move to tomorrow?',
+    rows
+      .map(
+        ([t, p], i) =>
+          '<label class="choiceRow"><input type="checkbox" data-row="' +
+          i +
+          '" checked><span>' +
+          esc(t.title) +
+          '<small class="subtext">' +
+          esc((p ? p.name : 'Personal') + ' · ' + taskWhen(t)) +
+          '</small></span></label>'
+      )
+      .join(''),
+    [
+      cancel,
+      [
+        'Move',
+        () => {
+          const day = shiftDay(dayKey(), 1),
+            picked = rows.filter(([t], i) => $('[data-row="' + i + '"]', b).checked && !t.done);
+          for (const [t] of picked) t.due = day;
+          hideSheet();
+          if (!picked.length) return;
+          planChanged();
+          toast('Moved ' + picked.length + (picked.length === 1 ? ' task' : ' tasks') + ' to tomorrow.');
+        },
+        'primary',
+      ],
+    ]
+  );
+}
 function planChanged() {
   save();
   nav();
@@ -374,9 +408,9 @@ function weekReview(p = S.plan, day = dayKey()) {
   const due = pairs.filter(([t]) => !t.done && days.includes(t.due));
   const bits = [
     displayDay(days[0]) + ' – ' + displayDay(days[6]),
-    tasks + ' tasks completed. ' + due.length + ' still due this week.',
+    tasks + (tasks === 1 ? ' task' : ' tasks') + ' completed. ' + due.length + ' still due this week.',
     slots ? marks + ' of ' + slots + ' daily habit check-ins recorded.' : 'No habit check-ins due yet.',
-    journals + ' journal entries.' + (energy === '—' ? '' : ' Average energy ' + energy + ' out of 5.'),
+    journals + (journals === 1 ? ' journal entry.' : ' journal entries.') + (energy === '—' ? '' : ' Average energy ' + energy + ' out of 5.'),
   ];
   if (due.length) bits.push('Next up, ' + due.sort(([a], [b]) => taskOrder(a, b))[0][0].title + '.');
   return bits.join('\n');

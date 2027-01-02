@@ -154,6 +154,37 @@ function brief() {
   if (habits.length) bits.push(count(habits.length, 'habit') + ' left today.');
   return bits.join('\n');
 }
+// The end of the day: what got done, what's left, what starts tomorrow, and who is still running.
+function evening() {
+  const today = dayKey(),
+    tomorrow = shiftDay(today, 1),
+    count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's'),
+    finished = allTasks().filter(([t]) => t.done && t.completed === today),
+    left = openTasks().filter(([t]) => t.due && t.due <= today),
+    habits = S.plan.habits.filter((h) => h.start <= today),
+    missed = habits.filter((h) => !h.days.includes(today)),
+    live = [...sessionMap.values()].filter((s) => s.live).length,
+    due = Floor.waiting(watch).length,
+    bits = [finished.length ? 'You finished ' + count(finished.length, 'task') + ' today.' : 'No tasks checked off today.'];
+  if (left.length)
+    bits.push('Still open: ' + left.slice(0, 3).map(([t]) => t.title).join(', ') + (left.length > 3 ? ' and ' + (left.length - 3) + ' more' : '') + '.');
+  if (habits.length)
+    bits.push(missed.length ? 'Habits left: ' + missed.slice(0, 4).map((h) => h.title).join(', ') + '.' : 'Every habit is checked in.');
+  if (calendarOn) {
+    const next = appointments().filter((e) => !e.allDay && eventDay(e) === tomorrow);
+    bits.push(
+      next.length
+        ? 'Tomorrow starts with ' + next[0].title + ' at ' + displayTime(new Date(next[0].start)) + (next.length > 1 ? ', then ' + (next.length - 1) + ' more' : '') + '.'
+        : 'Nothing timed on your calendar tomorrow.'
+    );
+  }
+  if (live) bits.push(count(live, 'agent') + ' still running' + (due ? ', ' + due + ' to check' : '') + '.');
+  if (!S.plan.journal[today]?.text) bits.push('Your journal is empty today. Say “journal” and what you want to remember.');
+  return {
+    text: bits.join('\n'),
+    button: left.length ? ['Move to tomorrow', () => moveToTomorrow(left)] : ['Open planner', showPlanner],
+  };
+}
 async function connections() {
   const opts = mac
     ? [
@@ -420,7 +451,8 @@ function updateDeck() {
 function drawDeck() {
   if (!$('#deck')) return;
   setText('#greeting p', greet());
-  const chips = ['Brief me', Floor.waiting(watch).length ? 'Who needs me?' : 'What are my agents doing?', 'What’s next?'];
+  const late = new Date().getHours() >= 18;
+  const chips = [late ? 'Wrap up my day' : 'Brief me', Floor.waiting(watch).length ? 'Who needs me?' : 'What are my agents doing?', 'What’s next?'];
   const row = $('.askchips');
   if (row && row.textContent !== chips.join('')) {
     row.replaceChildren(
@@ -453,7 +485,7 @@ function drawDeck() {
             .map(
               (e) =>
                 '<button class="appointment"><time>' +
-                (eventDay(e) > today ? displayDay(eventDay(e)) + ' · ' : '') +
+                (eventDay(e) > today ? nearDay(eventDay(e)) + ' · ' : '') +
                 esc(eventInfo(e)) +
                 '</time><span class="trunc">' +
                 esc(e.title) +
@@ -882,6 +914,13 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
             c.kind !== 'agenda' ? brief() : c.free ? freeReport(c) : agendaReport(c),
             c.kind === 'agenda' ? ['Connections', connections] : ['Show priorities', showPriorities]
           );
+        break;
+      case 'evening':
+        if (calendarOn) await loadCalendar(false).catch(() => toast('Check calendar access in Connections.'));
+        if (id === currentRun) {
+          const r = evening();
+          answer(r.text, r.button);
+        }
         break;
       case 'agent':
         await agentCommand(c);

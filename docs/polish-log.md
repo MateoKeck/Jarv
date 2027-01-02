@@ -92,6 +92,16 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
   - Three backup files had been committed by mistake in round 6. They are gone and ignored.
 - **Markets:** the empty watchlist shows company and fund names.
 
+## Round 10
+
+Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixed what got in the way.
+
+- **Evening wrap-up:** "wrap up my day" says what you finished, what's still open, habits left, tomorrow's first event and which agents are still running. "Move to tomorrow" lists the open tasks so you choose which ones move. After 6 pm it replaces "Brief me" under the ask bar.
+- **Continue where Claude left off:** a checkbox in "Start last time's agents", off by default. It adds `--continue` and still passes `--permission-mode plan`, which the Claude Code docs say overrides a restored mode. Not offered for Codex, because I couldn't confirm that its sandbox setting overrides a resumed session when its background server is running. Type /resume in Codex instead.
+- **Checked against the current tools:** Claude Code 2.1.358 and Codex 0.180.0 accept every option Jarv passes to start a session. Claude Code now calls its default mode "manual", and still accepts "default".
+- **Fixed:** the morning answer cut off its last line, long sessions read "780:09" instead of "13h 0m", and the alert card stayed up after you jumped to the agent.
+- **The lost-focus report** on the sidebar was a mistake in the test, which kept pressing buttons after folding the sidebar. Fixed the test. Three runs are clean.
+
 ## For Mateo to decide
 
 - Which pull request to merge, #80 or #81.
@@ -101,10 +111,12 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 
 ## Next
 
-1. Resume the previous Claude Code or Codex conversation at start, if their command-line options allow it safely.
-2. A full day's walk through the app on sample data, looking for friction.
+1. Independent review of rounds 9 and 10.
+2. Another look at Creator, Health and Markets in daily use.
 3. Full regression pass and final screenshots.
 
 ## Needs a real Mac
 
 Alert timing with live Claude Code and Codex sessions, the first notification permission prompt, clicking a notification, the Dock count, and answering a reminder by voice.
+
+Also: "Continue Claude Code's last conversation" in a folder with history and in one without.

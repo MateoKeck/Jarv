@@ -328,6 +328,7 @@ test('everyday phrasing reaches the same commands', () => {
     agents: ['who needs me', 'Is anyone stuck?', 'what are my agents doing', 'is Codex done', 'did Claude finish in AINA?', 'check on codex'],
     task: ['can you remind me to call Sam tomorrow', 'please remind me to rest', 'remind me Friday at 3 pm to call Sam', "don't let me forget to stretch", 'add milk to my list'],
     brief: ['good morning', 'catch me up', 'brief me please'],
+    evening: ['good evening', 'wrap up my day', 'how was my day?', "what's left today"],
     priorities: ["what's on my plate"],
     agenda: ['when is my next meeting', "what's on my calendar tomorrow"],
     timer: ['stop the timer', 'pause my timer', 'how much time is left'],
