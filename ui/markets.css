@@ -21,25 +21,20 @@
     radial-gradient(ellipse at 22% 5%, #234748, transparent 50%),
     radial-gradient(ellipse at 96% 92%, #11243e, transparent 58%), #0c141d;
 }
-body[data-scene='markets'] .primary {
-  background: #a7ecd9;
-  color: #063436;
+body[data-scene='markets'] {
+  --app: #a7ecd9;
+  --on-app: #063436;
 }
 .dashboard.finance {
   width: min(93%, 84rem);
   padding: clamp(1.5rem, 4vh, 3.1rem) 0 3rem;
   font-variant-numeric: tabular-nums;
 }
-.finance h1 {
-  font-size: clamp(1.9rem, 3vw, 2.5rem);
-  letter-spacing: -0.047em;
-  font-weight: 550;
-}
 .finance h2,
 .instrumentHeading h2 {
-  font-size: 1.3rem;
+  font-size: var(--t-xl);
   letter-spacing: -0.02em;
-  font-weight: 600;
+  font-weight: 700;
 }
 .deskBar,
 .symbolHead,
@@ -68,7 +63,7 @@ body[data-scene='markets'] .primary {
 .panel,
 .summaryQuote {
   background: linear-gradient(132deg, #1a303bdb, #101b28e6);
-  border-radius: 1.15rem;
+  border-radius: var(--r-xl);
   border: 1px solid #abdbe32b;
   box-shadow: 0 1rem 2rem #0001;
 }
@@ -86,14 +81,14 @@ body[data-scene='markets'] .primary {
   background: #2d434d;
 }
 .summaryQuote b {
-  font-size: 0.93rem;
-  color: #c5d9e0;
-  font-weight: 535;
+  font-size: var(--t-sm);
+  color: #b3c8d0;
+  font-weight: 400;
 }
+/* Stat numerals use the display face everywhere (Health, Markets, Creator). */
 .summaryQuote strong {
-  font-size: clamp(1.28rem, 2.5vw, 1.92rem);
-  font-weight: 540;
-  letter-spacing: -0.025em;
+  font: 400 clamp(1.375rem, 2.3vw, var(--t-2xl)) / 1.15 var(--head);
+  letter-spacing: -0.03em;
 }
 .quoteDetail,
 .instrumentPrice span,
@@ -115,10 +110,7 @@ body[data-scene='markets'] .primary {
 .marketNav {
   margin: 1.1rem 0;
 }
-.marketNav button.chosen {
-  background: #a5f6e024;
-  color: #b0fbe1;
-}
+
 .returnWindow {
   font-size: 0.9rem;
   color: var(--mute);
@@ -152,9 +144,8 @@ body[data-scene='markets'] .primary {
   margin: 0.72rem 0 0.3rem;
 }
 .instrumentPrice strong {
-  font-size: clamp(1.64rem, 3.1vw, 2.27rem);
-  font-weight: 570;
-  letter-spacing: -0.04em;
+  font: 400 clamp(1.64rem, 3.1vw, 2.25rem) / 1.15 var(--head);
+  letter-spacing: -0.035em;
 }
 .pricePlot {
   display: grid;
@@ -163,7 +154,7 @@ body[data-scene='markets'] .primary {
 }
 .pricePlot output {
   justify-self: end;
-  font-weight: 550;
+  font-weight: 700;
   color: #cbf8ee;
 }
 .pricePlot svg {
@@ -218,22 +209,22 @@ body[data-scene='markets'] .primary {
 }
 .tickerRow {
   width: 100%;
-  padding: 0.72rem 0.74rem;
+  padding: 0.625rem 0.75rem;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0.8rem;
-  border-top: 1px solid #97afdc28;
-  border-radius: 0.56rem;
+  gap: 0.75rem;
+  border-top: 1px solid #97afdc1f;
+  border-radius: var(--r-sm);
 }
 .tickerRow b {
-  font-size: 1rem;
-  font-weight: 575;
+  font-size: var(--t-body);
+  font-weight: 700;
 }
 .tickerRow small {
   display: block;
-  color: #adc0c8;
-  font-size: 0.85rem;
-  margin-top: 0.2rem;
+  color: #a3b6be;
+  font-size: var(--t-xs);
+  margin-top: 0.125rem;
 }
 .tickerRow span:first-child {
   text-align: left;
@@ -353,8 +344,11 @@ body[data-scene='markets'] .primary {
   color: #eaedfa;
 }
 .relativeQuote b {
-  font-weight: 520;
+  font-weight: 400;
   white-space: normal;
+}
+.relativeQuote b:first-child {
+  font-weight: 700;
 }
 .relativeQuote i {
   position: relative;
