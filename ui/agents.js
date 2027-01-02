@@ -345,7 +345,8 @@ function agentMenu(p, k) {
   actions.push([mac ? 'Coding tools…' : 'Get the Mac app', mac ? agentSettings : macGuide, 'laptop'], null);
   return actions;
 }
-function screenText(s, max = 26) {
+// gaps keeps one empty line where the screen has some, so a list and a prompt below it stay apart.
+function screenText(s, max = 26, gaps = false) {
   const buffer = s.term.buffer.active,
     lines = [];
   for (let i = Math.max(0, buffer.length - 125); i < buffer.length; i++) {
@@ -353,7 +354,7 @@ function screenText(s, max = 26) {
     if (!cell) continue;
     const line = cell.translateToString(true);
     if (cell.isWrapped && lines.length) lines[lines.length - 1] += line;
-    else if (line.trim()) lines.push(line);
+    else if (line.trim() || (gaps && lines.at(-1))) lines.push(line.trim() && line);
   }
   return lines.slice(-max).join('\n');
 }
@@ -365,7 +366,8 @@ function screenRows(s) {
   return rows.join('\n');
 }
 // What an agent said, without the prompt box and hints it keeps at the bottom.
-const agentText = (s, max = 26) => (agents.includes(s.k) ? Floor.said(screenText(s, max)) : screenText(s, max));
+// Once it has ended, what it printed last is below that box, and can be why it failed.
+const agentText = (s, max = 26) => (s.live && agents.includes(s.k) ? Floor.said(screenText(s, max)) : screenText(s, max));
 function copySelection(p, k) {
   const text = session(p, k)?.term.getSelection();
   if (!text) throw Error('Select text in the terminal first.');
@@ -888,7 +890,7 @@ function printed(s) {
   s.last = s.fed;
 }
 // While they wait for an approval, Claude Code blinks a dot and Codex blinks its window title.
-// Output counts only if something readable changed. Otherwise an agent that needs you would look
+// Output counts only if something besides such a dot changed. Otherwise an agent that needs you would look
 // busy for as long as it waits.
 function readScreen(s) {
   if (!s.unread || !agents.includes(s.k)) return;

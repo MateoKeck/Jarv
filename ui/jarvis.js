@@ -691,7 +691,10 @@ function answerVoiceTask(card, word) {
   silence();
   if (word === 'cancel') return showReply(q, 'Nothing saved.');
   const done = (t) => showReply(q, 'Saved “' + t.title + '” · ' + taskWhen(t) + '.', false, ['Open planner', showPlanner]);
-  if (word === 'edit') return taskDialog(null, null, card.draft, done);
+  if (word === 'edit') {
+    showReply(q, 'Nothing saved yet. Finish it in the window.');
+    return taskDialog(null, null, card.draft, done);
+  }
   showReply(q, 'Saved “' + item.title + '” · ' + taskWhen(item) + '.', true, [
     'Undo',
     () => {

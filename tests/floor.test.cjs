@@ -431,7 +431,7 @@ test('every approval question in Codex’s public source is recognized', () => {
 // Real screens, so a change in how these apps draw shows up here when the recordings are renewed.
 const real = Object.fromEntries(Object.entries(require('./agent-screens.json').screens).map(([k, v]) => [k, v.join('\n')]));
 test('recorded menus of Claude Code and Codex are never answered by a pasted Return', () => {
-  for (const k of ['codexTrust', 'codexApproval', 'codexSignIn', 'claudeTheme', 'claudeTrust', 'claudeApproval', 'claudeQuestion'])
+  for (const k of ['codexTrust', 'codexApproval', 'codexSignIn', 'claudeTheme', 'claudeTrust', 'claudeApproval', 'claudeQuestion', 'claudeEditNarrow', 'codexApprovalNarrow'])
     assert.ok(Floor.asking('', real[k]), k);
   for (const k of ['codexHome', 'codexShort', 'codexDone', 'claudeHome', 'claudeShort', 'claudeTall', 'claudeDone'])
     assert.ok(!Floor.asking('', real[k]), k);
@@ -450,13 +450,40 @@ test('the last line is what the agent said, not its prompt box or hints', () => 
   assert.equal(last('codexDone'), '• Done. All 12 tests pass.');
   assert.equal(last('claudeApproval'), 'Do you want to proceed?');
   assert.equal(last('claudeQuestion'), 'Which color?');
+  assert.match(last('claudeEditNarrow'), /^Do you want to create new\d+\.txt\?$/);
+  assert.equal(last('codexApprovalNarrow'), '$ touch made-by-test.txt');
   assert.equal(last('codexApproval'), '$ touch made-by-test.txt');
   assert.equal(Floor.said('plain output\nwith no prompt'), 'plain output\nwith no prompt');
 });
-test('a blinking dot or spinner is not output, a new word or count is', () => {
+test('a blinking dot is not output, a turning star, new word or count is', () => {
   const w = Floor.words;
   assert.equal(w('● Creating a file'), w('  Creating a file'));
-  assert.equal(w('✻ Thinking'), w('✶ Thinking'));
+  // Recorded from a slow reply: for 14 seconds the star was all that changed.
+  const star = ['·', '✢', '*', '✶', '✻', '✽'].map((v) => w(v + ' Drizzling…'));
+  assert.equal(new Set(star).size, 6);
   assert.notEqual(w('✻ Thinking (3s)'), w('✻ Thinking (4s)'));
   assert.notEqual(w('> y'), w('> ye'));
+});
+// The page's own reader, with a stand-in terminal.
+function reader(rows) {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/agents.js'), 'utf8'),
+    from = src.indexOf('function screenText'),
+    line = (v) => ({ isWrapped: false, translateToString: () => v });
+  const code = src.slice(from, src.indexOf('function copySelection', from)) + '; return { screenText, agentText };';
+  const s = { k: 'claude', live: true, term: { rows: rows.length, buffer: { active: { baseY: 0, length: rows.length, getLine: (i) => line(rows[i]) } } } };
+  return { s, ...new Function('Floor', 'agents', code)(Floor, ['claude', 'codex']) };
+}
+test('your answer to a list in Codex is not taken for a menu on the real reading path', () => {
+  const list = ['• Would you like me to:', '  1. Fix the parser', '  2. Add tests first', '', '', '› '],
+    read = (rows) => { const r = reader(rows); return r.screenText(r.s, 125, true); };
+  const before = read(list), after = read([...list.slice(0, 5), '› 2. Add tests first', '', '  gpt-5-codex default · /x']);
+  assert.ok(Floor.echoed('2. Add tests first', after, before));
+  for (const k of ['codexTrust', 'codexApproval', 'codexSignIn', 'claudeTheme', 'claudeTrust', 'claudeApproval', 'claudeQuestion'])
+    assert.ok(Floor.asking('', read(real[k].split('\n'))), k);
+});
+test('an agent that failed shows what it printed last, not its earlier reply', () => {
+  const r = reader(['● Done.', '❯ ', '  ? for shortcuts', 'Error: no space left on device']);
+  assert.equal(Floor.lastLine(r.agentText(r.s, 40)), '● Done.');
+  r.s.live = false;
+  assert.equal(Floor.lastLine(r.agentText(r.s, 40)), 'Error: no space left on device');
 });

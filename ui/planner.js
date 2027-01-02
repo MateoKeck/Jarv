@@ -420,7 +420,8 @@ function studyDialog(goal = null, name = '') {
     if (!get('examDate').value || !get('examName').value.trim()) return;
     try {
       const { plan } = read(),
-        old = ahead(target()).length;
+        // The exam itself moves. It isn't replaced.
+        old = ahead(target()).filter((t) => t.title !== target().title + ' exam').length;
       const many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
       box.append(
         make('p', {}, '<b>' + many(plan.hours, 'hour') + '</b> over ' + many(plan.weeks, 'week') + (plan.review ? ', the last ' + (plan.review === 1 ? 'one' : plan.review) + ' for review' : ''))

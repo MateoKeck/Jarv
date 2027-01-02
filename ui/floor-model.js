@@ -177,7 +177,8 @@ function makeFloor() {
   function asking(text, screen) {
     const bare = (v) => String(v).replace(/[\s│|]/g, '').toLowerCase(),
       own = bare(text),
-      lines = String(screen).split('\n').slice(-26),
+      all = String(screen).split('\n'),
+      lines = all.slice(all.flatMap((v, i) => (v.trim() ? [i] : [])).at(-26) || 0),
       at = lines.findLastIndex((v) => /^[\s│|]*[❯›>]/.test(v));
     if (at < 0) return false;
     const choice = lines[at].replace(/^[\s│|]*[❯›>]\s*/, ''),
@@ -316,9 +317,10 @@ function makeFloor() {
     return { x: Math.round(layout.width / 2 - d.x), y: Math.max(0, layout.depth - front - d.y) };
   }
 
-  // Everything readable on a screen. Blinking dots, spinners and spacing don't count.
+  // What a screen shows, without its blinking status dots. Claude Code's thinking mark turns through
+  // · ✢ ✳ ✶ ✻ ✽ and sometimes is the only thing that moves while it works, so those count.
   function words(screen) {
-    return String(screen).replace(/[\s●•⏺○◦◯·*∗✻✽✶✢✳\u2800-\u28ff]/g, '');
+    return String(screen).replace(/[\s●•⏺○◦◯]/g, '');
   }
   // Claude Code and Codex keep a prompt box and hints under what they said. This leaves them out.
   // With a menu open, it ends at the question.

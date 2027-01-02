@@ -802,7 +802,7 @@ function followUp(text, last, names = [], today = dayKey()) {
     // Without a day in the words, read the time on the day already being discussed.
     const named = /today|tomorrow|tonight|day\b|this (?:morning|afternoon|evening)/i.test(rest),
       base = named ? today : last.day || today,
-      c = readCommand('am i free ' + rest, base);
+      c = parseCommand('am i free ' + rest, base);
     if (c.kind !== 'agenda') return null;
     // Late midnight belongs to the next day, as it does when asked in full.
     const day = named || base !== today || c.time.startsWith('00:') ? c.day : base;
@@ -853,7 +853,7 @@ function spokenMinutes(text) {
   if (!m) return 0;
   const hours = m[3][0] === 'h',
     extra = m[4] === 'a half' ? 30 : m[4] ? delayCount(m[4]) : 0;
-  if (!hours && (m[2] || m[4])) return 0;
+  if (!hours && m[4]) return 0;
   return (delayCount(m[1]) + (m[2] ? 0.5 : 0)) * (hours ? 60 : 1) + extra;
 }
 // The end of a dictated task, written the way extractTask reads it: "at like six thirty tonight"

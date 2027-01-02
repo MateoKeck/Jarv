@@ -282,6 +282,18 @@ Ran the real Claude Code 2.1.358 and Codex 0.180.0 for the first time, on Linux,
 - **Eighteenth independent review** of round 28: six small layout and wording findings, all fixed.
 - **Still untested:** signed-in sessions, edits, and both apps inside Jarv on a Mac.
 
+## Round 30
+
+More of the real Claude Code and Codex, this time at the width of a Jarv window and replayed at the speed they ran.
+
+- **Round 29's fix was half right.** While Claude Code thinks, only its turning mark moves, so Jarv called it quiet and would have alerted early. It now reads Working for a whole slow answer, and alerts about 12 seconds after the answer. Waiting for approval still alerts. Codex was right both times.
+- **Press Return:** after it sends, the keyboard goes back to the instruction box. A second Return, or Space, used to send another Return, which could have answered a new question.
+- **A failed agent** shows its error, not its last good answer.
+- **File-edit approval, slow commands, prompts at launch, Ctrl-C** and menus that wrap were recorded and read correctly. Claude Code's plan approval wasn't reached.
+- **The recordings are now in the repo.** Git was ignoring the file, which would have failed the next Mac build.
+- **Backup and restore** in Try-this-build.md finish the copy before anything moves.
+- **CodeRabbit:** eight more comments, all fixed. **Nineteenth independent review:** four findings, all fixed.
+
 ## Builds
 
 Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
@@ -292,7 +304,7 @@ Each push to this pull request runs one Mac build. The repo is public, so these 
 
 ## Next
 
-1. Independent review of round 29.
+1. Independent review of round 30.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac

@@ -463,7 +463,7 @@ test('follow-ups reuse the last question and never guess', () => {
     f = (t, last) => m.followUp(t, last, ['Jarv', 'AINA'], day),
     free = m.parseCommand('am I free tomorrow at 3 pm', day);
   assert.deepEqual(f('and Friday?', free), { ...free, day: '2099-06-05' });
-  assert.equal(f('what about 5 pm?', free), null);
+  assert.equal(f('what about 5 pm?', free).time, '17:00');
   assert.equal(f('and at 5 pm?', free).time, '17:00');
   assert.equal(f('and at 5 pm?', free).day, '2099-06-02');
   assert.equal(f('and tomorrow evening?', free).part, 'evening');

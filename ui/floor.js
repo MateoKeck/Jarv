@@ -665,8 +665,10 @@ function bindInspector(box, p, k) {
   on('.floorSaved', (btn) => savedMenu(btn, p, k, area), box);
   on('.pressReturn', () => floorReturn(p, k), box);
   // A held key repeats. Each Return sent needs its own press.
-  $('.pressReturn', box).onkeydown = (e) => {
-    if (e.repeat) e.preventDefault();
+  // Space would click the button too, and only Return should press Return.
+  const ret = $('.pressReturn', box);
+  ret.onkeydown = ret.onkeyup = (e) => {
+    if (e.repeat || e.key === ' ') e.preventDefault();
   };
   on(
     '.floorGo',
@@ -763,7 +765,7 @@ function floorPaste(p, k, area) {
   const working = Floor.deskState(s).state === 'working',
     key = floorKey(p, k);
   // Counted before the paste, so an earlier copy on screen is not taken for this one.
-  const before = screenText(s, 125);
+  const before = screenText(s, 125, true);
   pasteInto(s, text);
   floorArm = { key, pastedAt: Date.now(), working, released: !floorHeld, text, before };
   floorSent.set(key, [...(floorSent.get(key) || []).filter((v) => v !== text), text].slice(-20));
@@ -815,7 +817,7 @@ function floorArmed() {
   const { p, k } = floorDesk(floorArm.key),
     s = p && session(p, k);
   // Read again each time. An approval question can replace the text after it was shown.
-  floorArm.shown = !!s?.live && s.last >= floorArm.pastedAt && Floor.echoed(floorArm.text, screenText(s, 125), floorArm.before);
+  floorArm.shown = !!s?.live && s.last >= floorArm.pastedAt && Floor.echoed(floorArm.text, screenText(s, 125, true), floorArm.before);
   return Floor.armed({ ...floorArm, current: floorPick, live: !!s?.live, last: s?.last });
 }
 function armReturn(from = null) {
@@ -845,7 +847,7 @@ function disarmReturn(box) {
     if (late) return;
     const { p, k } = floorDesk(floorPick),
       s = p && session(p, k),
-      note = s && Floor.asking('', screenText(s, 125))
+      note = s && Floor.asking('', screenText(s, 125, true))
         ? names[k] + ' is showing a menu, so Return would answer that. Open the terminal to choose.'
         : 'Jarv can’t see your text in the terminal. Open the terminal and check before you press Return.';
     setIn($('.instructHelp', box), note);
@@ -862,6 +864,9 @@ function disarmReturn(box) {
 }
 async function floorReturn(p, k) {
   floorArm = null;
+  // The next Return must not land here, where it could answer a question that comes up now.
+  const box = $('.inspector', getPane(proj(), 'floor') || document);
+  if (box && document.activeElement === $('.pressReturn', box)) $('textarea', box)?.focus({ preventScroll: true });
   const s = session(p, k);
   if (!s?.live) throw Error('This terminal has ended.');
   const pasted = s.pasted;
