@@ -112,7 +112,7 @@ After a restart, a FileVault Mac may need someone to sign in at the keyboard fir
 
 1. Install Tailscale on the Mac and iPhone. Sign in to the same account. The [Personal plan is free for non-commercial use](https://tailscale.com/pricing).
 2. In the Tailscale admin page, turn on [device approval](https://tailscale.com/docs/features/access-control/device-management/device-approval). New devices then wait for your OK.
-3. A new tailnet [lets all its devices talk to each other](https://tailscale.com/docs/features/access-control/acls). If you will have more than these two devices, add a rule so only your iPhone can reach the Mac, and only on the Screen Sharing port, 5900.
+3. A new tailnet [lets all its devices talk to each other](https://tailscale.com/docs/features/access-control/acls). If you will have more than these two devices, **replace** that default allow-all rule with one that lets only your iPhone reach the Mac, and only on the Screen Sharing port, 5900. Rules only add access, so a narrow rule next to the default one changes nothing.
 4. Turn on Screen Sharing for **only your user**. Leave **Anyone may request permission to control screen** off.
 5. In the iPhone viewer, connect to the Mac's Tailscale name. Turn on the viewer's Face ID lock if it has one.
 6. For Claude sessions, try `/remote-control`. Turn on [Require trusted devices](https://code.claude.com/docs/en/remote-control) in your Claude settings.

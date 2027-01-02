@@ -81,7 +81,10 @@ function makeFloor() {
     // Text pasted by Jarv that nobody has sent, edited or looked at since.
     if (s.pasted && now - s.pasted >= unsentAfter && s.pasted > noted) return { reason: 'unsent', turn: s.pasted };
     const asked = s.asked || 0;
-    if (!s.last) return agent && now - s.started >= silentAfter ? { reason: 'silent', turn: s.started - 0.5 } : null;
+    if (!s.last) {
+      const from = Math.max(s.started, asked);
+      return agent && now - from >= silentAfter ? { reason: 'silent', turn: from - 0.5 } : null;
+    }
     if (agent && asked >= s.last) return now - asked >= silentAfter ? { reason: 'silent', turn: asked - 0.5 } : null;
     if (now - s.last < settleAfter) return null;
     const from = Math.max(s.burst || s.last, s.touched || 0, s.resized || 0);
@@ -106,7 +109,9 @@ function makeFloor() {
       if (e && (e.reason === 'unsent' || e.turn > turn)) {
         if (e.reason === 'unsent') noted = e.turn;
         else turn = e.turn;
-        if (viewing !== s.key) {
+        // Output from before the paste must not hide that the paste still waits for Return.
+        const older = flag?.reason === 'unsent' && e.reason === 'quiet' && e.turn <= flag.turn;
+        if (viewing !== s.key && !older) {
           flag = { ...e, key: s.key, at: now, since: e.reason === 'unsent' ? s.pasted : Math.max(s.last || 0, s.asked || 0, s.started || 0) };
           raised.push(flag);
         }
@@ -144,8 +149,18 @@ function makeFloor() {
     return native ? 'native' : notices ? 'notice' : 'badge';
   }
   // After a paste, Return may be offered only if nothing could have changed meanwhile.
-  function armed({ key, current, pastedAt, released, working, live, last }) {
-    return key === current && live && released && !working && (last || 0) <= pastedAt + 1500;
+  // The terminal must also have shown the text. An agent that is asking for approval may ignore
+  // a paste, and then Return would answer its question instead.
+  function armed({ key, current, pastedAt, released, working, live, last, shown }) {
+    return key === current && live && released && !working && !!shown && last >= pastedAt && last <= pastedAt + 1500;
+  }
+  // Claude Code and Codex fold long text into a line such as [Pasted text #1 +12 lines].
+  // Only a copy that wasn't there before the paste counts.
+  function echoed(text, screen, before = '') {
+    const plain = (v) => String(v).replace(/[\s│|]/g, '').toLowerCase(),
+      count = (v, part) => plain(v).split(part).length - 1,
+      more = (part) => count(screen, part) > count(before, part);
+    return more(plain(text).slice(0, 24)) || more('[pastedtext') || more('[pastedcontent');
   }
   // Gather flags for 3 seconds, then at most one native alert per agent each minute.
   function batch(pending, sent, now) {
@@ -299,7 +314,7 @@ function makeFloor() {
   }
 
   return {
-    submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch, armed,
+    submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch, armed, echoed,
     order, deskState, mode, plan, tally, focus, lastLine, simulated, since };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeFloor;

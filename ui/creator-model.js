@@ -120,7 +120,7 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists, Reels }
   // Both apps allow 5 hashtags a post. Only Instagram's length limit is below this field's own.
   function captionLimits(k, caption) {
     const long = k === 'ig' ? Array.from(caption).length - 2200 : 0,
-      tags = (caption.match(/(?<![\p{L}\p{N}_&/#])#[\p{L}\p{N}_]+/gu) || []).length;
+      tags = (caption.replace(/https?:\/\/\S+/gi, ' ').match(/(?<![\p{L}\p{N}_&/#])#[\p{L}\p{N}_]+/gu) || []).length;
     return [
       ...(long > 0 ? [long + ' over Instagram’s 2,200 character limit.'] : []),
       ...(tags > 5 ? [tags + ' hashtags. ' + (k === 'ig' ? 'Instagram' : 'TikTok') + ' allows 5.'] : []),

@@ -2072,6 +2072,8 @@ body[data-scene='command'] #announcement { top: 8rem; bottom: auto; }
 
 /* Short windows: room for the fields, not for the space around them. */
 @media (max-height: 620px) {
+  /* Low windows have no spare room under the work, so messages sit over the top bar. */
+  body[data-scene='station'] #announcement { top: 8px; bottom: auto; }
   #sheet { max-height: calc(100% - 24px); }
   #sheet .sheetTitle { padding-block: 0.8rem 0.6rem; }
   #sheet .sheetBody { padding-bottom: 0.9rem; }

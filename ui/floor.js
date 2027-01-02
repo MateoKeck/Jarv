@@ -100,7 +100,7 @@ function buildFloor(el) {
     '<div class="floorBody"><div class="floorView" tabindex="-1">' +
     '<div class="room"><div class="plane"></div></div>' +
     '<p class="floorHint"></p></div>' +
-    '<aside class="inspector" aria-label="Agent details"></aside></div></div>';
+    '<aside class="inspector" tabindex="-1" aria-label="Agent details"></aside></div></div>';
   const app = $('.floorApp', el),
     view = $('.floorView', app);
   $$('[data-filter]', app).forEach(
@@ -111,7 +111,16 @@ function buildFloor(el) {
         syncFloor(el, true);
       })
   );
-  on('.floorReset', () => floorSelect(''), app);
+  on(
+    '.floorReset',
+    () => {
+      const key = floorPick;
+      floorSelect('');
+      // This button hides itself. The keyboard goes back to the desk.
+      floorFocus(key);
+    },
+    app
+  );
   on('.floorCheck', jumpNext, app);
   on('.floorAlerts', agentAlertSettings, app);
   on(
@@ -146,7 +155,10 @@ function buildFloor(el) {
     if (!e.target.closest('.desk') && floorPick) floorSelect('');
   });
   app.addEventListener('keydown', (e) => floorKeys(e));
-  new ResizeObserver(() => syncFloor(el)).observe(view);
+  // The view has no size while an agent takes the whole space, so watch its parent too.
+  const sizes = new ResizeObserver(() => syncFloor(el));
+  sizes.observe(view);
+  sizes.observe($('.floorBody', app));
 }
 const anyLive = () => [...sessionMap.values()].some((s) => s.live);
 function buildPlane(plane, layout) {
@@ -255,7 +267,8 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
       floorAim = true;
     }
     buildPlane(plane, layout);
-    app.dataset.framed = '';
+    // New desks need their label sizes measured, even in the same arrangement.
+    app.dataset.framed = app.dataset.fit = '';
     plane.dataset.shape = shape;
   }
   const crowded = layout.rows.length > 4 && !floorPick,
@@ -333,6 +346,8 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   fitRoom(app);
   placeCamera(app);
   drawInspector(app);
+  // The desk that had the keyboard is out of sight now.
+  if (app.matches('.tiny.inspecting') && view.contains(document.activeElement)) $('.inspector', app).focus({ preventScroll: true });
 }
 function setIn(el, text) {
   if (el && el.textContent !== text) el.textContent = text;
@@ -497,6 +512,9 @@ function floorKeys(e) {
 function floorFocus(key = '') {
   const pane = getPane(proj(), 'floor');
   if (!pane) return;
+  // In a small window the desks are hidden behind the chosen agent. Never leave the keyboard in a terminal.
+  const panel = $('.floorApp.tiny.inspecting .inspector', pane);
+  if (panel) return panel.contains(document.activeElement) || panel.focus({ preventScroll: true });
   const first = key || floorPick || Floor.waiting(watch)[0]?.key;
   const b = (first && $('.desk[data-key="' + first + '"]', pane)) || $('.desk', pane);
   b?.focus({ preventScroll: true });
@@ -613,7 +631,15 @@ function bindInspector(box, p, k) {
     area = $('textarea', box);
   on('.inspClose', () => (floorSelect(''), floorFocus(key)), box);
   on('.copyTail', () => copy(floorTail(p, k, 60) || ' '), box);
-  on('.handOff', () => handoffDialog(p, k), box);
+  // Text selected in the recent output here is what gets handed over.
+  on(
+    '.handOff',
+    () => {
+      const sel = window.getSelection();
+      return handoffDialog(p, k, sel && !sel.isCollapsed && $('.inspTail', box).contains(sel.anchorNode) ? String(sel) : '');
+    },
+    box
+  );
   on('.openTerm', () => floorOpen(key), box);
   if (!area) return;
   area.value = floorDrafts.get(key) || '';
@@ -653,6 +679,7 @@ function bindInspector(box, p, k) {
     box
   );
 }
+const instructTip = '⌘⏎ pastes it into the terminal. Read the output, then press ⏎ to run. ↑ brings back earlier instructions.';
 function drawActions(box, p, k, live) {
   const go = $('.floorGo', box),
     ret = $('.pressReturn', box),
@@ -669,7 +696,7 @@ function drawActions(box, p, k, live) {
       live === 'sim'
         ? 'This is a simulation. Agents run in the Mac app. Save your instruction to use it there.'
         : live === 'live'
-          ? '⌘⏎ pastes it into the terminal. Read the output, then press ⏎ to run. ↑ brings back earlier instructions.'
+          ? instructTip
           : shell
             ? 'Start a login shell in this workspace folder, then paste commands.'
             : 'Review the folder and role before starting. You can run this instruction at launch.';
@@ -737,10 +764,13 @@ function floorPaste(p, k, area) {
   // No Return key is sent here, even when the text spans lines.
   const working = Floor.deskState(s).state === 'working',
     key = floorKey(p, k);
+  // Counted before the paste, so an earlier copy on screen is not taken for this one.
+  const before = screenText(s);
   pasteInto(s, text);
-  floorArm = { key, pastedAt: Date.now(), working, released: !floorHeld };
+  floorArm = { key, pastedAt: Date.now(), working, released: !floorHeld, text, before };
   floorSent.set(key, [...(floorSent.get(key) || []).filter((v) => v !== text), text].slice(-20));
   armReturn();
+  setIn($('.instructHelp', area.closest('.inspector')), instructTip);
   area.value = '';
   area.oninput();
   toast('Pasted into ' + names[k] + ' in ' + p.name + '. Nothing runs until you press Return.', 5200);
@@ -786,15 +816,34 @@ function floorArmed() {
   if (!floorArm) return false;
   const { p, k } = floorDesk(floorArm.key),
     s = p && session(p, k);
+  if (s?.live && !floorArm.shown && s.last >= floorArm.pastedAt) {
+    const screen = screenText(s);
+    floorArm.shown = Floor.echoed(floorArm.text, screen, floorArm.before);
+  }
   return Floor.armed({ ...floorArm, current: floorPick, live: !!s?.live, last: s?.last });
 }
 function armReturn() {
-  const b = $('.pressReturn', getPane(proj(), 'floor') || document);
-  if (b && floorArmed()) b.focus({ preventScroll: true });
+  const box = $('.inspector', getPane(proj(), 'floor') || document),
+    b = $('.pressReturn', box || document);
+  if (!b || !floorArmed() || floorArm.ready) return;
+  floorArm.ready = true;
+  // Typing that has moved on stays where it is.
+  const at = document.activeElement;
+  if (at === document.body || (box?.contains(at) && !at.value)) b.focus({ preventScroll: true });
 }
 // New output after a paste could be an approval question. Step back so it gets read.
 function disarmReturn(box) {
-  if (!floorArm?.released || floorArm.key !== floorPick || floorArmed()) return;
+  if (!floorArm?.released || floorArm.key !== floorPick) return;
+  if (floorArmed()) return armReturn();
+  // Give the terminal a moment to show the text.
+  if (!floorArm.ready && Date.now() - floorArm.pastedAt < 1500) return;
+  if (!floorArm.ready && !floorArm.working) {
+    floorArm = null;
+    const note = 'Jarv can’t see your text in the terminal. Open the terminal and check before you press Return.';
+    setIn($('.instructHelp', box), note);
+    toast(note, 7000);
+    return;
+  }
   const held = document.activeElement === $('.pressReturn', box);
   floorArm = null;
   if (!held) return;
@@ -807,8 +856,10 @@ async function floorReturn(p, k) {
   floorArm = null;
   const s = session(p, k);
   if (!s?.live) throw Error('This terminal has ended.');
+  const pasted = s.pasted;
   await api('input', { id: s.id, text: '\r' });
-  s.pasted = 0;
+  // Text pasted while this was on its way still waits for its own Return.
+  if (s.pasted === pasted) s.pasted = 0;
   s.asked = s.touched = Date.now();
   updateActivity();
   toast('Pressed Return in ' + names[k] + ' · ' + p.name);

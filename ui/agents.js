@@ -368,16 +368,16 @@ function pasteInto(s, text) {
   s.pasted = Date.now();
   s.lastPaste = text;
 }
-function handoffDialog(p, k) {
+function handoffDialog(p, k, picked = '') {
   const editor = agents.find((key) => running(p, key) && session(p, key).writer);
   const dest = k === 'claude' ? 'codex' : k === 'codex' ? 'claude' : editor || 'claude';
   const floor = S.area === 'station' && front(proj()) === 'floor';
   let source;
   if (mac) {
     const s = session(p, k);
-    source = s?.term.getSelection() || (s ? screenText(s) : '');
+    source = picked || s?.term.getSelection() || (s ? screenText(s) : '');
   } else {
-    source = sampleText(samples[p.seed], k);
+    source = picked || sampleText(samples[p.seed], k);
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed && getPane(p, k)?.contains(sel.anchorNode)) source = String(sel);
   }
@@ -848,7 +848,12 @@ function stopDialog(p, k, close = false) {
       if (session(p, k) !== s) return;
       s.closeAtExit = close;
       s.stopAsked = true;
-      if (s.live) await api('stop', { id: s.id });
+      if (s.live)
+        await api('stop', { id: s.id }).catch((e) => {
+          // It's still running, so a later exit is not one you asked for.
+          s.stopAsked = s.closeAtExit = false;
+          throw e;
+        });
       else if (close) closePane(p, k);
     },
     true
@@ -860,7 +865,7 @@ function terminalEvent(e) {
   if (e.kind === 'bytes') {
     if (Date.now() - (s.last || 0) >= 2700) s.burst = Date.now();
     s.last = Date.now();
-    return new Promise((resolve) => s.term.write(toBytes(e.data), () => resolve(true)));
+    return new Promise((resolve) => s.term.write(toBytes(e.data), () => (armReturn(), resolve(true))));
   }
   if (e.kind === 'exit') {
     s.live = false;
@@ -928,8 +933,9 @@ function updateActivity() {
   if (proj()?.visible.includes('floor')) syncFloor();
 }
 function agentReport(c = {}) {
-  if (!mac) return { text: activeBrief(), spoken: activeBrief(), key: '' };
   const named = c.place && matchWorkspace(c.place, S.projects.map((p) => p.name));
+  if (c.soft && !named) return null;
+  if (!mac) return { text: activeBrief(), spoken: activeBrief(), key: '' };
   if (c.place && !named) return { text: 'I couldn’t match a workspace called “' + c.place + '”.', key: '' };
   const pid = named ? S.projects.find((p) => p.name === named).id : '';
   const rows = [...sessionMap.values()].map((s) => ({
@@ -942,6 +948,10 @@ function agentReport(c = {}) {
     prompt: s.prompt,
     line: c.scope === 'one' ? Floor.lastLine(screenText(s, 6), 90) : '',
   }));
+  if (c.scope === 'all' && pid) {
+    const here = rows.filter((s) => s.pid === pid);
+    return here.some((s) => s.live) ? Floor.report(here, watch, { scope: 'all' }) : { text: 'No agents are running in ' + named + '.', key: '' };
+  }
   return (
     Floor.report(rows, watch, { scope: c.scope, agent: c.agent, pid, current: S.current }) || {
       text: names[c.agent] + ' isn’t running' + (named ? ' in ' + named : '') + '.',

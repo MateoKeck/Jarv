@@ -711,10 +711,10 @@ function addressed(body, names) {
 const commandGroups = {
   'Your day': ['Good morning', 'Wrap up my day', 'What should I work on next?', "What's on my calendar tomorrow?", 'When is my next meeting?', 'Am I free tomorrow at 3 pm?', 'Find time for a 30 minute workout tomorrow', 'Start a 25 minute focus timer', 'How long did I focus this week?', 'How much time is left?'],
   Agents: ['Who needs me?', 'What are my agents doing?', 'What is Codex doing?', 'Tell Codex in Jarv to run the tests', 'Ask both agents to plan a new feature', 'Start Codex in Jarv', 'Start my agents', 'Pair agents to add a voice shortcut', 'Show the agent floor', 'Check my pull requests', 'Review my changes'],
-  Planner: ['Remind me to call Sam tomorrow at 9 am', 'Remind me in 20 minutes to take a walk', 'Remind me Friday at 3 pm to send the invoice', 'Add a habit Read', 'Add a goal Launch AINA', 'Check off Read', 'Journal Today I learned…', 'Make a study plan for CFA Level I', 'Weekly review'],
+  Planner: ['Remind me to call Sam tomorrow at 9 am', 'Remind me in 20 minutes to take a walk', 'Remind me Friday at 3 pm to send the invoice', 'Move send the invoice to Monday', 'Add a habit Read', 'Add a goal Launch AINA', 'Check off Read', 'Journal Today I learned…', 'Make a study plan for CFA Level I', 'Weekly review'],
   Markets: ['Read my market brief', 'How did NVIDIA do versus SPY?', 'What is the ten-year Treasury yield?', 'Quote Bitcoin'],
   Health: ['How did I sleep?', 'How many steps did I take yesterday?', 'I slept 7.5 hours', 'Log a 45 minute workout'],
-  Creator: ['Reel idea sunrise over Koh Tao', 'Photo idea gym mirror in black and white'],
+  Creator: ['Reel idea sunrise over Koh Tao', 'Photo idea gym mirror in black and white', 'What am I posting this week?'],
   'Memory and apps': ['Remember that my best focus time is the morning', 'Recall focus', 'Run deep work', 'Open Market Desk', 'Open Creator Studio', 'Open Coding Station', 'Ask Daybook to prepare a meeting brief'],
 };
 // Command-K. Lower is better: whole title, start of it, starts of words, initials, other names, anywhere.
@@ -771,6 +771,7 @@ function suggestCommands(text, list = Object.values(commandGroups).flat()) {
 }
 // Only a whole, plain answer counts. "Save the whales" is not a yes.
 function confirmWord(text) {
+  if (/\d/.test(text)) return '';
   const t = String(text).toLowerCase().replace(/[’]/g, "'").replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ').trim();
   if (/^(?:yes|yep|yeah|save|save it|yes save it|sure|ok|okay|sounds good)(?: please)?$/.test(t)) return 'save';
   if (/^(?:no|nope|cancel|cancel (?:that|it)|don't save(?: it)?|do not save(?: it)?|never ?mind|stop)(?: (?:please|thanks|thank you))?$/.test(t)) return 'cancel';
@@ -801,26 +802,276 @@ function followUp(text, last, names = [], today = dayKey()) {
     // Without a day in the words, read the time on the day already being discussed.
     const named = /today|tomorrow|tonight|day\b|this (?:morning|afternoon|evening)/i.test(rest),
       base = named ? today : last.day || today,
-      c = parseCommand('am i free ' + rest, base);
+      c = readCommand('am i free ' + rest, base);
     if (c.kind !== 'agenda') return null;
-    const day = named || base !== today ? c.day : base;
+    // Late midnight belongs to the next day, as it does when asked in full.
+    const day = named || base !== today || c.time.startsWith('00:') ? c.day : base;
     if (!last.free) return c.time || c.part ? null : { ...last, day };
     return { ...last, day, time: c.time || (c.part ? '' : last.time), part: c.part || (c.time ? '' : last.part) };
   }
   if (last.kind === 'agents' && (last.scope === 'one' || last.scope === 'all')) {
-    const c = parseCommand('what is ' + rest + ' doing', today);
+    const c = readCommand('what is ' + rest + ' doing', today);
     if (c.kind === 'agents') return { ...c, place: c.place || last.place || '' };
     const place = last.scope === 'one' && matchWorkspace(rest, names);
     return place ? { ...last, place } : null;
   }
   return null;
 }
-function parseCommand(text, today = dayKey()) {
-  const t = text
+// People open with "yo", "hey can you" and "so uh". None of it changes what they ask for.
+// Only the start is touched, so the words of a task, memory or journal entry stay as said.
+function plainStart(text) {
+  const opener =
+    /^(?:(?:hey|okay|ok)[,\s]+)?jarvis\b[,\s!.:]*|^(?:hey|hi|hello|yo|okay|ok|alright|aight|all right|so|well|um+|uh+|er+|bro|dude|man|just|actually|real quick|quick|please|pls|like)(?:[,\s!.]+|$)|^(?:(?:can|could|would|will) (?:you|u)|i(?: need|'d like| want) you to)[,\s]+|^(?:do you know|tell me|let me know) (?=(?:what|how|when|who|my)\b)/i;
+  let s = text.trim();
+  for (let i = 0; i < 8; i++) {
+    const next = s.replace(opener, '').trim();
+    if (next === s) break;
+    s = next;
+  }
+  return s
+    .replace(/^(what|how|who|when|where)(?:s| s) /i, "$1's ")
+    .replace(/^how'?d /i, 'how did ')
+    .replace(/^im /i, "i'm ")
+    .replace(/^ive /i, "i've ")
+    .replace(/^dont /i, "don't ")
+    .replace(/^lets /i, "let's ")
+    .replace(/^(?:gimme|give me) /i, 'give me ')
+    .replace(/^open up /i, 'open ')
+    .replace(/^(?:(?:let me|lemme|i (?:want|need|wanna)(?: to)?) )?(?:see|show me) (?!(?:how|what|why|when|where|who|if|an?|some)\b)(?:my |the )?/i, 'show ')
+    .replace(/^show me (?=(?:what|when|how)'s )/i, '')
+    .replace(/^(?:jump (?:in)?to|hop (?:in|on)?to|switch (?:me )?(?:over )?to|head to|get me to) /i, 'switch to ')
+    .replace(/^(?:fire|spin|boot) up (?=(?:my |the )?(?:claude|codex|code ?rabbit|both agents|agents)\b)/i, 'start ')
+    .replace(/^(?:kill|shut down|quit|close) (?=(?:my |the )?(?:claude|codex|code ?rabbit)\b)/i, 'stop ')
+    .replace(/^(?:have|get) (claude(?: code)?|codex) (?!to\b|(?:done|finished|stuck|started|going|running|back|up|in|on|for)\b)/i, 'have $1 to ');
+}
+const countWord = '(?:\\d{1,3}|an?|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)';
+// "an hour and a half" and "twenty five minutes" in minutes. 0 when it isn't a length.
+function spokenMinutes(text) {
+  const s = text.toLowerCase().trim();
+  if (/^(?:a )?half (?:an |a )?hour$/.test(s)) return 30;
+  const m = s.match(new RegExp('^(' + countWord + ')( and a half)?[- ](min(?:ute)?s?|hours?|hrs?)(?: and (a half|' + countWord + ')(?: min(?:ute)?s?)?)?$'));
+  if (!m) return 0;
+  const hours = m[3][0] === 'h',
+    extra = m[4] === 'a half' ? 30 : m[4] ? delayCount(m[4]) : 0;
+  if (!hours && (m[2] || m[4])) return 0;
+  return (delayCount(m[1]) + (m[2] ? 0.5 : 0)) * (hours ? 60 : 1) + extra;
+}
+// The end of a dictated task, written the way extractTask reads it: "at like six thirty tonight"
+// becomes "tonight at 6:30". Words that aren't clearly a time stay where they are.
+function spokenTime(text) {
+  const hours = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve',
+    weekday = '(?:sun|mon|tues|wednes|thurs|fri|satur)day',
+    part = '(?:morning|afternoon|evening|night)',
+    hourOf = (v) => (/^\d/.test(v) ? v : String(delayCount(v)));
+  let s = text
     .trim()
-    .replace(/^(?:hey |okay |ok )?jarvis\b[,\s!.:]*/i, '')
-    .replace(/^(?:(?:please|(?:can|could|would|will) you(?: please)?|i(?: need|'d like| want) you to)[,\s]+)+/i, '')
-    .trim();
+    .replace(/[.!?]+$/, '')
+    .replace(/\b(?:tmrw|tmr|tmw)\b/gi, 'tomorrow')
+    .replace(/\btonite\b/gi, 'tonight');
+  const polite = s.match(/^(.+?),? (?:please|pls|thanks|thank you)$/i);
+  if (polite && !/\b(?:say|saying|write|send|a|to|and|with)$/i.test(polite[1])) s = polite[1];
+  const loose = '(?: (?:like|around|about|maybe|uh+|um+))*';
+  const wait = s.match(new RegExp(' in' + loose + ' ((?:a )?half an hour|a couple(?: of)? hours|' + countWord + '(?: and a half)? (?:min(?:ute)?s?|hours?|hrs?)(?: and a half)?)$', 'i'));
+  if (wait) {
+    const n = /couple/i.test(wait[1]) ? 120 : spokenMinutes(wait[1]);
+    return n ? s.slice(0, wait.index) + ' in ' + n + ' minutes' : s;
+  }
+  const day = '(?: (?:on |for )?(?:today|tonight|(?:tomorrow|' + weekday + ')(?: ' + part + ')?)| (?:in the|this) ' + part + ')?$';
+  const turn = s.match(new RegExp(' (?:at|by|around)' + loose + ' (half past|quarter past|quarter to) (' + hours + '|\\d{1,2})(' + day.slice(0, -1) + ')$', 'i'));
+  const clock =
+    !turn &&
+    s.match(
+      new RegExp(
+        ' (?:(?:(?:at|by|around)' + loose + ' )(' + hours + '|\\d{1,2})|(?:for )?(' + hours + '|\\d{1,2})(?=(?:[: ]?(?:[0-5]\\d|fifteen|thirty|forty[- ]five))? ?[ap]\\.? ?m\\b))' +
+          '(?:[: ]?([0-5]\\d|fifteen|thirty|forty[- ]five))?(?: ?(?:o\'?clock|-?ish))?(?: ?([ap])\\.? ?m\\.?)?(' + day.slice(0, -1) + ')$',
+        'i'
+      )
+    );
+  if (turn) {
+    const h = Number(hourOf(turn[2])),
+      to = /to$/i.test(turn[1]);
+    if (h < 1 || h > 12) return s;
+    return s.slice(0, turn.index) + turn[3] + ' at ' + (to ? (h + 10) % 12 + 1 : h) + ':' + (to ? '45' : /^half/i.test(turn[1]) ? '30' : '15');
+  }
+  if (clock) {
+    const h = hourOf(clock[1] || clock[2]),
+      min = !clock[3] ? '' : ':' + (/^\d/.test(clock[3]) ? clock[3] : delayCount(clock[3]));
+    // "Between 5 and 6 pm" and "before 6 pm" aren't one time.
+    if (Number(h) > 23 || /\b(?:and|or|to|than|from|between|before|after|until|till|since|not)$/i.test(s.slice(0, clock.index))) return s;
+    return s.slice(0, clock.index) + clock[5] + ' at ' + h + min + (clock[4] ? ' ' + clock[4].toLowerCase() + 'm' : '');
+  }
+  // With no clock time the day is still plain, and the part of it stays in the words.
+  if (/ tonight$| this (?:morning|afternoon|evening)$/i.test(s)) return s + ' today';
+  const named = s.match(new RegExp('^(.+?) (?:on )?(tomorrow|' + weekday + ') (' + part + ')$', 'i'));
+  if (named && !/ (?:next|this|last|every|and|or|since|before|after|until|till|from|the|a)$/i.test(named[1])) return named[1] + (/night/i.test(named[3]) ? ' at night ' : ' in the ' + named[3] + ' ') + named[2];
+  return s;
+}
+// Names people say for a ticker. A ticker on the watchlist already answers to itself.
+const saidTickers = {
+  nvidia: 'NVDA', nasdaq: 'QQQ', 's&p': 'SPY', 's&p 500': 'SPY', 's and p': 'SPY', 's and p 500': 'SPY', 'sp 500': 'SPY', apple: 'AAPL', tesla: 'TSLA',
+  google: 'GOOGL', alphabet: 'GOOGL', microsoft: 'MSFT', amazon: 'AMZN', meta: 'META', netflix: 'NFLX', broadcom: 'AVGO', micron: 'MU', semis: 'SOXX',
+  'small caps': 'IWM', 'two year': 'US2Y', '2 year': 'US2Y', 'five year': 'US5Y', '5 year': 'US5Y', 'ten year': 'US10Y', '10 year': 'US10Y', 'thirty year': 'US30Y', '30 year': 'US30Y',
+};
+// '' unless the words clearly name something traded, so "how is mom doing" stays a question.
+function saidMarket(text) {
+  const stock = /(?: stock| shares)$/i.test(text),
+    q = text.trim().replace(/^the /i, '').replace(/(?: stock| shares| price| yield)$/i, '').replace(/-/g, ' ').toLowerCase(),
+    up = q.toUpperCase();
+  if (Object.hasOwn(saidTickers, q)) return saidTickers[q];
+  if (/^\$[a-z]{1,5}$/.test(q)) return up.slice(1);
+  const known = [...Market.blank().watch, ...Market.coins, ...Market.rates];
+  if (known.some((s) => s === up || s === up + '-USD' || Market.label(s).toUpperCase() === up)) return up;
+  return stock && /^[a-z]{1,5}$/.test(q) ? up : '';
+}
+function parseCommand(text, today = dayKey()) {
+  const s = plainStart(text),
+    c = readCommand(s, today);
+  // A plain command wins. Looser wording is read only where nothing clear was said.
+  const loose = ['ask', 'open', 'routine', 'journal'].includes(c.kind) ? looseCommand(s, today) : null,
+    out = loose || c;
+  if (out.kind === 'task') return { ...out, body: spokenTime(out.body) };
+  const tail = /(?:,? (?:please|pls|thanks|thank you|for me|real quick|right now|rn|bro|man|dude))+$/i;
+  if (['open', 'complete', 'market', 'routine'].includes(out.kind)) out.body = out.body.replace(tail, '');
+  if (out.place) out.place = out.place.replace(tail, '');
+  if (out.kind === 'market' && Object.hasOwn(saidTickers, out.body.toLowerCase()) && out.body.toLowerCase() !== 'nvidia') out.body = saidTickers[out.body.toLowerCase()];
+  return out;
+}
+function looseCommand(text, today) {
+  const action = (kind, body = '') => ({ kind, body }),
+    // Fillers in the middle go only here. Text that is saved is read from the original words.
+    t = text
+      .replace(/[.!?]+$/, '')
+      .replace(/(?:,? (?:please|pls|thanks|thank you|for me|real quick|right now|rn|bro|man|dude|yet|jarvis))+$/i, '')
+      .replace(/,? (?:uh+|um+),?(?= )/gi, '')
+      .replace(new RegExp(' (?:like|about|around|maybe) (?=' + countWord + '\\b)', 'gi'), ' ')
+      .trim(),
+    is = (pattern) => t.match(new RegExp('^(?:' + pattern + ')$', 'i')),
+    dayWord = '(today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)',
+    dayOf = (v) => (!v ? '' : /^to(?:day|night)$/i.test(v) ? today : extractTask('x ' + v, today).due);
+  let m;
+  const said = t === text ? null : readCommand(t, today);
+  if (said && /^(?:agenda|agents?|block|brief|clock|evening|fitness|focus(?:ed)?|help|log|market|open|priorities|review|timer)$/.test(said.kind)) return said;
+  if (is("what(?:'s| is) today(?:'s date)?")) return action('clock');
+  // What now, and the shape of a day or a week.
+  if (is("what now|now what|what(?:'s| is) (?:up )?next(?: for me)?|(?:run|walk) me through (?:my|the|today's) day|what(?:'s| does) my day look(?:ing)? like(?: today)?|what(?:'s| does) today look like|how(?:'s| is) my day(?: looking)?|what(?:'s| is) (?:on|up) for today|what(?:'s| is) my day")) return action('brief');
+  if (is("what (?:should|do|can) i (?:do|work on|focus on|tackle)(?: (?:now|next|first|today))?|what(?:'s| is) the (?:move|priority|plan)(?: (?:now|today))?|what(?:'s| is) (?:due|overdue)(?: today)?|what do i (?:need|have) to (?:do|get done)(?: today)?|what are my (?:priorities|tasks)(?: (?:for )?today)?")) return action('priorities');
+  if (is("(?:how(?:'s| is)|what(?:'s| is| does)) my week look(?:ing)?(?: like)?|what(?:'s| is| do i have) (?:on|going on|happening)? ?this week|what do i have this week|what(?:'s| is) (?:on )?(?:my|the) (?:schedule|calendar|agenda) (?:for )?this week")) return action('agenda');
+  if (
+    (m = is(
+      "(?:what(?:'s| is| does) (?:my )?(?:the plan for )?" + dayWord + " look(?:ing)? like|how(?:'s| is| does) (?:my )?" + dayWord + " look(?:ing)?|what(?:'s| is) my (?:day|schedule|calendar) (?:look )?(?:like )?(?:for |on )?" + dayWord +
+        '|what(?: do i have|\'s| is(?! today)| have i got) (?!today$)(?:the plan (?=for))?(?:going on |happening |up |on )?(?:for |on )?' + dayWord + '|what(?:\'s| is) on (?:my|the) (?:calendar|schedule|agenda) (?:for |on )?' + dayWord + '|what am i doing (?:on )?' + dayWord +
+        '|show (?:calendar|schedule|agenda) (?:for |on )?' + dayWord +
+        ')'
+    ))
+  )
+    return { ...action('agenda'), day: dayOf(m.slice(1).find(Boolean)) };
+  if (is("how long (?:until|till|til|before) my next (?:meeting|event|call|class)|(?:when|what)(?:'s| is) my next (?:class|thing|appointment)|what(?:'s| is) (?:up )?next on my (?:calendar|schedule)")) return { ...action('agenda'), next: true };
+  if ((m = is('when am i (?:free|open|available)(?: (?:on )?' + dayWord + ')?'))) return { ...action('agenda'), free: true, day: dayOf(m[1]) || today, time: '', part: /tonight/i.test(m[1] || '') ? 'evening' : '' };
+  if (/^(?:(?:do|have) i (?:have |got )|(?:have i )?got |am i )/i.test(t)) {
+    const asked = t.replace(/^(?:(?:do|have) i (?:have|got)|(?:have i )?got) (anything|something|plans|meetings|a meeting|any meetings)(?: (?:going on|planned|scheduled|happening|on))?(?= )/i, (_, v) => 'do i have ' + (v === 'meetings' ? 'any meetings' : v));
+    const plain = spokenTime(asked.replace(/day night\b/i, 'day evening').replace(/tomorrow night\b/i, 'tomorrow evening')).replace(/ (tonight|this \w+) today$/i, ' $1'),
+      free = readCommand(plain.replace(/ (tonight|this \w+) today$/i, ' $1'), today);
+    if (free.kind === 'agenda') return free;
+  }
+  // Finding time, and the focus timer.
+  const span = '((?:half an hour|' + countWord + '(?: and a half)?[- ](?:min(?:ute)?s?|hours?|hrs?)(?: and (?:a half|' + countWord + '(?: min(?:ute)?s?)?))?))',
+    doing = '(focus(?: block)?|study(?:ing)?|work(?:ing)? ?out|(?:the )?gym|lift(?:ing)?|(?:go for )?a walk|walk|(?:go for )?a run|run|film(?:ing)?|exercise)',
+    slot = (v) => (/stud/i.test(v) ? 'study' : /gym|lift|work/i.test(v) ? 'workout' : /walk/i.test(v) ? 'walk' : /run/i.test(v) ? 'run' : /film/i.test(v) ? 'film' : /exer/i.test(v) ? 'exercise' : 'focus'),
+    block = (what, length, day) => ({ ...action('block', slot(what)), minutes: length ? spokenMinutes(length) : 25, ...(day ? { day: dayOf(day) } : {}) });
+  if ((m = is('(?:find|block|book|schedule)(?: me| off| out)? (?:' + span + '|(?:some |me )?time) (?:to|for) (?:a |my )?' + doing + '(?: (?:on |for )?' + dayWord + ')?'))) return block(m[2], m[1], m[3]);
+  if ((m = is('(?:when can i (?:go to |hit |get to )?|do i have time (?:for|to) (?:a |my )?|(?:schedule|book|block) (?:a |my )?)' + doing + '(?: (?:on |for )?' + dayWord + ')?'))) return block(m[1], '', m[2]);
+  if (
+    (m = is("(?:start|set|give me|begin) (?:a |an |my )?(?:" + span + " )?(?:focus(?:ing)?(?: session| timer| block)?|timer|stud(?:y|ying)(?: session| timer)?)(?: for " + span + ')?')) ||
+    (m = is("(?:let's |i'm gonna |i want to |i wanna |let me )?(?:lock in|focus|study)(?: for)? " + span + "()")) ||
+    (m = is("(?:let's |time to )?lock in()()"))
+  )
+    return action('focus', m[1] || m[2] ? String(Math.round(spokenMinutes(m[1] || m[2]))) : '');
+  if (is('(?:start|do) (?:a )?pomodoro(?: timer| session)?')) return action('focus', '25');
+  // Jarv's timer can pause, not clear. The answer says "paused".
+  if ((m = is('(pause|stop|cancel|end|resume|continue|unpause|kill) (?:the |my )?(?:(?:focus )?timer|(?:focus|study) session)'))) return action('timer', /^(?:resume|continue|unpause)$/i.test(m[1]) ? 'resume' : 'pause');
+  if (is("how (?:much time|long|many minutes) (?:do i have left|is left|left|have i got left)(?: on (?:the|my) timer)?")) return action('timer', 'left');
+  if ((m = is("(?:how (?:long|much|many (?:hours|minutes)) (?:did|have) i (?:been )?(?:focus(?:ed|ing)?|study|stud(?:ied|ying))|what(?:'s| is) my (?:study|focus) time)(?: for)?( today| this week| so far)?")))
+    return action('focused', /week/i.test(m[1] || '') ? 'week' : 'day');
+  // Tasks. Each one still opens its dialog, or reads back before it saves.
+  if ((m = text.match(/^(?:put|throw|stick|add) (.+?) (?:on|onto|in|to) (?:my|the) (?:to[- ]?do(?:s| list)?|tasks?(?: list)?|list)((?: (?:for|by|on|at) | (?=today|tonight|tomorrow)).+)?$/is))) return action('task', m[1] + (m[2] || ''));
+  if ((m = text.match(/^(?:add to (?:my|the) (?:to[- ]?do )?list|new (?:task|to-?do)|add (?:a )?(?:todo|reminder)(?: to)?)[: ,]+(.+)/is))) return action('task', m[1]);
+  const when = '((?:in|at|around|by|for) .{1,40}?|(?:on )?(?:today|tonight|tomorrow|tmrw|this (?:morning|afternoon|evening)|(?:sun|mon|tues|wednes|thurs|fri|satur)day).{0,40}?)';
+  if ((m = text.match(new RegExp('^(?:remind me|set (?:me )?(?:a )?reminder) ' + when + ' (?:to|about) (.+)$', 'is')))) return action('task', m[2].replace(/[.!?]+$/, '') + ' ' + m[1].replace(/^for (?=\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon)\b)/i, 'at ').replace(/^for /i, ''));
+  if ((m = text.match(/^(?:remind me|set (?:me )?(?:a )?reminder) (?:about |for )?(?!(?:what|how|why|when|where|who|which|if|that|of|again|later|about|to|in|at|on|every|today|tonight|tomorrow|this|next)\b)(.{2,})/is)) && !/\?$/.test(text)) return action('task', m[1]);
+  if ((m = is('(?:mark|check|cross|tick) (.+?) (?:as |off as )?(?:done|off|complete|completed|finished)(?: my list)?')) || (m = is('(?:cross|tick|check) off (.+)'))) return action('complete', m[1]);
+  // Anything can be "finished", so these act only when a task or habit has that name.
+  if ((m = is("(?:i'm |i am |all )?(?:done with|finished with) (.+)|i(?:'ve| have)? (?:just )?(?:finished|did|completed) (.+)|finished (.+)")) && !healthLog(spokenHealth(t))) return { ...action('complete', (m[1] || m[2] || m[3]).replace(/^(?:my )?(.+) habit$/i, '$1').replace(/^my /i, '')), soft: true };
+  if ((m = text.match(/^(?:move|push|bump|reschedule)(?: back)? (.+?) (?:to|till|until) (.+)$/i))) {
+    const to = m[2].replace(/^(?:like|around|about) /i, ''),
+      read = [' ', ' at '].map((join) => extractTask(spokenTime('x' + join + to), today)).find((v) => (v.due || v.time) && v.title === 'x' && !v.unclear);
+    if (read) return { ...action('move', m[1]), day: read.time && !/day\b|tomorrow|tonight|tmrw/i.test(to) ? '' : read.due, time: read.time, ...(read.assumed ? { assumed: true } : {}) };
+  }
+  // Habits, journal and memory.
+  if (is("(?:what|which|any) habits (?:do i (?:still )?have left|are left|left|do i have)(?: today)?|did i (?:do|finish|hit) (?:all )?(?:of )?my habits(?: today)?|how are my habits(?: today)?|what(?:'s| is) left (?:for |to do )?today")) return action('evening');
+  if ((m = text.match(/^(?:new|start a) (habit|goal)[: ,]+(.+)/is))) return action(m[1].toLowerCase(), m[2]);
+  if ((m = text.match(/^(?:journal entry|dear diary|(?:add|write) (?:this )?(?:to|in) my journal)[: ,]+(?:that )?(.+)/is))) return action('journal', m[1]);
+  if ((m = text.match(/^(?:keep in mind|note to self|save to memory|(?:make|take) a note(?= that\b|:))[: ,]+(?:that )?(.+)/is))) return action('remember', m[1]);
+  if ((m = is("(?:what did i (?:tell you|say|note|save) about|do you remember|what do you know about) (?:what i said about )?(.+)"))) return action('recall', m[1]);
+  // Agents. "Done" and "waiting" only count with an agent in the sentence.
+  if (is("(?:which|what) (?:agents? )?should i check(?: on)? ?(?:next|first)?|who(?:'s| is) (?:waiting(?: on me)?|stuck|blocked)|(?:does|do) (?:anyone|anybody|any agents?|my agents) need me|who should i check(?: on)? (?:next|first)|(?:is )?anything (?:waiting on|need) me|next agent(?: to check)?")) return { ...action('agents'), scope: 'needs' };
+  if (is("how(?:'s| is| are) (?:everybody|everyone|the agents|my agents|the team)(?: doing)?|are (?:the|my) agents (?:still )?(?:done|finished|running|working)|what are (?:the|my) agents (?:working on|doing)|what(?:'s| is) everyone (?:doing|working on)")) return { ...action('agents'), scope: 'all' };
+  // A workspace has to answer to the name. Otherwise the words stay a question.
+  if ((m = is("(?:what(?:'s| is) (?:going on|happening|running)|how(?:'s| is) it going|how are things) (?:in|on|over in) (?:the )?([\\w -]{2,40}?)(?: workspace)?")) && !/^(?:markets?|stocks?|world|news)$/i.test(m[1])) return { ...action('agents'), scope: 'all', place: m[1], soft: true };
+  // Health answers go to the screen and are never read aloud.
+  if (is('how (?:many|much) (?:steps|exercise|sleep|workouts) (?:did|have) i (?:gotten|got|get|hit|done|do|had)(?: (?:so far|today|yesterday|last night))*')) return action('fitness', t);
+  if ((m = is("did i (?:work ?out|lift|exercise|hit the gym)( today| yesterday)?"))) return action('fitness', 'how many workouts' + (m[1] || ''));
+  if ((m = is('(?:did i hit|how are|how close am i to) my (?:steps?|step goal)( today| yesterday)?'))) return action('fitness', 'how many steps' + (m[1] || ''));
+  const log = healthLog(spokenHealth(t));
+  if (log) return { ...action('log'), ...log };
+  // Markets. Both sides of a comparison must be something traded.
+  const ago = '(?: today| so far| this morning)?';
+  if (is("(?:how(?:'s| is| are| did)|what(?:'s| is| are| did)|what happened (?:in|with|to)) (?:the |my )?(?:stock )?markets?(?: (?:doing|do|looking|look|up to))?" + ago + '|(?:the )?market (?:update|check|summary)|(?:give me|read|show) (?:me )?(?:the |my |a )?market (?:brief(?:ing)?|recap|update|summary)')) return action('market');
+  if (
+    (m = is("(?:how(?:'s| is| are| did)) (.+?) (?:doing|do|trading|looking|perform)" + ago + "|(?:what|where)(?:'s| is) (.+?) (?:at|trading(?: at)?|going for)" + ago + '|how much is (.+?)' + ago + '|(?:is|did) (.+?) (?:up|down|go up|go down)' + ago + '|(.+?) price' + ago))
+  ) {
+    const name = m.slice(1).find(Boolean),
+      symbol = saidMarket(name);
+    if (symbol) return action('market', symbol);
+  }
+  if ((m = is('(?:compare (.+?) (?:to|with|and|vs\\.?|versus|against) (.+?)|(?:how did )?(.+?) (?:do |perform )?(?:vs\\.?|versus|against) (.+?)|(?:did|is) (.+?) (?:beat|beating|outperform(?:ing)?) (.+?))' + ago))) {
+    const [a, b] = m.slice(1).filter(Boolean).map(saidMarket);
+    if (a && b && a !== b) {
+      const [own, other] = a === 'SPY' ? [b, a] : [a, b];
+      return { ...action('market', own), compare: true, ...(other === 'SPY' ? {} : { against: other }) };
+    }
+  }
+  // Posts.
+  if ((m = text.match(/^(?:(?:i have|i've got|i got|save|here's|new|add|got) )?(?:an |this |my )?(?:idea for (?:a |an )?(reel|photo|tiktok|post|video)|(reel|photo|tiktok|post|video) idea)[: ,]+(?:about |where |of )?(.+)/is)) && !/\?$/.test(text))
+    return { ...action('idea', m[3].replace(/[.!?]+$/, '')), format: (m[1] || m[2]).toLowerCase() === 'photo' ? 'photo' : 'reel' };
+  if ((m = is("(?:what am i posting|what(?:'s| is) (?:going|getting) (?:out|posted)|(?:what(?:'s| is) )?(?:show )?(?:my )?(?:posting|post|content) (?:plan|schedule|calendar)|(?:what|which|do i have any|any) posts (?:do i have )?(?:going out|planned|scheduled|coming up))(?: (?:for )?(today|tomorrow|this week|next))?"))) {
+    const range = (m[1] || 'this week').toLowerCase();
+    return { ...action('posts'), range: range === 'this week' ? 'week' : range };
+  }
+  if (is("(?:when(?:'s| is)|what(?:'s| is)) my next post(?: going out)?|when do i post next|what am i posting next")) return { ...action('posts'), range: 'next' };
+  // Settings and help.
+  if (is("(?:change|pick|switch) (?:your|the|jarvis'?s?) voice|(?:open |show )?(?:voice|speech) settings")) return action('open', 'voice settings');
+  if (is("(?:turn on|turn off|switch to|enable|use) (?:dark|light|night) mode|(?:change|open) (?:my |the )?(?:settings|preferences|theme|wallpaper|name|text size)|settings|preferences|make the text (?:bigger|smaller)")) return action('open', 'settings');
+  if (is("what (?:can|should|do) i (?:say|ask|tell)(?: (?:to )?you)?|what (?:else )?can (?:you|u|i) do(?: here)?|what (?:commands|things) (?:do you (?:have|know)|can i (?:say|use))|(?:show |list )?(?:all )?commands|help me|how do i use (?:this|you|jarvis|jarv)|what do you do")) return action('help');
+  // "Show" and "go to" are everyday verbs. These are never places.
+  if (/^(?:show me (?:how|what|why|when|where|who|if|an?|some)\b|go to (?:sleep|bed|hell|the (?:gym|store))\b)/i.test(text)) return action('ask', text);
+  return null;
+}
+// "I slept like seven and a half hours", "I hit 10k steps", "I lifted for an hour".
+function spokenHealth(text) {
+  let s = text
+    .toLowerCase()
+    .replace(/^(?:just |i just |i )?(?=(?:slept|walked|ran|took|did|hit|got|finished|had|lifted|worked out)\b)/, 'i ')
+    .replace(/(\d+(?:\.\d+)?) ?k steps/, (_, n) => Math.round(n * 1000) + ' steps')
+    .replace(/^i (?:hit|got) (?=[\d,]+ steps)/, 'i did ');
+  const gym = s.match(new RegExp('^i (?:lifted|worked out|trained|exercised)(?: for)? (.+?)( today| yesterday)?$'));
+  if (gym) {
+    const n = spokenMinutes(gym[1]);
+    return n ? 'log ' + n + ' minute workout' + (gym[2] || '') : s;
+  }
+  const words = new RegExp('\\b(?!an?\\b)' + countWord + '(?=(?: and a half)?[- ](?:hours?|hrs?|min(?:ute)?s?|miles?|kilometers?)\\b)', 'g');
+  return s.replace(words, (v) => (/^\d/.test(v) ? v : delayCount(v)));
+}
+function readCommand(t, today) {
   let m;
   const action = (kind, body = '') => ({ kind, body });
   const say = (pattern) => new RegExp('^(?:' + pattern + ')(?:,? (?:please|thanks|thank you))?[.!?]*$', 'i');
@@ -886,7 +1137,10 @@ function parseCommand(text, today = dayKey()) {
     ))
   ) {
     const part = m[1].match(/morning|afternoon|evening|tonight/i)?.[0].toLowerCase() || '',
-      when = extractTask('x' + m[1].replace(/ (?:(?:this|in the) )?(?:morning|afternoon|evening)| tonight/i, ''), today);
+      words = 'x' + m[1].replace(/ (?:(?:this|in the) )?(?:morning|afternoon|evening)| tonight/i, ''),
+      // "Tomorrow at 25" keeps its day. Only the impossible time is dropped.
+      whole = extractTask(words, today),
+      when = whole.due || whole.time ? whole : extractTask(words.replace(/ (?:at|by) \S+.*$/i, ''), today);
     let day = when.due || today,
       time = when.time;
     if (part && when.assumed) {
@@ -1028,7 +1282,7 @@ function quickTask(text) {
     // Never add a task that is already overdue.
     (read.time ? Date.parse(read.due + 'T' + read.time) > Date.now() : read.due >= dayKey()) &&
     // "Ship Friday or Monday", "the day after tomorrow", "failing since Friday", "rename it to today".
-    !/(?:\b(?:a|an|the|to|from|since|until|till|before|after|and|or|with|than|other|last|past|of|not|between|black|cyber|super|good|except|but|in|is|are|was|were|ending|ends|expires?|leaves|starts|happened|broke|failed|crashed)|[,:/&-])$/i.test(rest) &&
+    !/(?:\b(?:a|an|the|to|from|since|until|till|before|after|and|or|with|than|other|last|past|of|not|between|black|cyber|super|good|except|but|is|are|was|were|ending|ends|expires?|leaves|starts|happened|broke|failed|crashed)|[,:/&-])$/i.test(rest) &&
     // Another day, a repeat or a clock time is left in the words.
     !/\b(?:yesterday|today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day|every|daily|weekly|monthly|(?:next|this) (?:week|weekend|month|year)|\d{1,2}(?::\d\d)? ?[ap]m|(?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}|\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*)\b/i.test(rest) &&
     !/ (?:sun|mon|tues?|wed|thu(?:rs?)?|fri|sat)$/i.test(rest);

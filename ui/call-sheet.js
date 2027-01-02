@@ -77,13 +77,15 @@ function marketAnswer(state, command) {
     return { message: 'Saved data · No live quotes\n\n' + marketRecap(state, 1) };
   }
   // An exact ticker always wins over a company name or crypto shorthand.
-  const symbol = symbols.includes(q)
-    ? q
-    : symbols.find(
-        (s) =>
-          (Market.label(s) !== 'US equity' && Market.label(s).toUpperCase() === q) ||
-          (Market.kind(s) === 'crypto' && s === q + '-USD')
-      );
+  const find = (q) =>
+    symbols.includes(q)
+      ? q
+      : symbols.find(
+          (s) =>
+            (Market.label(s) !== 'US equity' && Market.label(s).toUpperCase() === q) ||
+            (Market.kind(s) === 'crypto' && s === q + '-USD')
+        );
+  const symbol = find(q);
   if (!symbol) return { message: 'Try a ticker on your watchlist or a Treasury maturity such as US10Y.' };
   const p = Market.move(state.tape, symbol);
   if (!p) return { symbol, message: 'No saved readings for ' + symbol + '. Open Data sources to add them.' };
@@ -96,10 +98,12 @@ function marketAnswer(state, command) {
       : 'Only one observation. Change unavailable.',
   ];
   if (command.compare) {
-    const pp = Market.excess(state.tape, symbol, 1);
-    if (kind !== 'equity' || symbol === 'SPY') lines.push('Choose another stock or ETF to compare with SPY.');
-    else if (pp === null) lines.push('Cannot compare. Both observations must match SPY’s dates and source.');
-    else lines.push('Versus SPY · ' + signedMove(pp, 'pp') + ' (percentage points)');
+    const other = command.against ? find(command.against) : 'SPY',
+      pp = other ? Market.excess(state.tape, symbol, 1, other) : null;
+    if (!other) lines.push('Cannot compare. ' + command.against + ' isn’t on your watchlist.');
+    else if (kind !== 'equity' || Market.kind(other) !== 'equity' || symbol === other) lines.push('Choose another stock or ETF to compare with ' + other + '.');
+    else if (pp === null) lines.push('Cannot compare. Both observations must match ' + other + '’s dates and source.');
+    else lines.push('Versus ' + other + ' · ' + signedMove(pp, 'pp') + ' (percentage points)');
   }
   if (kind === 'equity') lines.push('Prices are unadjusted for splits and dividends.');
   return { symbol, message: lines.join('\n') };

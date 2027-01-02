@@ -563,6 +563,8 @@ test('quick add takes a date only when it is plain, and never loses a word other
   const t = (s) => { const { title, due, time } = m.quickTask(s); return [title, due, time]; };
   assert.deepEqual(t('Ship the build tomorrow at 3 pm'), ['Ship the build', day, '15:00']);
   assert.deepEqual(t('Pay rent tomorrow'), ['Pay rent', day, '']);
+  assert.deepEqual(t('Check in tomorrow'), ['Check in', day, '']);
+  assert.deepEqual(t('Turn it in tomorrow at 9 am'), ['Turn it in', day, '09:00']);
   for (const s of [
     'Submit the day after tomorrow',
     'Ship Friday or Monday',
@@ -582,4 +584,258 @@ test('quick add takes a date only when it is plain, and never loses a word other
     'Report for week ending Friday',
   ])
     assert.deepEqual(t(s), [s, '', ''], s);
+});
+
+test('review findings: small details that used to go wrong', () => {
+  const { Floor, Creator } = m;
+  assert.equal(m.confirmWord('save 6'), '');
+  assert.equal(m.confirmWord('save it'), 'save');
+  const today = '2027-01-02';
+  assert.equal(m.parseCommand('am i free tomorrow at 25', today).day, '2027-01-03');
+  assert.equal(m.parseCommand('am i free tomorrow at 25', today).time, '');
+  const last = m.parseCommand('am i free today at 3 pm', today);
+  assert.equal(m.followUp('and at midnight?', last, [], today).day, '2027-01-03');
+  assert.equal(m.followUp('and at 5 pm?', last, [], today).day, today);
+  assert.deepEqual(Creator.captionLimits('ig', '#a #b #c #d #e https://example.com/?q=#section'), []);
+  assert.equal(Creator.captionLimits('ig', '#a #b #c #d #e #f').length, 1);
+  const now = 1_800_000_000_000,
+    row = { key: 'p:codex', id: '1', k: 'codex', live: true, started: now - 9e5 };
+  // Asked a moment ago and nothing printed yet: the wait counts from the question, not the start.
+  assert.equal(Floor.attend({}, [{ ...row, last: 0, asked: now - 5000 }], { now }).raised.length, 0);
+  assert.equal(Floor.attend({}, [{ ...row, last: 0, asked: now - 9e4 }], { now }).raised[0].reason, 'silent');
+  // An unsent paste stays the reason while the output before it goes quiet.
+  const before = { 'p:codex': { id: '1', turn: 0, flag: { reason: 'unsent', turn: now - 40000, at: now - 9000, key: 'p:codex' }, noted: now - 40000 } };
+  const r = Floor.attend(before, [{ ...row, asked: now - 2e5, burst: now - 1e5, last: now - 41000, touched: 0, pasted: now - 40000 }], { now });
+  assert.equal(r.next['p:codex'].flag.reason, 'unsent');
+});
+test('a skipped quiet agent makes room for the next one', () => {
+  const { agentFacts } = require('../ui/brief.js');
+  const flags = [{ key: 'a', turn: 1, reason: 'quiet' }, { key: 'b', turn: 2, reason: 'quiet' }];
+  assert.deepEqual(agentFacts(flags).map((f) => f.key), ['a']);
+  assert.ok(agentFacts(flags, new Set(['agenta:1'])).some((f) => f.key === 'b'));
+});
+
+test('how a person really talks reaches the right command with the right details', () => {
+  const day = '2027-01-04',
+    now = new Date(2027, 0, 4, 10, 0),
+    low = (v) => (typeof v === 'string' ? v.toLowerCase() : v);
+  const said = [
+    ['yo what now', 'brief'],
+    ['hey whats next', 'brief'],
+    ['ok so what should i do right now', 'priorities'],
+    ['uh what do i do next', 'priorities'],
+    ['whats the move today', 'priorities'],
+    ['whats my day look like', 'brief'],
+    ['can you run me through my day', 'brief'],
+    ['hows my week looking', 'agenda', { day: '' }],
+    ['what does tomorrow look like', 'agenda', { day: '2027-01-05' }],
+    ['whats my friday look like', 'agenda', { day: '2027-01-08' }],
+    ['yo whats on my calendar tomorrow please', 'agenda', { day: '2027-01-05' }],
+    ['what do i have tomorrow', 'agenda', { day: '2027-01-05' }],
+    ['show me my calendar for friday', 'agenda', { day: '2027-01-08' }],
+    ['whens my next meeting', 'agenda', { next: true }],
+    ['how long until my next meeting', 'agenda', { next: true }],
+    ['am i free tomorrow at like three', 'agenda', { free: true, day: '2027-01-05', time: '15:00' }],
+    ['hey am i free at five pm on friday', 'agenda', { free: true, day: '2027-01-08', time: '17:00' }],
+    ['when am i free tomorrow', 'agenda', { free: true, day: '2027-01-05' }],
+    ['do i have anything going on tonight', 'agenda', { free: true, day: '2027-01-04', part: 'evening' }],
+    ['got anything on friday', 'agenda', { free: true, day: '2027-01-08' }],
+    ['find me an hour to study tomorrow', 'block', { body: 'study', minutes: 60, day: '2027-01-05' }],
+    ['when can i work out tomorrow', 'block', { body: 'workout', day: '2027-01-05' }],
+    ['block off two hours for studying on friday', 'block', { body: 'study', minutes: 120, day: '2027-01-08' }],
+    ['can you find time for the gym tomorrow', 'block', { body: 'workout', minutes: 25, day: '2027-01-05' }],
+    ['add buy creatine to my todo list', 'task', { task: { title: 'buy creatine', due: '', time: '' } }],
+    ['yo add a task to email the professor tomorrow', 'task', { task: { title: 'email the professor', due: '2027-01-05', time: '' } }],
+    ['put laundry on my list', 'task', { task: { title: 'laundry', due: '', time: '' } }],
+    ['throw call the bank on my to do list for friday', 'task', { task: { title: 'call the bank', due: '2027-01-08', time: '' } }],
+    ['new task finish ethics reading by friday', 'task', { task: { title: 'finish ethics reading', due: '2027-01-08', time: '' } }],
+    ['add to my list renew passport', 'task', { task: { title: 'renew passport', due: '', time: '' } }],
+    ['im done with the ethics reading', 'complete', { body: 'the ethics reading', soft: true }],
+    ['mark ethics reading as done', 'complete', { body: 'ethics reading' }],
+    ['i finished the quant problem set', 'complete', { body: 'the quant problem set', soft: true }],
+    ['cross off call the bank please', 'complete', { body: 'call the bank' }],
+    ['move ethics reading to tomorrow', 'move', { body: 'ethics reading', day: '2027-01-05' }],
+    ['push the bank call to friday at 3 pm', 'move', { body: 'the bank call', day: '2027-01-08', time: '15:00' }],
+    ['can you move gym to six pm', 'move', { body: 'gym', time: '18:00' }],
+    ['remind me to call mom at like 6', 'task', { task: { title: 'call mom', due: '2027-01-04', time: '18:00' } }],
+    ['yo remind me to take creatine at six thirty pm', 'task', { task: { title: 'take creatine', due: '2027-01-04', time: '18:30' } }],
+    ['remind me to call mom tomorrow please', 'task', { task: { title: 'call mom', due: '2027-01-05', time: '' } }],
+    ['remind me in like twenty minutes to check the oven', 'task', { task: { title: 'check the oven', due: '2027-01-04', time: '10:20' } }],
+    ['remind me tonight to pack my gym bag', 'task', { task: { title: 'pack my gym bag tonight', due: '2027-01-04', time: '' } }],
+    ['remind me to do laundry tonight', 'task', { task: { title: 'do laundry tonight', due: '2027-01-04', time: '' } }],
+    ['remind me call the bank at noon', 'task', { task: { title: 'call the bank', due: '2027-01-04', time: '12:00' } }],
+    ['hey can you remind me to register for the exam tomorrow morning', 'task', { task: { title: 'register for the exam in the morning', due: '2027-01-05', time: '' } }],
+    ['remind me about the study group on friday at five', 'task', { task: { title: 'the study group', due: '2027-01-08', time: '17:00' } }],
+    ['set a reminder for 7 pm to post the reel', 'task', { task: { title: 'post the reel', due: '2027-01-04', time: '19:00' } }],
+    ['remind me to stretch in half an hour', 'task', { task: { title: 'stretch', due: '2027-01-04', time: '10:30' } }],
+    ['remind me to call mom around 6ish tonight', 'task', { task: { title: 'call mom', due: '2027-01-04', time: '18:00' } }],
+    ['remind me to text andres tmrw 6pm', 'task', { task: { title: 'text andres', due: '2027-01-05', time: '18:00' } }],
+    ['remind me to leave at quarter to six', 'task', { task: { title: 'leave', due: '2027-01-04', time: '17:45' } }],
+    ['set a timer for twenty five minutes', 'focus', { body: '25' }],
+    ['lock in for 45 minutes', 'focus', { body: '45' }],
+    ['start a focus session for an hour', 'focus', { body: '60' }],
+    ['lets focus for fifty minutes', 'focus', { body: '50' }],
+    ['give me a 30 minute timer', 'focus', { body: '30' }],
+    ['start a pomodoro', 'focus', { body: '25' }],
+    ['start studying for an hour and a half', 'focus', { body: '90' }],
+    ['hey pause the timer real quick', 'timer', { body: 'pause' }],
+    ['how much time do i have left', 'timer', { body: 'left' }],
+    ['cancel the timer', 'timer', { body: 'pause' }],
+    ['how long have i been studying today', 'focused', { body: 'day' }],
+    ['how many hours did i study this week', 'focused', { body: 'week' }],
+    ['whats my study time this week', 'focused', { body: 'week' }],
+    ['i did my reading habit', 'complete', { body: 'reading' }],
+    ['what habits do i have left today', 'evening'],
+    ['did i do all my habits today', 'evening'],
+    ['new habit stretch for ten minutes', 'habit', { body: 'stretch for ten minutes' }],
+    ['journal entry today was actually really good', 'journal', { body: 'today was actually really good' }],
+    ['add to my journal that i like hit a squat pr', 'journal', { body: 'i like hit a squat pr' }],
+    ['dear diary im tired', 'journal', { body: 'im tired' }],
+    ['open up my journal', 'open', { body: 'journal' }],
+    ['yo remember that my locker code card is in the blue bag', 'remember', { body: 'my locker code card is in the blue bag' }],
+    ['keep in mind that i study best at night', 'remember', { body: 'i study best at night' }],
+    ['what did i tell you about my locker', 'recall', { body: 'my locker' }],
+    ['do you remember my locker', 'recall', { body: 'my locker' }],
+    ['hows codex doing in jarv', 'agents', { scope: 'one', agent: 'codex', place: 'jarv' }],
+    ['whats going on in daybook', 'agents', { scope: 'all', place: 'daybook', soft: true }],
+    ['yo are the agents done yet', 'agents', { scope: 'all' }],
+    ['hows everybody doing', 'agents', { scope: 'all' }],
+    ['which agent should i check next', 'agents', { scope: 'needs' }],
+    ['whos waiting on me', 'agents', { scope: 'needs' }],
+    ['does anybody need me right now', 'agents', { scope: 'needs' }],
+    ['tell codex in jarv to run the tests please', 'handoff', { target: 'codex' }],
+    ['have claude fix the login bug in daybook', 'handoff', { target: 'claude', body: 'fix the login bug in daybook' }],
+    ['fire up codex in sales copilot', 'agent', { verb: 'start', agent: 'codex', place: 'sales copilot' }],
+    ['spin up claude in aina real quick', 'agent', { verb: 'start', agent: 'claude', place: 'aina' }],
+    ['kill codex in jarv', 'agent', { verb: 'stop', agent: 'codex', place: 'jarv' }],
+    ['open up daybook', 'open', { body: 'daybook' }],
+    ['can you open market desk please', 'open', { body: 'market desk' }],
+    ['jump to aina', 'open', { body: 'aina', soft: true }],
+    ['show me the agent floor', 'open', { body: 'agent floor' }],
+    ['lemme see my pull requests', 'open', { body: 'pull requests' }],
+    ['open sales copilot for me', 'open', { body: 'sales copilot' }],
+    ['howd i sleep last night', 'fitness'],
+    ['how many steps have i gotten today', 'fitness'],
+    ['did i work out today', 'fitness'],
+    ['i slept like seven hours', 'log', { values: { sleep: 7 } }],
+    ['i slept seven and a half hours last night', 'log', { values: { sleep: 7.5 } }],
+    ['i lifted for an hour', 'log', { values: { minutes: 60 } }],
+    ['i hit 10k steps today', 'log', { values: { steps: 10000 } }],
+    ['just finished a forty five minute workout', 'log', { values: { minutes: 45 } }],
+    ['hows the market doing today', 'market', { body: '' }],
+    ['gimme the market brief', 'market', { body: '' }],
+    ['what happened in the markets today', 'market', { body: '' }],
+    ['whats nvidia at', 'market', { body: 'NVDA' }],
+    ['hows bitcoin doing', 'market', { body: 'BITCOIN' }],
+    ['how did the nasdaq do today', 'market', { body: 'QQQ' }],
+    ['whats tesla trading at right now', 'market', { body: 'TSLA' }],
+    ['whats the ten year at', 'market', { body: 'US10Y' }],
+    ['quote nvda please', 'market', { body: 'nvda' }],
+    ['compare nvidia to the s&p', 'market', { body: 'NVDA', compare: true }],
+    ['nvda vs amd', 'market', { body: 'NVDA', compare: true, against: 'AMD' }],
+    ['did nvidia beat spy today', 'market', { body: 'NVDA', compare: true }],
+    ['i have an idea for a reel about studying at 5 am', 'idea', { format: 'reel', body: 'studying at 5 am' }],
+    ['yo save this reel idea gym fits that fit a cfa budget', 'idea', { format: 'reel', body: 'gym fits that fit a cfa budget' }],
+    ['tiktok idea day in the life of a cfa candidate', 'idea', { format: 'reel' }],
+    ['what am i posting this week', 'posts', { range: 'week' }],
+    ['whens my next post', 'posts', { range: 'next' }],
+    ['show me my posting plan', 'posts', { range: 'week' }],
+    ['do i have any posts going out tomorrow', 'posts', { range: 'tomorrow' }],
+    ['open settings', 'open', { body: 'settings' }],
+    ['change your voice', 'open', { body: 'voice settings' }],
+    ['turn on dark mode', 'open', { body: 'settings' }],
+    ['what can i say', 'help'],
+    ['yo what can you do', 'help'],
+    ['what commands do you have', 'help'],
+    ['alright whats on the agenda for today', 'agenda', { day: '2027-01-04' }],
+    ['yo what am i doing tomorrow', 'agenda', { day: '2027-01-05' }],
+    ['whats left for today', 'evening'],
+    ['check my prs please', 'open', { body: 'pull requests' }],
+    ['good morning jarvis', 'brief'],
+    ['whats my schedule this week', 'agenda', { day: '' }],
+    ['am i free friday night', 'agenda', { free: true, day: '2027-01-08', part: 'evening' }],
+  ];
+  for (const [text, kind, { task, ...details } = {}] of said) {
+    const c = m.parseCommand(text, day);
+    assert.equal(c.kind, kind, text);
+    for (const [key, value] of Object.entries(details))
+      if (typeof value === 'object') assert.deepEqual(c[key], value, text);
+      else assert.equal(low(c[key] ?? ''), low(value), text + ' · ' + key);
+    if (!task) continue;
+    const read = m.extractTask(c.body, day, now);
+    assert.deepEqual({ title: read.title, due: read.due, time: read.time }, task, text);
+  }
+});
+
+test('questions and talk that only sound like a command stay questions', () => {
+  const talk = [
+    'how do i stop procrastinating',
+    'what is a focus group',
+    'how do i start a podcast',
+    'whats the best time to post on tiktok',
+    'can you explain duration',
+    'i want to run a marathon',
+    'why is the market down',
+    'what should i eat before the gym',
+    'show me how to hedge a bond',
+    'how is mom doing',
+    'compare apples to oranges',
+    'compare claude and codex',
+    'remind me what i said about bonds',
+    'what is a timer in javascript',
+    'how do habits form',
+    'whats the difference between a goal and a habit',
+    'i need to think',
+    'stop all agents',
+    'delete all my tasks',
+    'forget that i like coffee',
+    'post this to instagram',
+    'give me a reel idea',
+    'how do i move to new york',
+    'what does open interest mean',
+    'did codex write this code',
+    'should i start codex or claude',
+    'how many hours should i study for level one',
+    'whats going on with the fed',
+    'play some music',
+    'send andres a text',
+    'im done with this',
+    'i finished early',
+    'move the button to the left',
+    'so like what is a market maker',
+    'how much is a cfa exam',
+    'is it bad to sleep six hours',
+    'what can you tell me about yields',
+    'how does claude work',
+    'go to sleep',
+    'what would you do next if you were me',
+    'dont remind me',
+    'how do i journal better',
+    'what is a good study plan',
+    'lets see how it goes',
+    'how long is the cfa exam',
+    'remind me tomorrow',
+    'close the deal',
+    'mark my calendar',
+    'cancel my meeting',
+    'stop the session',
+    'i want to start a business',
+    'add milk to the list of things bob likes',
+    'get codex started in jarv',
+    'show me a reel idea',
+    'go to bed',
+  ];
+  for (const text of talk) {
+    const c = m.parseCommand(text, '2027-01-04');
+    // A soft command acts only when a task or place has that exact name. Otherwise it is a question.
+    assert.ok(c.kind === 'ask' || (c.kind === 'complete' && c.soft), text + ' · ' + c.kind);
+  }
+  const title = (text) => m.extractTask(m.parseCommand(text, '2027-01-04').body, '2027-01-04').title;
+  assert.equal(title('remind me to call Sam between 5 and 6 pm'), 'call Sam between 5 and 6 pm');
+  assert.equal(title('remind me to eat before 6 pm'), 'eat before 6 pm');
+  assert.equal(title('remind me to read chapter five'), 'read chapter five');
+  assert.equal(m.parseCommand('journal that guy was funny').body, 'that guy was funny');
+  assert.equal(m.parseCommand('so like what is a market maker').body, 'what is a market maker');
+  assert.equal(m.parseCommand('uh remember that I like uh tea, please').body, 'I like uh tea, please');
+  assert.equal(m.extractTask(m.parseCommand('remind me to say please', '2027-01-04').body).title, 'say please');
 });

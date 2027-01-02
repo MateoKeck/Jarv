@@ -222,6 +222,17 @@ Opening this build for the first time, an accessibility check, and a twelfth ind
 - **Thirteenth independent review.** Four findings, all fixed. The reviewer also ran the Mac smoke test's whole script in a browser with fake terminals, and it passed.
 - **First push since round 17.** Rounds 18 to 23 share one Mac build.
 
+## Round 24
+
+- **Press Return is safer:** after a paste, Jarv moved you to Press Return even if the agent was asking for approval and had ignored the text. That Return would have answered its question. Jarv now waits until your text shows in the terminal. If it doesn't, Jarv says so and leaves the keyboard where it was.
+- **Jarvis understands casual wording:** "yo what now", "remind me to call mom at like 6", "lock in for 45 minutes", "hows codex doing in jarv", "whats nvidia at". Before, 3 of 134 test phrases worked. Now all 134 do, though the code was tuned on them, so expect some misses in real use. Starting, stopping, moving and finishing still need your click.
+- **New commands:** "Move send the invoice to Monday", "What am I posting this week?", "nvda vs amd" and "Open settings".
+- **Typing could reach a hidden terminal** in a small window after Option-4. Fixed. Messages no longer cover the agent's buttons there.
+- **Quick add** keeps the date in "Check in tomorrow" and "Turn it in tomorrow". "Rake leaves tomorrow" still needs a date picked by hand.
+- **CodeRabbit's comments on this pull request:** about 30 were still open. 22 were real and are fixed, including a stop that failed hiding a later crash, a spoken reminder lost when saving failed, and handing off text selected on the floor. The rest were already fixed, by design or too small to matter.
+- **Phone guides:** replace Tailscale's allow-all rule instead of adding to it, and check the router before you rely on it.
+- **Fourteenth independent review.** Seven findings, all fixed.
+
 ## Builds
 
 Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
@@ -238,7 +249,7 @@ Each push to this pull request runs one Mac build. The repo is public, so these 
 
 ## Next
 
-1. Independent review of round 23.
+1. Independent review of round 24.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac

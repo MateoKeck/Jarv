@@ -349,10 +349,11 @@ function studyDialog(goal = null, name = '') {
   function prefill() {
     const next = { ...blank, ...planned(target()) };
     // Only replace what this dialog filled in. Anything typed stays.
+    const wrote = { ...filled };
     for (const id in next) {
-      if (get(id).value === filled[id]) get(id).value = next[id];
+      if (get(id).value === filled[id]) get(id).value = wrote[id] = next[id];
     }
-    filled = next;
+    filled = wrote;
   }
   function planned(g) {
     const old = ahead(g),

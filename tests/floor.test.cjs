@@ -325,10 +325,14 @@ test('alerts sent to the Mac never include terminal text', () => {
 });
 
 test('Return is offered after a paste only while nothing has changed', () => {
-  const ok = { key: 'p:codex', current: 'p:codex', pastedAt: now, released: true, working: false, live: true, last: now + 200 };
+  const ok = { key: 'p:codex', current: 'p:codex', pastedAt: now, released: true, working: false, live: true, last: now + 200, shown: true };
   assert.equal(Floor.armed(ok), true);
-  for (const bad of [{ released: false }, { working: true }, { live: false }, { current: 'p:claude' }, { last: now + 1501 }])
+  for (const bad of [{ released: false }, { working: true }, { live: false }, { current: 'p:claude' }, { last: now + 1501 }, { last: now - 1 }, { last: 0 }, { shown: false }])
     assert.equal(Floor.armed({ ...ok, ...bad }), false, JSON.stringify(bad));
+  assert.ok(Floor.echoed('run the tests and tell me', '│ > run the tests\n│   and tell me  │'));
+  assert.ok(Floor.echoed('a\nb\nlong', '> [Pasted text #1 +40 lines]'));
+  assert.ok(!Floor.echoed('run the tests', 'Do you want to proceed?\n> 1. Yes'));
+  assert.ok(!Floor.echoed('run the tests', '> run the tests\nProceed? 1. Yes', '> run the tests'));
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/floor.js'), 'utf8');
   const paste = src.slice(src.indexOf('function floorPaste'), src.indexOf('// Moves focus to Press Return'));
   assert.doesNotMatch(paste, /api\(|\\r/);

@@ -174,7 +174,9 @@ function evening() {
     bits.push(
       next.length
         ? 'Tomorrow starts with ' + next[0].title + ' at ' + displayTime(new Date(next[0].start)) + (next.length > 1 ? ', then ' + (next.length - 1) + ' more' : '') + '.'
-        : 'Nothing timed on your calendar tomorrow.'
+        : calendarPartial()
+          ? 'I see nothing timed tomorrow, but your calendar holds more events than Jarv reads.'
+          : 'Nothing timed on your calendar tomorrow.'
     );
   }
   if (live) bits.push(count(live, 'agent') + ' still running' + (due ? ', ' + due + ' to check' : '') + '.');
@@ -672,17 +674,19 @@ function voiceChoices(card) {
 function answerVoiceTask(card, word) {
   // An old card can never act on a newer request.
   if (lastReply !== card.reply) return;
+  // A save that fails leaves the card, so nothing said is lost.
+  const item = word === 'save' ? saveTask(card.draft) : null;
   voiceDraft = null;
   const q = card.reply.question;
   silence();
   if (word === 'cancel') return showReply(q, 'Nothing saved.');
   const done = (t) => showReply(q, 'Saved “' + t.title + '” · ' + taskWhen(t) + '.', false, ['Open planner', showPlanner]);
   if (word === 'edit') return taskDialog(null, null, card.draft, done);
-  const item = saveTask(card.draft);
   showReply(q, 'Saved “' + item.title + '” · ' + taskWhen(item) + '.', true, [
     'Undo',
     () => {
-      S.plan.tasks = S.plan.tasks.filter((t) => t !== item);
+      // It may have moved to a workspace since.
+      for (const home of [S.plan, ...S.projects]) home.tasks = home.tasks.filter((t) => t.id !== item.id);
       planChanged();
       showReply(q, 'Removed “' + item.title + '”.');
     },
@@ -800,7 +804,10 @@ function navigateTo(text, soft = false) {
       ]
     );
   }
-  if (key === 'coding station' || key === 'agents') goArea('station');
+  if (!p && ['settings', 'preferences'].includes(key)) settings();
+  else if (!p && key === 'voice settings') return voiceSettings();
+  else if (!p && ['to-do list', 'todo list', 'to do list', 'todos', 'task list', 'list'].includes(key)) showPlanner();
+  else if (key === 'coding station' || key === 'agents') goArea('station');
   else if (key === 'planner' || key === 'tasks' || key === 'goals' || key === 'habits' || key === 'journal')
     showPlanner();
   else if (key === 'memory' || key === 'routines') goArea('jarvis', 'memory');
@@ -820,20 +827,65 @@ function navigateTo(text, soft = false) {
       palette,
     ]);
 }
-function confirmCheck(q, key) {
+// The exact name first. Otherwise every item that holds all the words, and the person picks.
+function namedItems(rows, said, title) {
+  const plain = (v) => v.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(),
+    words = plain(said).split(' ').filter((w) => w && !['the', 'my', 'a', 'an', 'that'].includes(w)),
+    exact = rows.filter((r) => title(r).toLowerCase() === said.toLowerCase());
+  if (exact.length || !words.length) return exact;
+  return rows.filter((r) => {
+    const own = plain(title(r)).split(' ');
+    return words.every((w) => own.includes(w));
+  });
+}
+// "Move gym to Friday" opens the task with the new date filled in. Save is still a click.
+function moveTask(q, c) {
+  const found = namedItems(openTasks(), c.body, ([t]) => t.title);
+  if (!found.length)
+    return showReply(q, 'There’s no open task called “' + c.body + '”. Jarv can’t move calendar events.', false, ['Open planner', showPlanner]);
+  const edit = ([t, p]) => {
+    const due = c.day || (t.due >= dayKey() ? t.due : dayKey());
+    taskDialog(t, p || null, { due, ...(c.time ? { time: c.time } : {}), ...(c.assumed ? { assumed: true } : {}) }, (v) =>
+      showReply(q, 'Moved “' + v.title + '” · ' + taskWhen(v) + '.', false, ['Open planner', showPlanner])
+    );
+  };
+  if (found.length === 1) return edit(found[0]);
+  const b = sheet('Which task?', '<p>Choose the task to move.</p>', [cancel]);
+  for (const row of found.slice(0, 12)) {
+    const btn = make('button', { class: 'mitem secondary' }, esc((row[1]?.name || 'Personal') + ' · ' + row[0].title));
+    btn.onclick = () => edit(row);
+    b.append(btn);
+  }
+}
+// Platforms and times only. Titles and captions stay in Creator Studio.
+function postingPlan(range) {
+  const today = dayKey(),
+    last = { today, tomorrow: shiftDay(today, 1), week: shiftDay(today, 6) }[range] || '9999',
+    first = range === 'tomorrow' ? last : today,
+    rows = Creator.queue(S.posts).filter((v) => v.day >= first && v.day <= last && (range !== 'next' || v.at > Date.now())),
+    shown = rows.slice(0, range === 'next' ? 1 : 8),
+    when = { today: ' today', tomorrow: ' tomorrow', week: ' in the next seven days' }[range] || '';
+  if (!rows.length) return 'No posts planned' + when + '.';
+  return (
+    shown.map((v) => nearDay(v.day) + ' at ' + displayTime(new Date(v.at)) + ' · ' + (v.k === 'ig' ? 'Instagram' : 'TikTok')).join('\n') +
+    (range !== 'next' && rows.length > shown.length ? '\n' + (rows.length - shown.length) + ' more in Creator Studio.' : '') +
+    '\nJarv reminds you. It doesn’t post for you.'
+  );
+}
+// soft: say nothing when nothing has that name, so the words can be a question.
+function confirmCheck(q, key, soft = false) {
   const matches = [
-    ...openTasks()
-      .filter(([t]) => t.title.toLowerCase() === key.toLowerCase())
+    ...namedItems(openTasks(), key, ([t]) => t.title)
       .map(([t, p]) => ({
         label: (p?.name || 'Personal') + ' · ' + t.title,
         complete: () => toggleTask(t, true),
       })),
-    ...S.plan.habits
-      .filter((h) => h.title.toLowerCase() === key.toLowerCase() && !h.days.includes(dayKey()))
+    ...namedItems(S.plan.habits.filter((h) => !h.days.includes(dayKey())), key, (h) => h.title)
       .map((h) => ({ label: 'Today · ' + h.title, complete: () => toggleHabit(h, dayKey()) })),
   ];
+  if (!matches.length && soft) return false;
   if (!matches.length) {
-    showReply(q, 'There’s no open task or unchecked habit with that exact name.', false, [
+    showReply(q, 'There’s no open task or unchecked habit with that name.', false, [
       'Open planner',
       showPlanner,
     ]);
@@ -978,6 +1030,10 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
       case 'agents':
         {
           const r = agentReport(c);
+          if (!r) {
+            await openQuestion();
+            break;
+          }
           answer(
             r.text,
             r.key
@@ -1068,7 +1124,13 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         );
         break;
       case 'complete':
-        confirmCheck(q, c.body);
+        if (confirmCheck(q, c.body, c.soft) === false) await openQuestion();
+        break;
+      case 'move':
+        moveTask(q, c);
+        break;
+      case 'posts':
+        answer(postingPlan(c.range), ['Open Creator Studio', () => goArea('creator')]);
         break;
       case 'habit':
       case 'goal':

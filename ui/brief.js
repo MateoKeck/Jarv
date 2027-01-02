@@ -18,9 +18,11 @@ function rankFacts(facts, skip) {
     .slice(0, 3);
 }
 // At most one quiet agent, so terminals cannot crowd out the day.
-function agentFacts(flags) {
+function agentFacts(flags, skip = new Set()) {
   let quiet = false;
   return flags.filter((f) => {
+    // rankFacts drops skipped agents. They must not use up the one quiet place.
+    if (skip.has('agent' + f.key + ':' + f.turn)) return true;
     if (f.reason === 'failed' || f.reason === 'done') return true;
     if (quiet) return false;
     return (quiet = true);
@@ -187,7 +189,7 @@ function collectBrief() {
       : 'Unavailable · Mac only',
     () => (!sessions && !flags.length && resumable().length ? resumeDialog() : (goArea('station'), reveal('floor')))
   );
-  for (const f of agentFacts(flags)) {
+  for (const f of agentFacts(flags, skippedPriorities)) {
     const { p, k } = floorDesk(f.key);
     if (p)
       add(

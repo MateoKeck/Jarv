@@ -599,7 +599,7 @@ function logDay(initial, filled = null) {
       const input = $('#log-' + k, b),
         old = row[k];
       input.value = v;
-      if (old && old.value !== Number(v))
+      if (old && v !== '' && old.value !== Number(v))
         input.after(make('small', { class: 'subtext' }, 'Replaces ' + measurement(k, old.value) + ' · ' + esc(old.source)));
     }
   }

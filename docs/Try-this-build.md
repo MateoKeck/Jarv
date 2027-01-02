@@ -43,10 +43,10 @@ If something is wrong, note what you pressed and what you saw. That's enough to 
 
 Quit this build and open your old Jarv from Applications. It reads the same data. The first time it saves, it drops the few things only this build knows: app text size, minutes of finished focus sessions, which agents to offer again after a restart, and whether in-app agent alerts are off. Everything else was checked both ways in a browser, not on a Mac.
 
-To restore the copy from step 1, quit Jarv, then paste this into Terminal. It keeps the newer data beside it as `Jarv-newer`.
+To restore the copy from step 1, quit Jarv, then paste this into Terminal. It keeps the newer data beside it as `Jarv-newer`. If there is no copy, or `Jarv-newer` is already there, it changes nothing.
 
 ```
-cd ~/Library/Application\ Support && mv Jarv Jarv-newer && cp -R ~/Desktop/Jarv-data-before-80 Jarv
+[ -d ~/Desktop/Jarv-data-before-80 ] && cd ~/Library/Application\ Support && [ ! -e Jarv-newer ] && mv Jarv Jarv-newer && cp -R ~/Desktop/Jarv-data-before-80 Jarv
 ```
 
 ## 5. Then decide

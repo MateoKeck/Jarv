@@ -48,6 +48,12 @@ test('comparisons need both dates and a shared source', () => {
   d.tape.SPY.points[0][0] = '2024-12-31';
   assert.match(reply(d, q).message, /Cannot compare/);
 });
+test('two tickers compare directly and a missing one says so', () => {
+  const d = Market.apply(Market.blank(), { NVDA: moves(105), AMD: moves(102) }, 'Manual', last);
+  assert.ok(reply(d, 'yo nvda vs amd').message.includes('Versus AMD · +3.00 pp'));
+  assert.match(reply(d, 'compare nvidia to tesla').message, /TSLA isn’t on your watchlist/);
+  assert.match(reply(d, 'compare nvidia to the s&p').message, /match SPY’s dates/);
+});
 test('Treasury, share class and crypto questions resolve the intended instrument', () => {
   const desk = Market.blank();
   desk.watch.push('BRK.B', 'BTC');

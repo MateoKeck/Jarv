@@ -21,6 +21,7 @@ function createDraft(kind) {
 }
 // A spoken idea becomes a draft project. Nothing is planned or posted.
 function saveIdea(kind, text) {
+  if (S.posts.length >= Creator.limit) throw Error('Back up and remove a project before adding another.');
   const p = Creator.create(kind),
     idea = text.trim().replace(/^./, (c) => c.toUpperCase());
   p.title = idea.length > 60 ? idea.slice(0, 60).replace(/\s+\S*$/, '') + '…' : idea;
