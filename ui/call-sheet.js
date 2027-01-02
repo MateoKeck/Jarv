@@ -164,7 +164,8 @@ function notCompared(state, ranked) {
       const why = !p
         ? 'no readings'
         : !p.start
-          ? 'one reading'
+          ? // Too few readings for the chosen window (one day back, or five).
+            'under ' + (marketHorizon + 1) + ' readings'
           : spy && p.via !== spy.via
             ? 'other source (' + p.via + ')'
             : spy && p.end === spy.end && p.start !== spy.start

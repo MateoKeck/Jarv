@@ -2945,6 +2945,13 @@ body:not([data-scene]) #surface {
 .voicefoot > span.on::before {
   background: var(--ok);
 }
+/* The narrow layout (max-width 641px, above) hides this status; restated here because the base
+   rule above comes later in the file and would win. */
+@media (max-width: 641px) {
+  .voicefoot > span {
+    display: none;
+  }
+}
 .hudtile .thinButton small {
   margin-left: 0.125rem;
   color: #9fc3d4;
@@ -3154,6 +3161,13 @@ body:not([data-scene]) #surface {
 }
 .dashboard .taskrow .checktext small.warn {
   color: var(--warn) !important;
+}
+/* Bigger checkboxes on narrow screens, after the base size so they win. */
+@media (max-width: 641px) {
+  .dashboard .taskrow input[type='checkbox'] {
+    width: 1.37rem;
+    height: 1.37rem;
+  }
 }
 @media (hover: hover) {
   .dashboard .taskrow > .iconbutton,

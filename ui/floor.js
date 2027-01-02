@@ -1009,7 +1009,8 @@ function floorNext() {
   const key = keys[(keys.indexOf(floorPick) + 1) % keys.length];
   const { p } = floorDesk(key);
   if (!p) return;
-  if (!proj().visible.includes('floor') || front(proj()) !== 'floor') reveal('floor', false);
+  // Always: reveal also leaves wallpaper view and closes the sidebar drawer.
+  reveal('floor', false);
   floorFilter = 'all';
   floorSelect(key);
 }

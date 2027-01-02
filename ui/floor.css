@@ -1933,7 +1933,7 @@
   line-height: 1.45;
 }
 .instruct textarea::placeholder {
-  color: rgb(255 255 255 / 0.38);
+  color: var(--mute);
 }
 .instruct textarea:focus {
   border-color: rgb(255 217 169 / 0.5);
@@ -2115,7 +2115,13 @@
   border: 0;
 }
 .inspector.compact .inspFacts dt {
-  display: none;
+  /* Hidden from view only: screen readers still pair each value with its label. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .inspector.compact .inspFacts dd {
   margin: 0;

@@ -78,7 +78,8 @@ function taskRow(list, t, p, opts = {}) {
     : isSample
       ? taskWhen(t)
       : opts.grouped
-        ? dueLabel(t, t.due === dayKey()).replace(/^Overdue · /, '')
+        ? // Done rows sit under "Done", which names no day, so they keep theirs.
+          dueLabel(t, !t.done && t.due === dayKey()).replace(/^Overdue · /, '')
         : dueLabel(t);
   const due =
     t.due || (p && opts.cross) ? [opts.cross && p ? p.name : '', when].filter(Boolean).join(' · ') : '';

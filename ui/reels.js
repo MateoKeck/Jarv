@@ -567,6 +567,12 @@ function cutDetails(p, i) {
       share = r.mode === 'fit' ? 1 : Math.min(1, 9 / 16 / ratio);
     win.style.width = share * 100 + '%';
     win.style.left = (Number(crop.value) / 100) * (1 - share) * 100 + '%';
+    // A source narrower than 9:16 keeps its full width and loses top and bottom, centred like
+    // playback (object-position x% 50%).
+    const tall = r.mode === 'fit' ? 1 : Math.min(1, (ratio * 16) / 9),
+      edge = ((1 - tall) / 2) * 100 + '%';
+    win.style.top = edge;
+    win.style.bottom = edge;
   };
   const trim = () => {
     const from = Math.round(Number(inField.value) * 1000),

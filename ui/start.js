@@ -445,6 +445,8 @@ function palette() {
     const choices = $$('button', list);
     if (e.key === 'Enter' && !imeEnter(e)) {
       e.preventDefault();
+      // macOS sends no keyup for Return while Command is held, so ⌘Return opens the row now.
+      if (!e.repeat && e.metaKey) return void choices[i]?.click();
       if (!e.repeat) armed = true;
     }
     if (/Arrow(Down|Up)/.test(e.key) && choices.length) {

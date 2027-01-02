@@ -1795,7 +1795,7 @@ select option {
   outline: none;
 }
 .win.toolbox .notearea::placeholder {
-  color: rgb(255 255 255 / 0.4);
+  color: var(--mute);
 }
 /* Tasks: quick add, then rows that highlight as a whole. */
 .add-task {
@@ -2115,10 +2115,10 @@ select option {
   padding: 0 0 0 1rem;
   font: var(--t-xs) var(--ui);
   letter-spacing: 0.06em;
-  color: rgb(255 255 255 / 0.42);
+  color: var(--mute);
 }
 .mitem:is(:hover, :focus-visible) kbd {
-  color: rgb(255 255 255 / 0.62);
+  color: var(--soft);
 }
 .mitem:focus-visible {
   outline-offset: -2px;
