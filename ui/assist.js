@@ -92,6 +92,7 @@ function paintTile(now) {
     const el = $('#deck [data-desk="' + r.key + '"]');
     if (!el) continue;
     if (el.textContent !== r.short) el.textContent = r.short;
+    if (el.classList.contains('check') !== !!r.check) el.classList.toggle('check', !!r.check);
     const tip = deskName(r.key) + ' · ' + r.label;
     if (el.parentElement.title !== tip) el.parentElement.title = tip;
   }
@@ -142,7 +143,9 @@ function drawAgentTile(rows = agentRoster()) {
               esc(p ? p.name : '') +
               '</small></span><small data-desk="' +
               r.key +
-              '">' +
+              '"' +
+              (r.check ? ' class="check"' : '') +
+              '>' +
               esc(r.short) +
               '</small></button>'
             );

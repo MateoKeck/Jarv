@@ -323,8 +323,11 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   const plane = $('.plane', app),
     shape = floorShape(layout);
   if (force || plane.dataset.shape !== shape) {
+    // A rebuild replaces the desks; keyboard focus stays on the same desk if it still exists.
+    const held = plane.contains(document.activeElement) && document.activeElement.dataset.key;
     buildPlane(plane, layout);
     plane.dataset.shape = shape;
+    if (held) $('.desk[data-key="' + held + '"]', plane)?.focus({ preventScroll: true });
   }
   for (const d of desks) {
     const b = $('.desk[data-key="' + d.key + '"]', plane),
@@ -422,10 +425,15 @@ function floorMotion() {
     p.visible.includes('floor') &&
     !p.min.includes('floor') &&
     (!p.zoom || p.zoom === 'floor') &&
-    (typeof mateoHere !== 'function' || mateoHere());
+    // Coming back to Jarv counts as being here, not only a key or the pointer.
+    (typeof mateoHere !== 'function' || mateoHere() || Date.now() - floorFocusAt < 300000);
   if (app.classList.contains('resting') === seen) app.classList.toggle('resting', !seen);
 }
-addEventListener('focus', () => floorMotion());
+let floorFocusAt = 0;
+addEventListener('focus', () => {
+  floorFocusAt = Date.now();
+  floorMotion();
+});
 addEventListener('blur', () => floorMotion());
 document.addEventListener('visibilitychange', () => floorMotion());
 // Name tags and signs keep a readable size on screen (about 0.86 of their full size) however

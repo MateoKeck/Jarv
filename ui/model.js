@@ -574,6 +574,9 @@ function parseCommand(text, today = dayKey()) {
   const t = text
     .trim()
     .replace(/^(?:hey |okay |ok )?jarvis\b[,\s!.:]*/i, '')
+    // Voice often puts the name last: "Good night, Jarvis" (only after a comma, so "what is
+    // Jarvis" keeps its last word).
+    .replace(/,\s*jarvis[.!?]*$/i, '')
     .trim();
   let m;
   const action = (kind, body = '') => ({ kind, body });
@@ -604,11 +607,13 @@ function parseCommand(text, today = dayKey()) {
   // "Plan a 50 minute study", "Schedule a 2 hour CFA study block tomorrow", "Add a study block".
   if (
     (m = t.match(
-      /^(?:(?:plan|schedule|book|block out) (?:an? |my )?|find time (?:to |for (?:an? |my )?)|add (?:an? )?(?=.*\b(?:block|session)\b))(?:(\d{1,3})[- ]min(?:ute)?s? |(\d|an?|one|two|three)[- ]hours? )?(?:cfa )?(focus|workout|work out|walk|exercise|run|film|study)(?: block| session)?(?: (?:on )?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday))?[.!?]?$/i
+      /^(?:(?:plan|schedule|book|block out) (?:an? |my )?|find time (?:to |for (?:an? |my )?)|add (?:an? )?(?=.*\b(?:block|session)\b))(?:(\d{1,3})[- ]min(?:ute)?s? |(\d|an?|one|two|three)[- ]hours? )?(?:cfa )?(focus|workout|work out|walk|exercise|run|film|study)(?: block| session)?(?: (?:on |for )?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday))?[.!?]?$/i
     ))
   ) {
     const hours =
       m[2] && (/^(?:an?|one)$/i.test(m[2]) ? 1 : { two: 2, three: 3 }[m[2].toLowerCase()] || +m[2]);
+    // "Plan a 0 hour study": no length to plan, so it goes to the assistant instead.
+    if (m[2] !== undefined && !hours) return action('ask', t);
     return {
       ...action('block', m[3].toLowerCase()),
       // A study block defaults to 50 minutes, like the Jarvis starter; the rest to 25.
@@ -668,12 +673,22 @@ function parseCommand(text, today = dayKey()) {
     };
   }
   // "Hand off to Codex", "Hand off from Claude to Codex": the window's Handoff dialog, here.
+  // A source named the same as the target ("from Claude to Claude") is not a handoff.
   if (
     (m = t.match(
-      /^hand ?off (?:(?:from )?(?:claude(?: code)?|codex) )?to (claude(?: code)?|codex)(?: (?:here|in this workspace))?[.!?]?$/i
+      /^hand ?off (?:(?:from )?(claude(?: code)?|codex) )?to (claude(?: code)?|codex)(?: (?:here|in this workspace))?[.!?]?$/i
+    ))
+  ) {
+    const agent = (name) => (name.toLowerCase().startsWith('codex') ? 'codex' : 'claude');
+    if (!m[1] || agent(m[1]) !== agent(m[2])) return { ...action('passAgent'), target: agent(m[2]) };
+  }
+  // "Switch to Moonrise", "dark mode", "use Golden Hour": the wallpaper theme.
+  if (
+    (m = t.match(
+      /^(?:switch to|use|turn on|go to) (?:the )?(moonrise|golden hour|dark mode|night mode|light mode|day mode)(?: theme| wallpaper)?[.!?]?$/i
     ))
   )
-    return { ...action('passAgent'), target: m[1].toLowerCase().startsWith('codex') ? 'codex' : 'claude' };
+    return action('theme', /^(?:moonrise|dark|night)/i.test(m[1]) ? 'night' : 'day');
   if (
     /^log (?:a |my |today's |today )?(?:workout|day|health|exercise|training|lift|workout day)[.!?]?$/i.test(
       t
@@ -709,7 +724,7 @@ function parseCommand(text, today = dayKey()) {
     return action('agents');
   // The evening check: what is still running, what is left today and what tomorrow holds.
   if (
-    /^(?:wrap (?:up|up my day|up the day|up for (?:the day|today))|end of (?:the )?day(?: review| wrap-?up)?|evening review|good ?night|what(?:'s| is) left(?: (?:for )?today)?|what(?:'s| is) (?:due|on|planned) (?:for )?tomorrow|what needs me tomorrow|plan (?:for )?tomorrow)[.!?]?$/i.test(
+    /^(?:wrap (?:up|up my day|up the day|up for (?:the day|today))|end of (?:the )?day(?: review| wrap-?up)?|evening review|good ?night(?: jarvis)?|what(?:'s| is) left(?: (?:for )?today)?|what(?:'s| is) (?:due|on|planned) (?:for )?tomorrow|what needs me tomorrow|plan (?:for )?tomorrow)[.!?]?$/i.test(
       t
     )
   )

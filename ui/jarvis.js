@@ -1054,6 +1054,11 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
       case 'pair':
         pairAgents(proj(), c.body || proj().draft);
         break;
+      case 'theme':
+        theme(c.body === 'night');
+        save();
+        answer(c.body === 'night' ? 'Switched to Moonrise.' : 'Switched to Golden Hour.');
+        break;
       case 'wrap': {
         const tomorrow = shiftDay(dayKey(), 1),
           needs = floorQueue.length;
@@ -1273,13 +1278,16 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
           );
     }
   } catch (e) {
-    if (id === currentRun)
+    if (id === currentRun) {
       showReply(
         q,
         String(e.message || e),
         false,
         daybookOn ? ['Ask Daybook', () => daybookTurn(q)] : ['See commands', showCommands]
       );
+      // A command that already left Jarvis (a handoff, a new reel) says it where Mateo is looking.
+      if (S.area !== 'jarvis' || assistantPage !== 'command') problem(String(e.message || e));
+    }
   } finally {
     if (id === currentRun && !thinking) armWake();
   }

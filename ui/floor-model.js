@@ -223,6 +223,8 @@ function makeFloor() {
         return {
           key,
           state: d.state,
+          // Quiet long enough to look at (the floor's amber "check").
+          check: !n && !!d.check,
           need: n ? n.need : '',
           label: n ? n.label : d.label,
           short: n ? n.label.split(' · ')[0] : d.short,

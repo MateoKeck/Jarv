@@ -130,3 +130,19 @@ test('dayWrap on a quiet day, with long lists and a connected calendar', () => {
   // A connected calendar with nothing tomorrow adds no row.
   assert.doesNotMatch(dayWrap({ events: [], left: many(1, 'x') }), /calendar/);
 });
+
+test('Round 6 phrasing fixes', () => {
+  const day = '2027-01-02';
+  assert.equal(parseCommand('Good night, Jarvis', day).kind, 'wrap');
+  assert.equal(parseCommand('good night jarvis', day).kind, 'wrap');
+  assert.deepEqual(parseCommand('what is jarvis', day), { kind: 'ask', body: 'what is jarvis' });
+  assert.deepEqual(parseCommand('switch to dark mode', day), { kind: 'theme', body: 'night' });
+  assert.deepEqual(parseCommand('use Golden Hour', day), { kind: 'theme', body: 'day' });
+  assert.equal(parseCommand('switch to AINA', day).kind, 'open');
+  assert.equal(parseCommand('hand off from claude to claude', day).kind, 'ask');
+  assert.equal(parseCommand('hand off from codex to claude', day).target, 'claude');
+  const block = parseCommand('Plan a study block for tomorrow', day);
+  assert.equal(block.kind, 'block');
+  assert.equal(block.day, '2027-01-03');
+  assert.equal(parseCommand('plan a 0 hour study', day).kind, 'ask');
+});
