@@ -85,12 +85,14 @@ function buildFloor(el) {
     '<div class="floorHead"><div class="floorCounts"></div>' +
     (mac ? '' : '<span class="floorSim">' + ico('sample') + 'Simulation</span>') +
     '<span class="stretch"></span>' +
-    '<div class="floorFilter" role="group" aria-label="Workspaces on the floor">' +
-    '<button type="button" data-filter="all">All</button><button type="button" data-filter="active">Active</button></div>' +
-    '<button type="button" class="secondary floorNext" hidden></button>' +
+    // The way back to the overview leads the controls; the attention jump sits beside the
+    // main action, where it reads first.
     '<button type="button" class="secondary floorReset" hidden>' +
     ico('overlap') +
     'Whole floor</button>' +
+    '<div class="floorFilter" role="group" aria-label="Workspaces on the floor">' +
+    '<button type="button" data-filter="all">All</button><button type="button" data-filter="active">Active</button></div>' +
+    '<button type="button" class="secondary floorNext" hidden></button>' +
     '<button type="button" class="secondary floorStartAll"></button></div>' +
     '<div class="floorBody"><div class="floorView" tabindex="-1">' +
     '<div class="room"><div class="plane"></div></div>' +
@@ -174,6 +176,15 @@ function buildPlane(plane, layout) {
   plane.style.height = layout.depth + 'px';
   plane.style.left = -layout.width / 2 + 'px';
   plane.style.setProperty('--w', layout.width + 'px');
+  // The tightest desk pitch on the floor: no name tag grows wider than it, so tags never touch.
+  const pitch = Math.min(
+    200,
+    ...layout.rows.filter((r) => r.desks.length > 1).map((r) => r.desks[1].x - r.desks[0].x)
+  );
+  plane.style.setProperty('--pitch', pitch + 'px');
+  // The widest tag ("Second shell") is about 116px before it grows.
+  plane.style.setProperty('--tag-most', ((pitch - 14) / 116).toFixed(3));
+  plane.dataset.pitch = pitch;
   // The floor and back wall run past the fitted layout so the room fills the frame.
   let html =
     '<div class="apron"></div><div class="beams"><i></i><i></i><i></i></div><div class="wall"></div>';
@@ -197,6 +208,17 @@ function buildPlane(plane, layout) {
     const xs = r.desks.map((d) => d.x);
     const left = Math.min(...xs) - 112,
       right = Math.max(...xs) + 112;
+    // The sign stands in the aisle just left of the pod's first monitor, or halfway to the
+    // pod on its left when the aisle is narrow. Its card may grow as wide as the gap.
+    const own = Math.min(...xs) - 48,
+      prev = Math.max(
+        -Infinity,
+        ...layout.rows
+          .filter((v) => v.y === r.y && Math.max(...v.desks.map((d) => d.x)) < Math.min(...xs))
+          .flatMap((v) => v.desks.map((d) => d.x + 48))
+      ),
+      post = Math.round(Math.max((prev + own) / 2, own - 124)),
+      room = Math.min(2 * (own - post) - 18, 280);
     html +=
       '<div class="rug hue' +
       r.hue +
@@ -211,9 +233,11 @@ function buildPlane(plane, layout) {
       '<div class="sign hue' +
       r.hue +
       '" style="left:' +
-      (left - 62) +
+      post +
       'px;top:' +
       (r.y - 24) +
+      'px;--room:' +
+      room +
       'px"><span class="stand"><span class="signCard">' +
       chip(r.hue) +
       '<b class="trunc">' +
@@ -307,7 +331,7 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     ['idle', c.idle, 'not running'],
   ].filter(([key, n]) => n || key === 'working' || key === 'idle');
   const counts = parts
-    .map(([key, n, text]) => '<span class="fc ' + key + '"><i></i>' + n + ' ' + text + '</span>')
+    .map(([key, n, text]) => '<span class="fc ' + key + '"><i></i><b>' + n + '</b> ' + text + '</span>')
     .join('');
   const box = $('.floorCounts', app);
   if (box.innerHTML !== counts) box.innerHTML = counts;
@@ -333,7 +357,10 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     waiting = floorQueue.filter((v) => v.key !== floorPick).length;
   next.hidden = !waiting;
   const nextText = 'Needs you · ' + waiting;
-  if (waiting && next.textContent !== nextText) buttonLabel(next, 'bolt', nextText);
+  if (waiting && next.getAttribute('aria-label') !== nextText) {
+    next.setAttribute('aria-label', nextText);
+    next.innerHTML = ico('bolt') + '<span>Needs you</span><b class="floorNeedN">' + waiting + '</b>';
+  }
   next.title = 'Jump to the next desk with unread output (N or ⌥5)';
   fitRoom(app);
   placeCamera(app);
@@ -342,8 +369,14 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
 function setIn(el, text) {
   if (el && el.textContent !== text) el.textContent = text;
 }
-// Measure the projected floor once per size and shape, then scale it to fit
-// above the boss's desk. Walking with the scroll wheel reaches any clipped rows.
+// Name tags and signs keep a readable size on screen (about 0.86 of their full size) however
+// small the room gets. Tags stop growing at the desk pitch, so neighbors never touch.
+const floorBoost = (scale) => clamp(0.86 / scale, 1, 1.6);
+// Measure what matters on the floor (rugs, signs and name tags, plus the lower part of the
+// window) once per size and shape, and scale it to fill the view above the boss's desk. The
+// front row's tags end at 86% of the height, clear of the boss and the hint. A wide floor
+// is centered on what is on it, not on the bare boards around it. Walking with the scroll
+// wheel reaches any clipped rows.
 function fitRoom(app) {
   const view = $('.floorView', app),
     room = $('.room', app),
@@ -354,31 +387,72 @@ function fitRoom(app) {
     key = plane.dataset.shape + '@' + w + 'x' + h;
   if (app.dataset.fit === key) return;
   app.dataset.fit = key;
-  const bottom = Math.round(h * 0.11);
-  room.style.bottom = bottom + 'px';
   const before = plane.style.transform;
   plane.style.transition = room.style.transition = 'none';
   plane.style.transform = 'rotateX(' + floorTilt + 'deg)';
-  room.style.transform = 'none';
-  // Perspective makes the projected size nonlinear in the scale, so refine twice.
   const v = view.getBoundingClientRect(),
-    wall = $('.wall', plane);
-  let scale = 1;
-  for (let i = 0; i < 3; i++) {
+    wall = $('.wall', plane),
+    // Rugs and signs bound the floor's width; the front row's tags bound its bottom. A tag
+    // grows from its bottom edge, so its size never moves that edge.
+    front = Math.max(...floorLayout.rows.map((r) => r.y)),
+    rugs = $$('.rug', plane),
+    tags = $$('.desk', plane)
+      .filter((b) => parseFloat(b.style.top) === front)
+      .map((b) => $('.plate', b)),
+    signs = $$('.signCard', plane).map((card) => {
+      // A sign card grows from its post to at most its aisle (--room). Its width at any tag
+      // size follows from its natural width, so the fit never has to restyle the floor.
+      const name = $('b', card);
+      return {
+        card,
+        natural: card.offsetWidth - name.clientWidth + name.scrollWidth,
+        room: parseFloat(card.closest('.sign').style.getPropertyValue('--room')) || 190,
+      };
+    }),
+    now = Math.min(Number(app.style.getPropertyValue('--boost')) || 1, 1.5),
+    line = v.top + h * 0.86;
+  // Start from the last fit: on a resize it is already close.
+  let scale = Number(app.dataset.scale) || 0.6,
+    bottom = parseFloat(room.style.bottom) || Math.round(h * 0.11),
+    shift = 0;
+  // Perspective makes the fit nonlinear in the scale: refine it.
+  for (let i = 0; i < 4; i++) {
+    room.style.bottom = bottom + 'px';
     room.style.transform = 'scale(' + scale + ')';
-    const r = plane.getBoundingClientRect(),
-      top = Math.min(r.top, wall.getBoundingClientRect().top);
+    const grow = Math.min(floorBoost(scale), 1.5),
+      rects = [...rugs, ...tags].map((e) => e.getBoundingClientRect());
+    for (const { card, natural, room: most } of signs) {
+      const r = card.getBoundingClientRect(),
+        mid = (r.left + r.right) / 2,
+        half = ((r.width / (card.offsetWidth * now)) * Math.min(natural * grow, most)) / 2;
+      rects.push({ left: mid - half, right: mid + half, bottom: r.bottom });
+    }
+    const box = {
+        left: Math.min(...rects.map((r) => r.left)),
+        right: Math.max(...rects.map((r) => r.right)),
+        bottom: Math.max(...rects.map((r) => r.bottom)),
+      },
+      glass = wall.getBoundingClientRect(),
+      // The horizon, the sun and the bridge deck sit in the window's lower part.
+      top = rects.length
+        ? glass.bottom - glass.height * 0.62
+        : Math.min(glass.top, plane.getBoundingClientRect().top);
+    if (!rects.length) box.bottom = plane.getBoundingClientRect().bottom;
+    shift = ((box.left + box.right) / 2 - (v.left + w / 2)) / scale;
+    bottom = Math.round(bottom + box.bottom - line);
     scale = clamp(
       scale *
         Math.min(
-          (v.width * 0.96) / Math.max(1, r.width),
-          (v.bottom - bottom - v.height * 0.02 - v.top) / Math.max(1, r.bottom - top)
+          (w * (rects.length ? 0.965 : 0.96)) / Math.max(1, box.right - box.left),
+          (line - v.top - h * 0.015) / Math.max(1, box.bottom - top)
         ),
       0.3,
       1.1
     );
   }
+  room.style.bottom = bottom + 'px';
   app.dataset.scale = scale.toFixed(3);
+  app.dataset.shift = shift.toFixed(1);
   plane.style.transform = before;
   zoomRoom(app);
   void plane.offsetWidth;
@@ -392,18 +466,23 @@ function zoomRoom(app) {
     fit = Number(app.dataset.scale || 1),
     row = floorPick && floorLayout?.rows.find((r) => r.desks.some((d) => d.key === floorPick));
   let scale = fit,
-    drop = 0;
+    drop = 0,
+    dx = -(Number(app.dataset.shift) || 0) * fit;
   if (row) {
     // Wide pods are framed as three desks around the chosen one.
     const xs = row.desks.map((d) => d.x),
       pod = Math.min(Math.max(...xs) - Math.min(...xs), 400) + 224;
     const most = Math.max(fit * 1.6, Math.min(fit * 2.6, 1.2));
     scale = clamp(($('.floorView', app).clientWidth * 0.82) / pod, fit * 1.6, most);
-    drop = Math.round((parseFloat(room.style.bottom) || 0) * 0.75);
+    drop = Math.round(Math.max(0, parseFloat(room.style.bottom) || 0) * 0.75);
+    // The camera centers the chosen desk itself.
+    dx = 0;
   }
-  room.style.transform = 'translateY(' + drop + 'px) scale(' + scale.toFixed(3) + ')';
-  // Name tags keep a readable size on screen when many desks shrink the room.
-  app.style.setProperty('--boost', clamp(0.72 / scale, 1, 1.45).toFixed(3));
+  room.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + drop + 'px) scale(' + scale.toFixed(3) + ')';
+  const boost = floorBoost(scale);
+  app.style.setProperty('--boost', boost.toFixed(3));
+  // Crowded tags drop the agent icon for a colored edge, so the name keeps its size.
+  app.classList.toggle('packed', 136 * boost > Number($('.plane', app).dataset.pitch || 200) - 14);
 }
 function placeCamera(app) {
   const plane = $('.plane', app);
@@ -457,18 +536,19 @@ function frameDesk(app, key) {
   const d = floorLayout.rows.flatMap((r) => r.desks).find((v) => v.key === key),
     view = $('.floorView', app),
     room = $('.room', app),
-    m = /translateY\(([-\d.]+)px\) scale\(([\d.]+)\)/.exec(room.style.transform),
+    m = /translate\(([-\d.]+)px, ?([-\d.]+)px\) scale\(([\d.]+)\)/.exec(room.style.transform),
     dist = parseFloat(getComputedStyle(view).perspective);
   if (!d || !m || !view.clientHeight || !dist) return null;
-  const drop = Number(m[1]),
-    scale = Number(m[2]),
+  const drop = Number(m[2]),
+    scale = Number(m[3]),
     tilt = (floorTilt * Math.PI) / 180,
     h = view.clientHeight,
     boost = Number(app.style.getPropertyValue('--boost')) || 1;
   // The tag stands 34px in front of the desk; its middle is about 21px up. With no row
-  // in front there is only bare floor below, so the front row sits a little lower.
+  // in front there is only bare floor below, so a front-row desk sits near the bottom
+  // edge and the row behind it fills the view above.
   const inFront = floorLayout.rows.some((r) => r.y > d.y),
-    target = h * (inFront ? 0.66 : 0.72),
+    target = h * (inFront ? 0.66 : 0.85),
     start = h - (parseFloat(room.style.bottom) || 0) + drop - scale * 21 * boost;
   const depth = (dist * (target - start)) / (scale * Math.cos(tilt) * dist + target * Math.sin(tilt));
   return Math.round(depth - (d.y + 34 - floorLayout.depth));
@@ -521,9 +601,10 @@ function drawInspector(app) {
     }
     floorLaunch = null;
   }
-  const state = $('.inspState', box);
-  state.className = 'inspState ' + d.state + (d.check ? ' check' : '');
-  const need = floorNeeds.get(floorPick);
+  const state = $('.inspState', box),
+    need = floorNeeds.get(floorPick);
+  state.className = 'inspState ' + d.state + (d.check ? ' check' : '') + (need ? ' need' : '');
+  $('.returnRow', box)?.classList.toggle('pending', !!(s?.live && s.pasted));
   setIn(
     $('.inspLabel', box),
     (mac ? '' : 'Sample · ') + (need && need.need === 'pasted' ? need.label : d.label)
@@ -558,21 +639,28 @@ function drawInspector(app) {
   }
 }
 function inspectorMarkup(p, k) {
-  const rabbit = k === 'coderabbit';
+  const rabbit = k === 'coderabbit',
+    shell = !agents.includes(k) && !rabbit;
   return (
-    '<header class="inspHead">' +
+    '<header class="inspHead"><span class="inspAvatar k-' +
+    k +
+    '">' +
     ico(k) +
-    '<div class="inspName"><b>' +
+    '</span><div class="inspName"><b>' +
     names[k] +
-    '</b><small class="trunc">' +
+    '</b><small class="hue' +
+    p.hue +
+    '"><i></i><span class="trunc">' +
     esc(p.name) +
-    '</small></div>' +
+    '</span></small></div>' +
     iconbtn('close', 'Close agent details', 'inspClose') +
-    '</header><div class="inspScroll">' +
-    '<div class="inspState"><i></i><span class="inspLabel"></span></div>' +
+    '</header>' +
+    // State and facts stay in view while the output below scrolls.
+    '<div class="inspStatus"><div class="inspState"><i></i><span class="inspLabel"></span></div>' +
     '<dl class="inspFacts"><div><dt>Mode</dt><dd class="inspMode"></dd></div>' +
     '<div><dt>Running for</dt><dd class="inspTime"></dd></div>' +
-    '<div><dt>Folder</dt><dd class="inspFolder trunc"></dd></div></dl>' +
+    '<div><dt>Folder</dt><dd class="inspFolder trunc"></dd></div></dl></div>' +
+    '<div class="inspScroll">' +
     '<div class="inspGoal" hidden><h3>Launch prompt</h3><pre class="lines"></pre></div>' +
     '<h3 class="inspTitle">' +
     (mac ? 'Recent output' : 'Sample output') +
@@ -582,18 +670,27 @@ function inspectorMarkup(p, k) {
     '</span>' +
     '</h3><pre class="inspTail lines"></pre>' +
     (rabbit
-      ? '<p class="subtext">CodeRabbit reviews uncommitted changes once and exits. Start it again after new edits.</p></div>'
-      : '</div><div class="instruct"><label class="field"><span>Instruction for ' +
+      ? '<p class="inspNote">' +
+        ico('info') +
+        '<span>CodeRabbit reviews uncommitted changes once and exits. ' +
+        'Start it again after new edits.</span></p></div>'
+      : '</div><div class="instruct"><label class="field"><span>' +
+        (shell ? 'Command for ' : 'Instruction for ') +
         names[k] +
-        '</span><textarea class="edit" rows="3" maxlength="24000" spellcheck="false" placeholder="Tell ' +
-        names[k] +
-        ' what to do next…"></textarea></label>' +
+        '</span><textarea class="edit" rows="3" maxlength="24000" spellcheck="false" placeholder="' +
+        (shell ? 'A command to paste into ' + names[k] + '…' : 'Tell ' + names[k] + ' what to do next…') +
+        '"></textarea></label>' +
         '<div class="instructBar">' +
         iconbtn('dictation', 'Dictate an instruction', 'floorMic') +
         (agents.includes(k) ? iconbtn('bookmark', 'Use or save a prompt', 'floorSaved') : '') +
-        '<span class="stretch"></span><button type="button" class="secondary pressReturn">⏎ Press Return</button>' +
-        '<button type="button" class="primary floorGo"></button></div>' +
-        '<p class="subtext instructHelp"></p></div>') +
+        '<span class="stretch"></span><button type="button" class="primary floorGo"></button></div>' +
+        '<p class="subtext instructHelp"></p>' +
+        // Step two has its own row, apart from Paste, and answers only to a click.
+        '<div class="returnRow" hidden><span class="returnText">' +
+        '<b class="returnIdle">Nothing runs yet</b><b class="returnWait">Waiting for Return</b>' +
+        '<small class="returnIdle">Paste only fills the input.</small>' +
+        '<small class="returnWait">Check the pasted text first.</small>' +
+        '</span><button type="button" class="secondary pressReturn">⏎ Press Return</button></div></div>') +
     '<footer class="inspFoot"><button type="button" class="mutelink openTerm">' +
     ico('shell') +
     'Open terminal</button><span class="stretch"></span><button type="button" class="mutelink startStop"></button></footer>'
@@ -643,17 +740,20 @@ function drawActions(box, p, k, live) {
     else if (live === 'live') buttonLabel(go, 'both', 'Paste');
     else buttonLabel(go, 'play', 'Start ' + names[k]);
     go.hidden = live === 'sim' && shell;
-    ret.hidden = live !== 'live';
+    ret.closest('.returnRow').hidden = live !== 'live';
     help.textContent =
       live === 'sim'
         ? 'This is a simulation. Agents run in the Mac app. Save your instruction to use it there.'
         : live === 'live'
-          ? 'Paste puts your text in the terminal input. Read the output, then choose Press Return.'
+          ? // The Return row below says what Paste does and what it does not.
+            ''
           : shell
             ? 'Start a login shell in this workspace folder, then paste commands.'
             : 'Review the folder and role before starting. You can run this instruction at launch.';
   }
   end.hidden = live === 'sim' || (live === 'none' && !!go);
+  // With no instruction box (CodeRabbit), starting again is the panel's main action.
+  end.classList.toggle('lead', !go && live !== 'live');
   if (live === 'live') {
     buttonLabel(end, 'stop', 'Stop session');
     end.onclick = () => attempt(() => stopDialog(p, k));

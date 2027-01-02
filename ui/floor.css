@@ -19,44 +19,63 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  padding: 0.5rem 0.625rem 0.5rem 1rem;
+  gap: 0.375rem;
+  min-height: 3rem;
+  padding: 0.4375rem 0.625rem 0.4375rem 0.875rem;
   border-bottom: 1px solid rgb(255 255 255 / 0.07);
-  background: rgb(0 0 0 / 0.12);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent), rgb(14 11 15 / 0.3);
 }
+/* The floor at a glance: each count is a number in bold with a quiet word after it. */
 .floorCounts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 1rem;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  margin-right: 0.5rem;
   font: var(--t-sm) var(--ui);
   letter-spacing: -0.006em;
   font-variant-numeric: tabular-nums;
-  color: var(--soft);
+  color: var(--mute);
 }
 .fc {
   display: inline-flex;
   align-items: center;
-  gap: 0.38rem;
+  gap: 0.3rem;
   white-space: nowrap;
+}
+.fc b {
+  font-weight: 700;
+  color: var(--text);
 }
 .fc i {
   width: 0.4375rem;
   height: 0.4375rem;
+  margin-right: 0.125rem;
   border-radius: 50%;
   background: #8d8b93;
 }
 .fc.working i {
   background: var(--ok);
-  box-shadow: 0 0 0 2px rgb(126 226 168 / 0.2);
+  box-shadow: 0 0 0 2.5px rgb(126 226 168 / 0.2);
 }
 .fc.starting i {
-  background: var(--info);
+  background: var(--boot);
 }
 .fc.quiet i {
-  background: var(--warn);
+  background: var(--wait);
 }
 .fc.ended i {
   background: #e7e2dc;
+}
+.fc.idle {
+  color: rgb(255 255 255 / 0.5);
+}
+.fc.idle b {
+  color: var(--mute);
+}
+.fc.idle i {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px #8d8b93;
 }
 .floorSim {
   display: inline-flex;
@@ -75,26 +94,69 @@
 .floorFilter {
   display: inline-flex;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border-radius: var(--r-md);
   background: var(--sunk);
   border: 1px solid var(--fill-2);
 }
 .floorFilter button {
-  height: 1.5rem;
-  padding: 0 0.625rem;
+  height: 1.625rem;
+  padding: 0 0.6875rem;
   border-radius: 7px;
   font-size: var(--t-sm);
+  font-weight: 400;
   color: var(--mute);
 }
 .floorHead .secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
   min-height: 2rem;
   padding: 0 0.75rem;
   font-size: var(--t-sm);
+  font-weight: 400;
 }
 .floorHead .secondary .ico {
   width: 1rem;
   height: 1rem;
+}
+/* Back to the overview: a quiet text button, since the floor behind it is the context. */
+.floorHead .floorReset {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--soft);
+}
+.floorHead .floorReset:hover {
+  background: var(--fill-2);
+}
+/* The one call to action that matters most when it shows: the amber of a desk that needs you. */
+.floorHead .floorNext {
+  gap: 0.375rem;
+  padding-right: 0.375rem;
+  color: #ffdca6;
+  background: rgb(255 181 71 / 0.12);
+  border-color: rgb(255 181 71 / 0.32);
+  box-shadow: inset 0 1px 0 rgb(255 230 190 / 0.08);
+}
+.floorHead .floorNext:hover {
+  background: rgb(255 181 71 / 0.2);
+  border-color: rgb(255 181 71 / 0.45);
+}
+.floorHead .floorNext .ico {
+  color: var(--warn);
+}
+.floorNeedN {
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  font: 700 var(--t-xs) / 1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  color: #2a1a0c;
+  background: var(--warn);
 }
 .floorBody {
   flex: 1;
@@ -225,9 +287,10 @@
   top: -240px;
   height: 240px;
   transform-origin: 50% 100%;
-  /* Lifted 1px off the floor: a layer whose edge lies on the floor plane can be
-     split by 3D sorting and paint only in part. */
-  transform: translateZ(1px) rotateX(calc(-1 * var(--tilt)));
+  /* Lifted 4px off the floor: a layer whose edge lies on the floor plane can be
+     split by 3D sorting and paint only in part. 1px was not enough once the room is
+     scaled below about 0.55 with the window cut by the top of the view. */
+  transform: translateZ(4px) rotateX(calc(-1 * var(--tilt)));
   /* Sunlight spills onto the plaster beside the window. */
   background:
     radial-gradient(ellipse 280px 220px at 100% 100%, rgb(var(--sun) / 0.16), transparent 70%) 0 0 /
@@ -258,7 +321,7 @@
   width: calc(var(--w) * 0.92 / 6);
   left: calc(var(--w) * 0.04 + var(--w) * 0.92 / 6 * var(--i));
   transform-origin: 50% 100%;
-  transform: translateZ(1px) rotateX(calc(-1 * var(--tilt)));
+  transform: translateZ(4px) rotateX(calc(-1 * var(--tilt)));
   overflow: hidden;
   border: solid #1d1619;
   border-width: 7px 3px 14px;
@@ -394,7 +457,7 @@
   top: -38px;
   height: 64px;
   transform-origin: 50% 100%;
-  transform: translateZ(1px) rotateX(calc(-1 * var(--tilt)));
+  transform: translateZ(4px) rotateX(calc(-1 * var(--tilt)));
   pointer-events: none;
   background:
     linear-gradient(#2a1f22, #2a1f22) 8% 100% / 7px 26px no-repeat,
@@ -1051,15 +1114,17 @@
   position: absolute;
   left: 50%;
   bottom: 0;
-  transform: translateX(-50%) scale(var(--boost, 1));
+  --tag: min(var(--boost, 1), var(--tag-most, 9));
+  transform: translateX(-50%) scale(var(--tag));
   transform-origin: 50% 100%;
   display: flex;
   align-items: center;
-  gap: 7px;
-  max-width: 190px;
-  padding: 5px 11px 5px 7px;
-  border-radius: 11px;
-  background: linear-gradient(180deg, rgb(38 32 38 / 0.94), rgb(24 20 25 / 0.94));
+  gap: 6px;
+  /* Never wider than the desk pitch, so crowded neighbors never touch; long names shorten. */
+  max-width: min(190px, calc((var(--pitch, 200px) - 14px) / var(--tag)));
+  padding: 4px 10px 5px 6px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgb(40 33 39 / 0.95), rgb(24 20 25 / 0.95));
   border: 1px solid rgb(255 255 255 / 0.13);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.08),
@@ -1068,8 +1133,8 @@
   white-space: nowrap;
 }
 .plate .ico {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
 .plate > span {
   display: flex;
@@ -1078,15 +1143,21 @@
   line-height: 1.2;
 }
 .plate b {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 15px;
   font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--text);
 }
+/* State in the UI face, bold: it stays legible at the size a busy floor draws it. */
 .plate small {
   display: flex;
   align-items: center;
   gap: 5px;
-  font: 12px var(--mono);
+  font: 700 12.5px/1.2 var(--ui);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
   color: var(--mute);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1094,11 +1165,24 @@
 .plate small::before {
   content: '';
   flex: none;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--state);
   box-shadow: 0 0 6px var(--state);
+}
+/* A crowded floor trades the agent icon for an edge in the agent's color, so the name and
+   state keep their size. */
+.packed .plate {
+  gap: 0;
+  padding: 4px 8px 5px 9px;
+  box-shadow:
+    inset 3px 0 0 var(--agent),
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 6px 14px rgb(0 0 0 / 0.45);
+}
+.packed .plate .ico {
+  display: none;
 }
 .desk.idle .plate small::before {
   background: none;
@@ -1181,35 +1265,42 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  transform: translateX(-50%) rotateX(calc(-1 * var(--tilt))) scale(min(var(--boost, 1), 1.25));
+  transform: translateX(-50%) rotateX(calc(-1 * var(--tilt))) scale(min(var(--boost, 1), 1.5));
   transform-origin: 50% 100%;
 }
+/* The card clears the name tags below it and the back row's tags above. */
 .sign .stand::after {
   content: '';
   width: 4px;
-  height: 92px;
+  height: 80px;
   border-radius: 2px;
   background: linear-gradient(90deg, #1c171a, #4a3f44 50%, #1c171a);
 }
 .signCard {
   display: flex;
   align-items: center;
-  gap: 8px;
-  max-width: 190px;
-  padding: 6px 13px 6px 6px;
-  border-radius: 11px;
+  gap: 7px;
+  min-width: 0;
+  /* As wide as the aisle between this pod's first monitor and its neighbor's last one. */
+  max-width: calc(var(--room, 190px) / min(var(--boost, 1), 1.5));
+  padding: 5px 12px 5px 5px;
+  border-radius: 10px;
   background: linear-gradient(180deg, rgb(44 36 41 / 0.96), rgb(27 22 27 / 0.96));
   border: 1px solid color-mix(in srgb, var(--c1, #fff) 50%, transparent);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.08),
     0 8px 18px rgb(0 0 0 / 0.4);
   color: var(--text);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.signCard b {
+  min-width: 0;
 }
 .sign .chip {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 .plant .stand {
   left: -40px;
@@ -1292,7 +1383,10 @@
   left: -3%;
   right: -3%;
   bottom: -44%;
-  height: 74%;
+  height: 63%;
+  /* Props are measured in em, set from the view's height, so on a short window they stay
+     below the front row's name tags. */
+  font-size: 0.66cqh;
   border-radius: 50% 50% 0 0 / 22px 22px 0 0;
   background:
     linear-gradient(180deg, #a57a5b 0 2px, #6e4e3c 2px 6px, transparent 6px),
@@ -1306,107 +1400,107 @@
 }
 .mug {
   left: 30%;
-  top: -22px;
-  width: 22px;
-  height: 26px;
-  border-radius: 4px 4px 8px 8px;
+  top: -22em;
+  width: 22em;
+  height: 26em;
+  border-radius: 4em 4em 8em 8em;
   background: linear-gradient(90deg, #d9cfc3, #9d9084 70%, #7c7067);
   box-shadow:
-    inset 0 2px 0 rgb(255 255 255 / 0.25),
-    0 6px 8px rgb(0 0 0 / 0.35);
+    inset 0 2em 0 rgb(255 255 255 / 0.25),
+    0 6em 8em rgb(0 0 0 / 0.35);
 }
 .mug::after {
   content: '';
   position: absolute;
-  right: -8px;
-  top: 6px;
-  width: 8px;
-  height: 11px;
-  border: 3px solid #a79a8d;
+  right: -8em;
+  top: 6em;
+  width: 8em;
+  height: 11em;
+  border: 3em solid #a79a8d;
   border-left: 0;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 8em 8em 0;
 }
 /* The boss's laptop faces him; we see the back of the lid and its glowing logo. */
 .bossLaptop {
   right: 22%;
-  top: -46px;
-  width: 80px;
-  height: 50px;
-  border-radius: 6px 6px 2px 2px;
+  top: -46em;
+  width: 80em;
+  height: 50em;
+  border-radius: 6em 6em 2em 2em;
   background:
     radial-gradient(
       circle at 50% 46%,
-      rgb(255 246 235 / 0.9) 0 2.5px,
-      rgb(255 220 190 / 0.3) 4px,
-      transparent 8px
+      rgb(255 246 235 / 0.9) 0 2.5em,
+      rgb(255 220 190 / 0.3) 4em,
+      transparent 8em
     ),
     linear-gradient(100deg, rgb(255 255 255 / 0.12), transparent 40%),
     linear-gradient(160deg, #8e8c95, #67656e 45%, #4b4a51);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.35),
-    inset 0 -2px 0 rgb(0 0 0 / 0.25),
-    0 8px 12px rgb(0 0 0 / 0.4);
+    inset 0 1em 0 rgb(255 255 255 / 0.35),
+    inset 0 -2em 0 rgb(0 0 0 / 0.25),
+    0 8em 12em rgb(0 0 0 / 0.4);
 }
 /* The base, and the screen's cool light spilling onto the desk around it. */
 .bossLaptop::after {
   content: '';
   position: absolute;
-  left: -8px;
-  right: -8px;
-  bottom: -4px;
-  height: 4px;
-  border-radius: 0 0 5px 5px;
+  left: -8em;
+  right: -8em;
+  bottom: -4em;
+  height: 4em;
+  border-radius: 0 0 5em 5em;
   background: linear-gradient(180deg, #7c7a82, #3e3d44);
-  box-shadow: 0 4px 18px 4px rgb(160 190 255 / 0.14);
+  box-shadow: 0 4em 18em 4em rgb(160 190 255 / 0.14);
 }
 .bossPlant {
-  right: 5%;
-  top: -58px;
-  width: 54px;
-  height: 64px;
+  right: 1.5%;
+  top: -54em;
+  width: 54em;
+  height: 64em;
 }
 .bossPlant i {
   position: absolute;
-  width: 22px;
-  height: 32px;
+  width: 22em;
+  height: 32em;
   border-radius: 0 100% 0 100%;
   background: linear-gradient(135deg, #5c9f70, #25593d);
-  box-shadow: inset 2px 2px 0 rgb(var(--sun) / 0.18);
+  box-shadow: inset 2em 2em 0 rgb(var(--sun) / 0.18);
 }
 .bossPlant i:nth-child(1) {
-  left: 4px;
-  top: 10px;
+  left: 4em;
+  top: 10em;
   transform: rotate(-40deg);
 }
 .bossPlant i:nth-child(2) {
-  left: 26px;
-  top: 8px;
+  left: 26em;
+  top: 8em;
   transform: rotate(50deg) scaleX(-1);
 }
 .bossPlant i:nth-child(3) {
-  left: 16px;
-  top: -4px;
+  left: 16em;
+  top: -4em;
   transform: rotate(6deg);
   background: linear-gradient(135deg, #6cb07f, #2f6b49);
 }
 .bossPlant i:nth-child(4) {
   left: 0;
-  top: 24px;
+  top: 24em;
   transform: rotate(-72deg) scale(0.8);
 }
 .bossPlant i:nth-child(5) {
-  left: 30px;
-  top: 22px;
+  left: 30em;
+  top: 22em;
   transform: rotate(76deg) scaleX(-1) scale(0.8);
 }
 .bossPlant::after {
   content: '';
   position: absolute;
-  left: 14px;
-  bottom: -6px;
-  width: 28px;
-  height: 26px;
-  border-radius: 4px 4px 9px 9px;
+  left: 14em;
+  bottom: -6em;
+  width: 28em;
+  height: 26em;
+  border-radius: 4em 4em 9em 9em;
   background: linear-gradient(90deg, #cdbba5, #a08a74 60%, #7a6654);
 }
 /* Mateo, seen from behind in his chair, cut by the corner of the frame. Head, hood and
@@ -1529,17 +1623,20 @@
 .floorHint:empty {
   display: none;
 }
-/* Details for the selected agent. */
+/* Details for the selected agent. Solid enough that the windows behind never show through;
+   status stays pinned under the header, output takes the free height, and sending is two
+   separate steps: Paste, then Press Return. */
 .inspector {
   display: none;
   flex-direction: column;
-  width: min(21.5rem, 42%);
+  width: min(22rem, 42%);
   flex: none;
   min-height: 0;
   /* If the window is short, the whole panel scrolls instead of squeezing output to nothing. */
   overflow-y: auto;
   border-left: 1px solid rgb(255 255 255 / 0.08);
-  background: rgb(12 11 15 / 0.5);
+  background: linear-gradient(180deg, rgb(255 196 140 / 0.035), transparent 7rem), rgb(19 16 21 / 0.97);
+  box-shadow: inset 1px 0 0 rgb(0 0 0 / 0.35);
   user-select: text;
   -webkit-user-select: text;
 }
@@ -1550,97 +1647,165 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 0.625rem;
-  padding: 0.75rem 0.625rem 0.75rem 1rem;
-  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+  gap: 0.6875rem;
+  padding: 0.75rem 0.625rem 0.625rem 1rem;
 }
-.inspHead > .ico {
-  width: 1.75rem;
-  height: 1.75rem;
+.inspAvatar {
+  --agent: #c9c6cf;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.6875rem;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--agent) 16%, rgb(255 255 255 / 0.03));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--agent) 30%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.inspAvatar .ico {
+  width: 1.3125rem;
+  height: 1.3125rem;
+}
+.inspAvatar.k-claude {
+  --agent: #e99879;
+}
+.inspAvatar.k-codex {
+  --agent: #8b9cff;
+}
+.inspAvatar.k-coderabbit {
+  --agent: #fc7a4e;
+}
+.inspAvatar.k-shell {
+  --agent: #7fd8b0;
+}
+.inspAvatar.k-aux {
+  --agent: #c3a6ff;
 }
 .inspHead .iconbutton {
   width: 1.75rem;
   height: 1.75rem;
+  align-self: flex-start;
   border-radius: var(--r-xs);
+  color: var(--mute);
 }
 .inspName {
   display: flex;
   flex-direction: column;
+  gap: 0.125rem;
   min-width: 0;
   flex: 1;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 .inspName b {
   font-size: var(--t-body);
   letter-spacing: -0.015em;
 }
+/* The workspace, with its color, as on the sidebar. */
 .inspName small {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
   font-size: var(--t-xs);
+  color: var(--mute);
 }
-.inspScroll {
-  flex: 1;
-  min-height: 9rem;
-  overflow: auto;
-  padding: 0.875rem 1rem 1rem;
+.inspName small span {
+  min-width: 0;
+}
+.inspName small i {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 2px;
+  background: var(--c1, #8d8b93);
+}
+.inspStatus {
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.625rem;
+  padding: 0 1rem 0.75rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.07);
 }
-.inspScroll > * {
-  flex: none;
-}
+/* State reads as a tinted band in its signal color: the same colors as the desk lamps. */
 .inspState {
+  --st: #8d8b93;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font: var(--t-sm) var(--ui);
-  color: var(--soft);
+  min-height: 2rem;
+  padding: 0.3125rem 0.75rem 0.3125rem 0.625rem;
+  border-radius: var(--r-sm);
+  font: 700 var(--t-sm) / 1.3 var(--ui);
+  color: color-mix(in srgb, var(--st) 45%, white);
+  background: color-mix(in srgb, var(--st) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st) 24%, transparent);
 }
 .inspState i {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  background: #8d8b93;
+  background: var(--st);
   flex: none;
 }
+.inspState.working {
+  --st: var(--ok);
+}
 .inspState.working i {
-  background: var(--ok);
-  box-shadow: 0 0 0 3px rgb(126 226 168 / 0.2);
+  box-shadow: 0 0 0 3px rgb(126 226 168 / 0.22);
 }
-.inspState.starting i {
-  background: var(--info);
+.inspState.starting {
+  --st: var(--boot);
 }
-.inspState.quiet i {
-  background: var(--warn);
+.inspState.quiet {
+  --st: var(--wait);
 }
+.inspState.ended {
+  --st: #e7e2dc;
+}
+.inspState.idle {
+  color: var(--mute);
+  background: var(--fill-1);
+  box-shadow: inset 0 0 0 1px var(--fill-2);
+}
+.inspState.idle i {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px #8d8b93;
+}
+/* Needs Mateo: unread output, a paste without Return, a minute of quiet, or an exit. */
+.inspState.need,
 .inspState.quiet.check {
-  color: #f6cf8c;
-}
-.inspState.ended i {
-  background: #efe9e2;
+  --st: var(--warn);
 }
 .inspState.failed {
-  color: #ffa198;
+  --st: var(--bad);
 }
-.inspState.failed i {
-  background: #ff7d70;
+/* A finished run nobody has read keeps the ended color, as its desk badge does. */
+.inspState.ended.need {
+  --st: #e7e2dc;
 }
+/* Facts in one line of three, labels small above their values. */
 .inspFacts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
   margin: 0;
 }
 .inspFacts div {
   min-width: 0;
-  padding: 0.5rem 0.625rem;
-  border-radius: var(--r-sm);
-  background: var(--fill-1);
-  border: 1px solid rgb(255 255 255 / 0.05);
+  padding: 0 0.625rem;
+}
+.inspFacts div:first-child {
+  padding-left: 0.125rem;
+}
+.inspFacts div + div {
+  border-left: 1px solid rgb(255 255 255 / 0.08);
 }
 .inspFacts dt {
-  font-size: var(--t-xs);
-  color: rgb(255 255 255 / 0.55);
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.48);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1648,89 +1813,225 @@
 .inspFacts dd {
   margin: 0.125rem 0 0;
   font-size: var(--t-md);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.inspScroll {
+  flex: 1;
+  min-height: 8rem;
+  overflow: auto;
+  padding: 0.875rem 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  /* What scrolls up under the pinned status fades out instead of being cut. */
+  -webkit-mask-image: linear-gradient(transparent, #000 0.75rem);
+  mask-image: linear-gradient(transparent, #000 0.75rem);
+}
+.inspScroll > * {
+  flex: none;
 }
 .inspector h3 {
   font-size: var(--t-2xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: rgb(255 255 255 / 0.55);
+  color: rgb(255 255 255 / 0.5);
 }
 .inspTitle {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: -0.4rem;
+  margin-bottom: -0.375rem;
 }
 .inspTools {
   display: inline-flex;
   gap: 0.125rem;
 }
 .inspTitle .iconbutton {
-  width: 1.7rem;
-  height: 1.7rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--r-xs);
+  color: var(--mute);
 }
+.inspTitle .iconbutton .ico {
+  width: 1rem;
+  height: 1rem;
+}
+/* Output reads like the terminal it comes from: near-black glass, mono type. */
 .inspTail,
 .inspGoal pre {
   min-height: 4rem;
   overflow: auto;
   padding: 0.625rem 0.75rem;
-  border-radius: var(--r-sm);
-  background: rgb(0 0 0 / 0.32);
-  border: 1px solid rgb(255 255 255 / 0.05);
-  font: var(--t-xs) / 1.5 var(--mono);
-  color: var(--soft);
+  border-radius: var(--r-md);
+  background: rgb(6 5 8 / 0.72);
+  border: 1px solid rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 1px 6px rgb(0 0 0 / 0.35);
+  font: var(--t-xs) / 1.55 var(--mono);
+  color: #dcd8d4;
 }
 /* Recent output takes the free height, so status and facts stay in view while it scrolls. */
 .inspScroll > .inspTail {
   flex: 1 1 0;
-  min-height: 7rem;
+  min-height: 5.5rem;
 }
 .inspGoal pre {
   min-height: 0;
-  max-height: 6rem;
-  margin-top: 0.35rem;
+  max-height: 4.6rem;
+  margin-top: 0.375rem;
+  color: var(--soft);
+  background: rgb(255 255 255 / 0.03);
+  box-shadow: none;
+}
+/* CodeRabbit runs once and exits: say so beside its output. */
+.inspNote {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--r-sm);
+  font-size: var(--t-sm);
+  line-height: 1.45;
+  color: var(--soft);
+  background: rgb(252 122 78 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(252 122 78 / 0.2);
+}
+.inspNote .ico {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+  color: #fc9a78;
 }
 .instruct {
   flex: none;
-  padding: 0.75rem 1rem 0.25rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 1rem 0.875rem;
   border-top: 1px solid rgb(255 255 255 / 0.07);
+  background: rgb(255 255 255 / 0.015);
 }
 .instruct .field > span:first-child {
   font-size: var(--t-sm);
-  margin-bottom: 0.375rem;
+  font-weight: 700;
+  color: var(--soft);
+  margin-bottom: 0.4375rem;
 }
 .instruct textarea {
   width: 100%;
-  min-height: 4.25rem;
+  min-height: 3.5rem;
+  height: 3.75rem;
   max-height: 9rem;
   resize: vertical;
-  padding: 0.5rem 0.75rem;
-  background: var(--sunk);
-  border: 1px solid var(--fill-2);
-  border-radius: var(--r-sm);
+  padding: 0.5625rem 0.75rem;
+  background: rgb(0 0 0 / 0.3);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: var(--r-md);
   font-size: var(--t-md);
+  line-height: 1.45;
+}
+.instruct textarea::placeholder {
+  color: rgb(255 255 255 / 0.38);
 }
 .instruct textarea:focus {
-  border-color: var(--edge-strong);
-  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.05);
+  border-color: rgb(255 217 169 / 0.5);
+  box-shadow: 0 0 0 3px rgb(255 217 169 / 0.1);
 }
 .instructBar {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0.5rem 0 0.4rem;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0.375rem;
 }
-.instructBar .secondary,
+.instructBar .iconbutton {
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: var(--r-xs);
+  color: var(--mute);
+}
+.instructBar .iconbutton .ico {
+  width: 1.0625rem;
+  height: 1.0625rem;
+}
 .instructBar .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
   min-height: 2rem;
-  padding: 0 0.75rem;
+  padding: 0 0.875rem 0 0.75rem;
   font-size: var(--t-sm);
+}
+.instructBar .primary .ico {
+  width: 1rem;
+  height: 1rem;
 }
 .instructHelp {
   font-size: var(--t-xs);
   line-height: 1.45;
+  color: rgb(255 255 255 / 0.55);
+}
+.instructHelp:empty {
+  display: none;
+}
+/* Step two, on its own row below Paste: Press Return sends one Return key, only on a click.
+   When a paste is waiting for it, the row takes the amber of a desk that needs you. */
+.returnRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.125rem;
+  padding: 0.4375rem 0.4375rem 0.4375rem 0.75rem;
+  border-radius: var(--r-md);
+  background: rgb(255 255 255 / 0.03);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+  transition:
+    background 0.25s,
+    box-shadow 0.25s;
+}
+.returnText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.returnText b {
+  font-size: var(--t-sm);
+  font-weight: 700;
+  color: var(--soft);
+}
+.returnText small {
+  font-size: var(--t-xs);
+  color: rgb(255 255 255 / 0.5);
+}
+.returnWait,
+.returnRow.pending .returnIdle {
+  display: none;
+}
+.returnRow.pending .returnWait {
+  display: block;
+}
+.returnRow.pending b.returnWait {
+  color: #ffd79c;
+}
+.returnRow.pending {
+  background: rgb(255 181 71 / 0.09);
+  box-shadow: inset 0 0 0 1px rgb(255 181 71 / 0.3);
+}
+.returnRow .pressReturn {
+  flex: none;
+  min-height: 2rem;
+  padding: 0 0.75rem;
+  font-size: var(--t-sm);
+  font-weight: 700;
+}
+.returnRow.pending .pressReturn {
+  color: #2a1a0c;
+  background: var(--warn);
+  border-color: transparent;
+}
+.returnRow.pending .pressReturn:hover {
+  background: color-mix(in srgb, var(--warn) 85%, white);
 }
 .floorMic.listening {
   color: #ff9e8d;
@@ -1740,41 +2041,75 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.375rem 0.625rem;
+  gap: 0.25rem;
+  padding: 0.3125rem 0.5rem;
   border-top: 1px solid rgb(255 255 255 / 0.07);
   /* Stays in view when a short window makes the panel scroll. */
   position: sticky;
   bottom: 0;
   margin-top: auto;
-  background: #141216;
+  background: #141116;
   box-shadow: 0 -10px 14px -10px rgb(0 0 0 / 0.5);
 }
 .inspFoot .mutelink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  min-height: 1.875rem;
+  padding: 0 0.5rem;
   font-size: var(--t-sm);
   border-radius: var(--r-xs);
+  color: var(--mute);
 }
-/* Short windows: shrink the draft box so recent output stays visible; the panel scrolls for the rest. */
+.inspFoot .mutelink .ico {
+  width: 1rem;
+  height: 1rem;
+}
+.inspFoot .mutelink:hover {
+  color: var(--text);
+  background: var(--fill-2);
+}
+.inspFoot .startStop:not(.lead):hover {
+  color: #ffb4a6;
+  background: rgb(255 125 112 / 0.1);
+}
+/* Starting again is the main action when there is no instruction box. */
+.inspFoot .startStop.lead {
+  padding: 0 0.75rem;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--fill-2);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+/* Short windows: tighter spacing and a smaller draft box, so recent output stays visible;
+   the panel scrolls for the rest. */
 @media (max-height: 800px) {
   .inspHead {
-    padding-block: 0.5rem;
+    padding-block: 0.5rem 0.4375rem;
   }
-  .inspScroll {
-    min-height: 11rem;
-    padding-block: 0.625rem;
+  .inspAvatar {
+    width: 2rem;
+    height: 2rem;
+  }
+  .inspStatus {
     gap: 0.5rem;
+    padding-bottom: 0.5625rem;
   }
-  /* Facts collapse to one line, so recent output keeps its room. */
+  .inspState {
+    min-height: 1.75rem;
+  }
+  /* Facts collapse to one line: "Editor · 12s · jarv". */
   .inspFacts {
     display: flex;
     flex-wrap: wrap;
     gap: 0.375rem;
   }
-  .inspFacts div {
+  .inspFacts div,
+  .inspFacts div:first-child,
+  .inspFacts div + div {
     display: flex;
     min-width: 0;
-    padding: 0;
-    background: none;
+    padding: 0 0 0 0.125rem;
     border: 0;
   }
   .inspFacts dt {
@@ -1790,15 +2125,53 @@
     margin-right: 0.375rem;
     color: var(--mute);
   }
-  .inspScroll > .inspTail {
-    min-height: 5rem;
+  .inspScroll {
+    min-height: 6.5rem;
+    padding-block: 0.625rem;
+    gap: 0.5rem;
   }
+  .inspScroll > .inspTail {
+    min-height: 3.5rem;
+  }
+  /* The instruction box and both steps stay in view above the footer; what is above
+     them scrolls. */
   .instruct {
-    padding-top: 0.5rem;
+    position: sticky;
+    z-index: 1;
+    bottom: 2.5625rem;
+    padding-block: 0.5rem 0.625rem;
+    background: #161318;
   }
   .instruct textarea {
     min-height: 2.75rem;
     height: 2.75rem;
+  }
+  /* Step two moves up beside Paste, after a divider, so both stay in view. */
+  .instruct {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .instruct > .field,
+  .instruct > .instructHelp {
+    grid-column: 1 / -1;
+  }
+  .instructBar {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .returnRow,
+  .returnRow.pending {
+    grid-row: 2;
+    grid-column: 2;
+    margin: 0.5rem 0 0.375rem 0.5rem;
+    padding: 0 0 0 0.5rem;
+    border-radius: 0;
+    background: none;
+    box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.12);
+  }
+  .returnText {
+    display: none;
   }
 }
 @container (max-width: 760px) {

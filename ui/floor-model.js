@@ -12,7 +12,10 @@ function makeFloor() {
   const margin = 90;
   const aisle = 150;
   const front = 140;
-  const back = 70;
+  const back = 50;
+  // Pods of four or five desks push their desks together into a bench, so a busy floor
+  // stays wide enough to read. The 172px desktops touch at the tightest spacing.
+  const pitch = (n) => (n >= 5 ? 176 : n === 4 ? 188 : spacing);
 
   function since(ms) {
     const s = Math.max(0, Math.floor(ms / 1000));
@@ -64,7 +67,8 @@ function makeFloor() {
     }
     const n = pods.length;
     const cols = n <= 1 ? 1 : n <= 4 ? 2 : 3;
-    const podWidth = Math.max(2, ...pods.map((r) => r.kinds.length)) * spacing + aisle;
+    const podWidth =
+      Math.max(2 * spacing, ...pods.map((r) => r.kinds.length * pitch(r.kinds.length))) + aisle;
     const width = cols * podWidth + margin * 2;
     const lines = Math.max(1, Math.ceil(n / cols));
     const depth = front + back + lines * rowDepth;
@@ -76,13 +80,14 @@ function makeFloor() {
           inLine = Math.min(cols, n - line * cols);
         const center = width / 2 + ((i % cols) - (inLine - 1) / 2) * podWidth;
         const y = depth - front - line * rowDepth;
+        const gap = pitch(r.kinds.length);
         const desks = r.kinds.map((k, j) => {
           const s = lookup(r.id, k);
           return {
             key: r.id + ':' + k,
             pid: r.id,
             k,
-            x: Math.round(center + (j - (r.kinds.length - 1) / 2) * spacing),
+            x: Math.round(center + (j - (r.kinds.length - 1) / 2) * gap),
             y,
             mode: mode(k, s),
             // An ended session keeps the time it ran.
