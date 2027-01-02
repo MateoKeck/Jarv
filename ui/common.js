@@ -242,7 +242,8 @@ function menu(anchor, rows) {
   // VoiceOver names the menu after the button that opened it ("Window menu").
   layer.setAttribute(
     'aria-label',
-    (anchor.getAttribute('aria-label') || anchor.textContent.trim() || anchor.title || 'Menu').slice(0, 80)
+    // The title before the text: the clock's text runs its date and time together.
+    (anchor.getAttribute('aria-label') || anchor.title || anchor.textContent.trim() || 'Menu').slice(0, 80)
   );
   for (const row of rows) {
     if (!row) {
