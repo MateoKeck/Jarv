@@ -56,7 +56,7 @@ function sampleLines(p, k) {
   const s = samples[p.seed] || samples.other;
   return k === 'claude' ? [s.lead, ...s.list] : [s.review, ...s.code.split('\n')];
 }
-function floorTail(p, k, max = 12) {
+function floorTail(p, k, max = 40) {
   if (!mac) return sampleLines(p, k).join('\n');
   const s = session(p, k);
   return s ? screenText(s, max) : '';
@@ -94,7 +94,8 @@ function buildFloor(el) {
     '<button type="button" class="secondary floorStartAll"></button></div>' +
     '<div class="floorBody"><div class="floorView" tabindex="-1">' +
     '<div class="room"><div class="plane"></div></div>' +
-    '<div class="boss" aria-hidden="true"><span class="bossDesk"><i class="mug"></i><i class="bossPlant"></i><i class="bossLamp"></i></span><span class="bossChair"></span></div>' +
+    '<div class="boss" aria-hidden="true"><span class="bossDesk"><i class="bossLamp"></i><i class="bossLaptop"></i><i class="mug"></i><i class="bossPlant"><i></i><i></i><i></i><i></i><i></i></i></span>' +
+    '<span class="bossChair"><i class="bcStalk"></i><i class="bcHead"></i><i class="bcBack"></i></span></div>' +
     '<p class="floorHint"></p></div>' +
     '<aside class="inspector" aria-label="Agent details"></aside></div></div>';
   const app = $('.floorApp', el),
@@ -170,18 +171,22 @@ function buildPlane(plane, layout) {
   plane.style.width = layout.width + 'px';
   plane.style.height = layout.depth + 'px';
   plane.style.left = -layout.width / 2 + 'px';
+  plane.style.setProperty('--w', layout.width + 'px');
+  // The floor and back wall run past the fitted layout so the room fills the frame.
   let html =
-    '<div class="wall"><span class="pane"></span><span class="pane"></span><span class="pane"></span>' +
-    '<span class="neon">agent floor</span></div>';
-  const lines = [...new Set(layout.rows.map((r) => r.y))];
-  lines.forEach((y, i) => {
-    html +=
-      '<div class="plant" style="left:' +
-      (layout.width - 44) +
-      'px;top:' +
-      (y - 30 - (i % 2) * 120) +
-      'px"><span class="stand"></span></div>';
-  });
+    '<div class="apron"></div><div class="beams"><i></i><i></i><i></i></div>' +
+    '<div class="wall"><span class="vista"><span class="sky"></span><span class="bridge"></span><span class="mullions"></span></span>' +
+    '<span class="neon">agent floor</span><span class="credenza"></span></div>';
+  const leaf = '<span class="stand"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+  html +=
+    '<div class="plant tall" style="left:-30px;top:70px">' +
+    leaf +
+    '</div>' +
+    '<div class="plant tall" style="left:' +
+    (layout.width + 30) +
+    'px;top:70px">' +
+    leaf +
+    '</div>';
   for (const r of layout.rows) {
     const xs = r.desks.map((d) => d.x);
     const left = Math.min(...xs) - 112,
@@ -196,15 +201,18 @@ function buildPlane(plane, layout) {
       'px;width:' +
       (right - left) +
       'px"></div>' +
-      '<div class="sign" style="left:' +
-      (left - 14) +
+      // The sign stands on a post in the aisle, raised above the desktops beside the monitors.
+      '<div class="sign hue' +
+      r.hue +
+      '" style="left:' +
+      (left - 62) +
       'px;top:' +
-      (r.y - 60) +
-      'px"><span class="stand">' +
+      (r.y - 24) +
+      'px"><span class="stand"><span class="signCard">' +
       chip(r.hue) +
       '<b class="trunc">' +
       esc(r.name) +
-      '</b></span></div>' +
+      '</b></span></span></div>' +
       r.desks
         .map(
           (d) =>
@@ -216,12 +224,13 @@ function buildPlane(plane, layout) {
             d.x +
             'px;top:' +
             d.y +
-            'px"><span class="stand"><span class="bubble"><span></span></span>' +
+            'px"><span class="stand"><span class="bubble"><span></span></span><span class="beacon"></span>' +
             '<span class="monitor"><span class="screen"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>' +
-            '<span class="tabletop"><i class="lamp"></i></span>' +
+            '<span class="tabletop"><i class="lamp"></i><i class="deskKeys"></i></span>' +
             '<span class="worker"><span class="head"></span><span class="torso"></span><span class="arm l"></span><span class="arm r"></span></span>' +
-            '<span class="chair"></span>' +
-            '<span class="plate">' +
+            '<span class="chair"></span></span>' +
+            // The name tag stands on the floor just in front of the desk, never below it.
+            '<span class="stand tag"><span class="plate">' +
             ico(d.k) +
             '<span><b>' +
             names[d.k] +
@@ -336,7 +345,7 @@ function fitRoom(app) {
     key = plane.dataset.shape + '@' + w + 'x' + h;
   if (app.dataset.fit === key) return;
   app.dataset.fit = key;
-  const bottom = Math.round(h * 0.15);
+  const bottom = Math.round(h * 0.11);
   room.style.bottom = bottom + 'px';
   const before = plane.style.transform;
   plane.style.transition = room.style.transition = 'none';
@@ -368,8 +377,11 @@ function fitRoom(app) {
 }
 // A selected desk comes closer. The fitted scale stays the same.
 function zoomRoom(app) {
-  const room = $('.room', app);
-  room.style.transform = 'scale(' + (Number(app.dataset.scale || 1) * (floorPick ? 1.8 : 1)).toFixed(3) + ')';
+  const room = $('.room', app),
+    scale = Number(app.dataset.scale || 1) * (floorPick ? 2.1 : 1);
+  room.style.transform = 'scale(' + scale.toFixed(3) + ')';
+  // Name tags keep a readable size on screen when many desks shrink the room.
+  app.style.setProperty('--boost', clamp(0.72 / scale, 1, 1.45).toFixed(3));
 }
 function placeCamera(app) {
   const plane = $('.plane', app);
@@ -382,6 +394,8 @@ function floorSelect(key, toBox = true) {
   stopCaptureFor();
   floorPick = key;
   floorCam = key && floorLayout ? Floor.focus(floorLayout, key) : { x: 0, y: 0 };
+  // Frame the chosen desk a little above the boss's desk, with its row partners in view.
+  if (key) floorCam.y -= 70;
   syncFloor();
   if (!key) return;
   const pane = getPane(proj(), 'floor');
@@ -417,10 +431,11 @@ function drawInspector(app) {
     box.innerHTML = inspectorMarkup(p, k);
     bindInspector(box, p, k);
     box.dataset.follow = '1';
+    box.dataset.opened = String(Date.now());
     const atEnd = (e) => e.scrollTop + e.clientHeight >= e.scrollHeight - 4;
     const intent = () =>
       requestAnimationFrame(() => {
-        box.dataset.follow = atEnd($('.inspScroll', box)) && atEnd($('.inspTail', box)) ? '1' : '0';
+        box.dataset.follow = atEnd($('.inspTail', box)) ? '1' : '0';
       });
     for (const e of [$('.inspScroll', box), $('.inspTail', box)]) {
       e.addEventListener('wheel', intent, { passive: true });
@@ -458,7 +473,12 @@ function drawInspector(app) {
   if (box.dataset.follow !== '0') {
     const outer = $('.inspScroll', box);
     tail.scrollTop = tail.scrollHeight;
-    outer.scrollTop = outer.scrollHeight;
+    // On a short window the body scrolls too. While the panel opens, reveal the end of the
+    // output and no more; after that the body stays where the person leaves it.
+    if (Date.now() - Number(box.dataset.opened) < 1500) {
+      const gap = tail.getBoundingClientRect().bottom - outer.getBoundingClientRect().bottom;
+      if (gap > 0) outer.scrollTop += gap;
+    }
   }
   const live = mac ? (s?.live ? 'live' : s ? 'ended' : 'none') : 'sim';
   if (box.dataset.live !== live) {

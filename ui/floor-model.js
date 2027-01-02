@@ -7,12 +7,12 @@ function makeFloor() {
   // Matches the "Output now" window in All sessions.
   const quietAfter = 2700;
   const checkAfter = 60000;
-  const spacing = 210;
-  const rowDepth = 300;
-  const margin = 80;
-  const aisle = 170;
-  const front = 150;
-  const back = 100;
+  const spacing = 200;
+  const rowDepth = 316;
+  const margin = 90;
+  const aisle = 150;
+  const front = 140;
+  const back = 70;
 
   function since(ms) {
     const s = Math.max(0, Math.floor(ms / 1000));
