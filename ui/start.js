@@ -346,6 +346,7 @@ function paletteRows() {
     row('find-time', 'Find time', () => suggestTime(), 'timer', 'Jarvis', 'schedule focus block slot'),
     row('log-day', 'Log a day', () => (goArea('health'), logDay(dayKey())), 'pulse', 'Health', 'steps sleep workout'),
     row('review', 'Weekly review', () => askJarvis('weekly review'), 'receipt', 'Jarvis', 'report progress'),
+    row('wrap', 'Wrap up my day', () => askJarvis('Wrap up my day'), 'moon', 'Jarvis', 'evening end of day tomorrow good night'),
     row('next', 'Next agent to check', jumpNext, 'bell', keyHint.next, 'attention waiting'),
     row('new-ws', 'New workspace', () => projectDialog(), 'plus', 'Coding Station', 'project add repo folder'),
     ...presented.map((k) => row('win-' + k, names[k], () => reveal(k), k, keyHint[k] || 'Window', { pulls: 'pr github', activity: 'agents running' }[k] || '')),

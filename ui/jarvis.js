@@ -187,12 +187,42 @@ function evening() {
           : 'Nothing timed on your calendar tomorrow.'
     );
   }
-  if (live) bits.push(count(live, 'agent') + ' still running' + (due ? ', ' + due + ' to check' : '') + '.');
+  // Tomorrow's tasks, timed ones first in clock order.
+  const next = openTasks()
+    .filter(([t]) => t.due === tomorrow)
+    .sort(([a], [b]) => !a.time - !b.time);
+  if (!next.length) bits.push('Nothing due tomorrow.');
+  else
+    bits.push(
+      'Due tomorrow: ' +
+        next.slice(0, 3).map(([t]) => t.title + (t.time ? ' at ' + taskClock(t) : '')).join(', ') +
+        (next.length > 3 ? ' and ' + (next.length - 3) + ' more' : '') +
+        '.'
+    );
+  // Agents still running or waiting on him, in the floor's own words. Never terminal output.
+  if (live || due) bits.push((live ? count(live, 'agent') + ' still running' + (due ? ', ' + due + ' to check' : '') : count(due, 'agent') + ' to check') + '.', ...wrapAgents());
   if (!S.plan.journal[today]?.text) bits.push('Your journal is empty today. Say “journal” and what you want to remember.');
   return {
     text: bits.join('\n'),
     button: left.length ? ['Move to tomorrow', () => moveToTomorrow(left)] : ['Open planner', showPlanner],
   };
+}
+// One line per live agent: "Codex in AINA · Quiet · 12m". Only names, floor labels and times.
+function wrapAgents() {
+  if (!mac) return [];
+  const rows = [...sessionMap.values()].map((x) => ({
+    ...sessionFacts(x),
+    key: x.p.id + ':' + x.k,
+    pid: x.p.id,
+    place: x.p.name,
+    label: names[x.k],
+  }));
+  // The ones to check first (an ended one too), in ⌥5 order, then the rest still running.
+  const lines = (scope) => Floor.report(rows, watch, { scope }).text.split('\n').slice(1),
+    head = (v) => v.split(' · ')[0],
+    needs = Floor.waiting(watch).length ? lines('needs') : [],
+    all = [...needs, ...lines('all').filter((v) => !needs.some((n) => head(n) === head(v)))];
+  return all.length > 6 ? [...all.slice(0, 5), 'And ' + (all.length - 5) + ' more on the agent floor.'] : all;
 }
 async function connections() {
   const opts = mac
@@ -458,13 +488,14 @@ function drawAssist() {
   renderReply();
   captureUI();
 }
+const eveningNow = (d = new Date()) => d.getHours() >= 17;
 function updateDeck() {
   keepFocus($('#deck'), drawDeck);
 }
 function drawDeck() {
   if (!$('#deck')) return;
   setText('#greeting p', greet());
-  const late = new Date().getHours() >= 18;
+  const late = eveningNow();
   const chips = [late ? 'Wrap up my day' : 'Brief me', Floor.waiting(watch).length ? 'Who needs me?' : 'What are my agents doing?', 'What’s next?'];
   const row = $('.askchips');
   if (row && row.textContent !== chips.join('')) {
@@ -575,9 +606,10 @@ function drawDeck() {
     '</article><article class="hudtile"><header>' +
     ico('bolt') +
     'Quick actions</header>' +
-    '<button class="hudrow" id="daily">' +
-    ico('sun') +
-    'Daily brief</button>' +
+    // From 5 PM the first row is the evening check. The brief stays in the Jarvis menu and ⌘K.
+    (late
+      ? '<button class="hudrow" id="wrapUp">' + ico('moon') + 'Wrap up my day</button>'
+      : '<button class="hudrow" id="daily">' + ico('sun') + 'Daily brief</button>') +
     '<button class="hudrow" id="recap">' +
     ico('receipt') +
     'Weekly review</button>' +
@@ -598,6 +630,7 @@ function drawDeck() {
       })
   );
   on('#daily', showPriorities);
+  on('#wrapUp', () => attempt(() => askJarvis('Wrap up my day')));
   on('#recap', () => askJarvis('Weekly review'));
   on('#focusRow', timerMenu);
   updateActivity();
@@ -1061,6 +1094,46 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
       case 'pair':
         pairAgents(proj(), c.body || proj().draft);
         break;
+      case 'theme': {
+        // A workspace named like the theme ("Moonrise") keeps its command.
+        const named = matchWorkspace(c.name, S.projects.map((p) => p.name));
+        if (named) {
+          if ((await navigateTo(named, true)) === false) await openQuestion();
+          break;
+        }
+        const night = c.body === 'night',
+          label = night ? 'Moonrise' : 'Golden Hour';
+        if (!!S.night === night) {
+          answer(label + ' is already on.');
+          break;
+        }
+        theme(night);
+        save();
+        answer('Switched to ' + label + '.');
+        break;
+      }
+      case 'passAgent': {
+        // The window's own Handoff dialog, in this workspace only. It makes a draft to review and
+        // put on the desk with its own click. Nothing is pasted and Return is never pressed.
+        const from = c.target === 'codex' ? 'claude' : 'codex',
+          place = proj();
+        if (!mac) {
+          macGuide();
+          break;
+        }
+        if (!running(place, from)) {
+          answer(names[from] + ' isn’t running in ' + place.name + ', so there is nothing to hand off.', [
+            'Coding Station',
+            () => goArea('station'),
+          ]);
+          break;
+        }
+        goArea('station');
+        // Focus rests on the window frame, so closing the dialog never leaves it in the terminal.
+        reveal(from, 'frame');
+        handoffDialog(place, from);
+        break;
+      }
       case 'review':
         answer(weekReview(), ['Open planner', showPlanner]);
         break;
@@ -1216,13 +1289,16 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         await openQuestion();
     }
   } catch (e) {
-    if (id === currentRun)
+    if (id === currentRun) {
       showReply(
         q,
         String(e.message || e),
         false,
         daybookOn ? ['Ask Daybook', () => daybookTurn(q)] : ['See commands', showCommands]
       );
+      // A command that already left Jarvis (a handoff) says it where he is looking.
+      if (S.area !== 'jarvis' || assistantPage !== 'command') problem(String(e.message || e));
+    }
   } finally {
     if (id === currentRun && !thinking) armWake();
   }

@@ -707,13 +707,13 @@ function addressed(body, names) {
 }
 // Every line here must parse to a command. A test checks them all.
 const commandGroups = {
-  'Your day': ['Good morning', 'Wrap up my day', 'What should I work on next?', "What's on my calendar tomorrow?", 'When is my next meeting?', 'Am I free tomorrow at 3 pm?', 'Find time for a 30 minute workout tomorrow', 'Start a 25 minute focus timer', 'How long did I focus this week?', 'How much time is left?'],
-  Agents: ['Who needs me?', 'What are my agents doing?', 'What is Codex doing?', 'Tell Codex in Jarv to run the tests', 'Ask both agents to plan a new feature', 'Start Codex in Jarv', 'Start my agents', 'Pair agents to add a voice shortcut', 'Show the agent floor', 'Check my pull requests', 'Review my changes'],
+  'Your day': ['Good morning', 'Wrap up my day', "What's due tomorrow?", 'Plan a study block for tomorrow', 'What should I work on next?', "What's on my calendar tomorrow?", 'When is my next meeting?', 'Am I free tomorrow at 3 pm?', 'Find time for a 30 minute workout tomorrow', 'Start a 25 minute focus timer', 'How long did I focus this week?', 'How much time is left?'],
+  Agents: ['Who needs me?', 'What are my agents doing?', "What's still running?", 'Hand off from Claude to Codex', 'Switch to Jarv', 'What is Codex doing?', 'Tell Codex in Jarv to run the tests', 'Ask both agents to plan a new feature', 'Start Codex in Jarv', 'Start my agents', 'Pair agents to add a voice shortcut', 'Show the agent floor', 'Check my pull requests', 'Review my changes'],
   Planner: ['Remind me to call Sam tomorrow at 9 am', 'Remind me in 20 minutes to take a walk', 'Remind me Friday at 3 pm to send the invoice', 'Move send the invoice to Monday', 'Add a habit Read', 'Add a goal Ship the first release', 'Check off Read', 'Journal Today I learned…', 'Make a study plan for CFA Level I', 'Weekly review'],
   Markets: ['Read my market brief', 'How did NVIDIA do versus SPY?', 'What is the ten-year Treasury yield?', 'Quote Bitcoin'],
   Health: ['How did I sleep?', 'How many steps did I take yesterday?', 'I slept 7.5 hours', 'Log a 45 minute workout'],
   Creator: ['Reel idea sunrise over Koh Tao', 'Photo idea gym mirror in black and white', 'What am I posting this week?'],
-  'Memory and apps': ['Remember that my best focus time is the morning', 'Recall focus', 'Run deep work', 'Open Market Desk', 'Open Creator Studio', 'Open Coding Station', 'Ask Daybook to prepare a meeting brief'],
+  'Memory and apps': ['Remember that my best focus time is the morning', 'Recall focus', 'Run deep work', 'Open Market Desk', 'Open Creator Studio', 'Open Coding Station', 'Switch to Moonrise', 'Ask Daybook to prepare a meeting brief'],
 };
 // Command-K. Lower is better: whole title, start of it, starts of words, initials, other names, anywhere.
 function paletteSearch(rows, query, recent = []) {
@@ -924,9 +924,18 @@ function saidMarket(text) {
   if (known.some((s) => s === up || s === up + '-USD' || Market.label(s).toUpperCase() === up)) return up;
   return stock && /^[a-z]{1,5}$/.test(q) ? up : '';
 }
+// Words that are kept as said: a task, a memory, a journal entry, a request for an agent.
+const keptKinds = ['task', 'remember', 'journal', 'handoff', 'complete', 'move', 'routine', 'idea', 'habit', 'goal', 'daybook', 'recall', 'study', 'pair'];
 function parseCommand(text, today = dayKey()) {
   const s = plainStart(text),
-    c = readCommand(s, today);
+    out = readAll(s, text, today);
+  // Voice often puts the name last: "Good night, Jarvis". Only after a comma, so "what is Jarvis"
+  // keeps its last word. Never from words that are kept, or from anything with a colon.
+  const bare = s.includes(':') ? s : s.replace(/,\s*jarvis[.!?]*$/i, '').trim();
+  return bare && bare !== s && !keptKinds.includes(out.kind) ? readAll(bare, text, today) : out;
+}
+function readAll(s, text, today) {
+  const c = readCommand(s, today);
   // A plain command wins. Looser wording is read only where nothing clear was said.
   const loose = ['ask', 'open', 'routine', 'journal'].includes(c.kind) ? looseCommand(s, today) : null,
     out = loose || c;
@@ -980,7 +989,7 @@ function looseCommand(text, today) {
   const span = '((?:half an hour|' + countWord + '(?: and a half)?[- ](?:min(?:ute)?s?|hours?|hrs?)(?: and (?:a half|' + countWord + '(?: min(?:ute)?s?)?))?))',
     doing = '(focus(?: block)?|study(?:ing)?|work(?:ing)? ?out|(?:the )?gym|lift(?:ing)?|(?:go for )?a walk|walk|(?:go for )?a run|run|film(?:ing)?|exercise)',
     slot = (v) => (/stud/i.test(v) ? 'study' : /gym|lift|work/i.test(v) ? 'workout' : /walk/i.test(v) ? 'walk' : /run/i.test(v) ? 'run' : /film/i.test(v) ? 'film' : /exer/i.test(v) ? 'exercise' : 'focus'),
-    block = (what, length, day) => ({ ...action('block', slot(what)), minutes: length ? spokenMinutes(length) : 25, ...(day ? { day: dayOf(day) } : {}) });
+    block = (what, length, day) => ({ ...action('block', slot(what)), minutes: length ? spokenMinutes(length) : slot(what) === 'study' ? 50 : 25, ...(day ? { day: dayOf(day) } : {}) });
   if ((m = is('(?:find|block|book|schedule)(?: me| off| out)? (?:' + span + '|(?:some |me )?time) (?:to|for) (?:a |my )?' + doing + '(?: (?:on |for )?' + dayWord + ')?'))) return block(m[2], m[1], m[3]);
   if ((m = is('(?:when can i (?:go to |hit |get to )?|do i have time (?:for|to) (?:a |my )?|(?:schedule|book|block) (?:a |my )?)' + doing + '(?: (?:on |for )?' + dayWord + ')?'))) return block(m[1], '', m[2]);
   if (
@@ -1087,7 +1096,7 @@ function readCommand(t, today) {
     return { ...action('agents'), scope: 'needs' };
   if (
     say(
-      "(?:what are|what're|how are) (?:my|the) agents(?: doing| up to)?|are (?:my|the) agents (?:done|finished|running|working)|what did i miss|what happened (?:overnight|while i was (?:away|out|gone))|what did (?:my|the) agents do(?: overnight| while i was (?:away|out|gone))?|where are my agents|who(?:'s| is) working|agent status|active agents|check on (?:my|the) agents"
+      "(?:what are|what're|how are) (?:my|the) agents(?: doing| up to)?|are (?:my|the) agents (?:done|finished|running|working)|what did i miss|what happened (?:overnight|while i was (?:away|out|gone))|what did (?:my|the) agents do(?: overnight| while i was (?:away|out|gone))?|where are my agents|who(?:'s| is) working|agent status|active agents|check on (?:my|the) agents|what(?:'s| is) (?:still )?running|is anything (?:still )?running"
     ).test(t)
   )
     return { ...action('agents'), scope: 'all' };
@@ -1125,6 +1134,29 @@ function readCommand(t, today) {
   if (say("what(?:'s| is) on my plate|what(?:'s| is) most important(?: today)?").test(t)) return action('priorities');
   if (say("good (?:evening|night)|(?:wrap|finish|close) up (?:my|the) day|end (?:my|the) day|how (?:did|was) my day(?: go)?|what(?:'s| is) left today").test(t))
     return action('evening');
+  // The evening check in other words. "What's on tomorrow" stays the calendar.
+  if (
+    say(
+      "good ?night(?: jarvis)?|wrap up(?: for (?:the day|today))?|end of (?:the )?day(?: review| wrap-?up)?|evening review|what(?:'s| is) left|what(?:'s| is) (?:due|planned) (?:for )?tomorrow|what needs me tomorrow|plan (?:for )?tomorrow"
+    ).test(t)
+  )
+    return action('evening');
+  // "Hand off to Codex", "Hand off from Claude to Codex": the window's Handoff dialog in this
+  // workspace. A source named the same as the target ("from Claude to Claude") is not a handoff.
+  if ((m = t.match(/^hand ?off (?:(?:from )?(claude(?: code)?|codex) )?to (claude(?: code)?|codex)(?: (?:here|in this workspace))?[.!?]?$/i))) {
+    const agent = (name) => (name.toLowerCase().startsWith('codex') ? 'codex' : 'claude');
+    if (!m[1] || agent(m[1]) !== agent(m[2])) return { ...action('passAgent'), target: agent(m[2]) };
+  }
+  // "Switch to Moonrise", "dark mode", "use Golden Hour", "switch to night": the wallpaper theme.
+  // name keeps the words, so a workspace called "Moonrise" still opens (see askJarvis).
+  // "Turn on dark mode" and the like already open Settings, and still do.
+  if (
+    !/^(?:turn on|turn off|switch to|enable|use) (?:dark|light|night) mode[.!?]*$/i.test(t) &&
+    (m = t.match(
+      /^(?:(?:switch to|use|turn on|go to|change to) (?:the )?)?(moonrise|golden hour|(?:dark|night|light|day) (?:mode|theme))(?: theme| wallpaper)?[.!?]?$|^(?:switch|change) to (?:the )?(night|day)[.!?]?$/i
+    ))
+  )
+    return { ...action('theme', /^(?:moonrise|dark|night)/i.test(m[1] || m[2]) ? 'night' : 'day'), name: (m[1] || m[2]).toLowerCase() };
   if (say("good morning|brief me|catch me up|what(?:'s| is) the plan(?: for)? today").test(t)) return action('brief');
   if ((m = t.match(say('(pause|stop|resume|continue) (?:the |my )?(?:focus )?timer'))))
     return action('timer', /^(?:pause|stop)$/i.test(m[1]) ? 'pause' : 'resume');
@@ -1206,16 +1238,22 @@ function readCommand(t, today) {
     (m = t.match(say('(?:(?:(?:make|build|create|set up|start) (?:me )?(?:a |my )?|new )study (?:plan|schedule)(?: for (?:my |the )?(.+?))?|study (?:plan|schedule) for (?:my |the )?(.+?))')))
   )
     return action('study', studyName(m[1] || m[2] || ''));
+  // "Plan a 50 minute study", "Schedule a 2 hour CFA study block tomorrow", "Add a study block".
   if (
     (m = t.match(
-      /^(?:plan (?:a |my )?|find time (?:to |for (?:a |my )?))(?:(\d{1,3})[- ]min(?:ute)?s? )?(focus(?: block)?|workout|work out|walk|exercise|run|film|study)(?: (?:on )?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday))?[.!?]?$/i
+      /^(?:(?:plan|schedule|book|block out) (?:an? |my )?|find time (?:to |for (?:an? |my )?)|add (?:an? )?(?=.*\b(?:block|session)\b))(?:(\d{1,3})[- ]min(?:ute)?s? |(\d|an?|one|two|three)[- ]hours? )?(?:cfa )?(focus(?: block)?|workout|work out|walk|exercise|run|film|study)(?: block| session)?(?: (?:on |for )?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday))?[.!?]?$/i
     ))
-  )
+  ) {
+    const hours = m[2] && (/^(?:an?|one)$/i.test(m[2]) ? 1 : { two: 2, three: 3 }[m[2].toLowerCase()] || +m[2]);
+    // "Plan a 0 hour study" or "0 minute": no length to plan, so it stays a question.
+    if ((m[2] !== undefined && !hours) || /^0+$/.test(m[1] || '')) return action('ask', t);
     return {
-      ...action('block', m[2].toLowerCase()),
-      minutes: m[1] === undefined ? 25 : Number(m[1]),
-      ...(m[3] ? { day: extractTask('Block ' + m[3], today).due } : {}),
+      ...action('block', m[3].toLowerCase()),
+      // A study block defaults to 50 minutes, like the Jarvis starter. The rest to 25.
+      minutes: hours ? hours * 60 : m[1] !== undefined ? Number(m[1]) : /^study$/i.test(m[3]) ? 50 : 25,
+      ...(m[4] ? { day: extractTask('Block ' + m[4], today).due } : {}),
     };
+  }
   if (/^(?:(?:open|show|run) code ?rabbit(?: review)?|review my changes)[.!?]?$/i.test(t))
     return action('open', 'coderabbit');
   if ((m = t.match(/^(?:ask )?daybook(?: to)?[: ,]+(.+)/is))) return action('daybook', m[1]);

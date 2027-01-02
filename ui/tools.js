@@ -335,7 +335,8 @@ function consolePane(p, el) {
 }
 let remaining = 0,
   timerEnd = 0,
-  clockDay = '';
+  clockDay = '',
+  clockEvening = new Date().getHours() >= 17;
 function formatLeft(seconds) {
   return two(Math.floor(seconds / 60)) + ':' + two(seconds % 60);
 }
@@ -442,5 +443,12 @@ function tick() {
   updateActivity();
   if (clockDay && clockDay !== today) dateChanged(clockDay, today);
   clockDay = today;
+  // Jarvis's evening rows ("Wrap up my day") switch on at 5 PM, not at the deck's next redraw.
+  // The redraw waits while a tile or suggestion has focus, so the control under the keyboard
+  // never changes what it does. It happens on the first tick after focus leaves them.
+  if (clockEvening !== now.getHours() >= 17 && !document.activeElement?.closest('.hudpane, .askchips')) {
+    clockEvening = !clockEvening;
+    if (typeof updateDeck === 'function') updateDeck();
+  }
   remindersTick(now);
 }
