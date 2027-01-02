@@ -377,6 +377,7 @@ function closePane(p, k) {
   }
   hidePane(p, k);
 }
+const tools = ['notes', 'tasks', 'prompts', 'pulls'];
 function reveal(k, focus = true) {
   if (S.area !== 'station') goArea('station');
   hideArt();
@@ -385,6 +386,8 @@ function reveal(k, focus = true) {
   p.min = p.min.filter((v) => v !== k);
   p.visible = p.visible.filter((v) => v !== k);
   p.visible.push(k);
+  // Tools take turns in one spot, so they never pile up over the agents. One you moved stays.
+  if (tools.includes(k)) p.visible = p.visible.filter((v) => v === k || !tools.includes(v) || p.rects[v]);
   // Showing any other window is a layout choice the floor must not undo later.
   if (k !== 'floor') floorZoom.delete(p.id);
   else if (p.zoom && p.zoom !== k) floorZoom.set(p.id, p.zoom);

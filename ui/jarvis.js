@@ -997,7 +997,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
       case 'log':
         // The numbers go straight to the form, never into the reply or speech.
         showReply(q, 'Check the day and the total, then save.', false, ['Open Health', () => goArea('health')]);
-        logDay(shiftDay(dayKey(), -c.ago), c.values);
+        logDay(shiftDay(dayKey(), -c.ago), c.values, ['minutes']);
         break;
       case 'idea': {
         const post = saveIdea(c.format, c.body);

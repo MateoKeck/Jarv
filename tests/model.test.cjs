@@ -839,3 +839,15 @@ test('questions and talk that only sound like a command stay questions', () => {
   assert.equal(m.parseCommand('uh remember that I like uh tea, please').body, 'I like uh tea, please');
   assert.equal(m.extractTask(m.parseCommand('remind me to say please', '2027-01-04').body).title, 'say please');
 });
+
+test('a focus session does not count time the Mac was asleep', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/tools.js'), 'utf8');
+  const code = src.slice(src.indexOf('let wallAt'), src.indexOf('function tick()'));
+  let wall = 1e12, awake = 5000;
+  const run = new Function('Date', 'performance', 'let timerEnd = 1e12 + 1500000;' + code + 'return () => (skipSleep(), timerEnd);')({ now: () => wall }, { now: () => awake });
+  assert.equal(run(), 1e12 + 1500000);
+  wall += 600000, awake += 600000; // a hidden window with no ticks for ten minutes
+  assert.equal(run(), 1e12 + 1500000);
+  wall += 3600000, awake += 1000; // an hour asleep
+  assert.equal(run(), 1e12 + 1500000 + 3599000);
+});

@@ -116,6 +116,27 @@ function openSavedMarket(symbol) {
   if (symbol) marketSymbol = symbol;
   goArea('markets');
 }
+// The numbers a call opens with, from the same saved readings as the notes.
+function keyNumbers(state, ranked) {
+  const move = (s) => Market.move(state.tape, s, marketHorizon),
+    spy = move('SPY'),
+    ten = move('US10Y'),
+    slope = Market.spread(state.tape, 'US2Y', 'US10Y', marketHorizon),
+    rows = [];
+  const put = (name, value, tone, from) => rows.push({ name, value, tone, from });
+  const source = (m) => m.via + ' · ' + marketDay(m.end);
+  if (spy?.start) put('SPY', signedMove(spy.delta, '%'), moveClass(spy.delta), source(spy));
+  if (ten) put('10Y Treasury', marketValue('US10Y', ten.last) + (ten.start ? ' ' + signedMove(ten.delta, 'bp') : ''), '', source(ten));
+  if (slope) put('10Y − 2Y', signedMove(slope.last, 'bp'), '', source(slope));
+  if (ranked.length > 1)
+    for (const [name, r] of [['Best vs SPY', ranked[0]], ['Worst vs SPY', ranked.at(-1)]])
+      put(name, r.s + ' ' + signedMove(r.pp, 'pp'), moveClass(r.pp), source(move(r.s)));
+  return rows.length
+    ? '<dl class="keyNumbers">' +
+        rows.map((r) => '<div title="' + esc(r.from) + '"><dt>' + r.name + '</dt><dd class="' + r.tone + '">' + esc(r.value) + '</dd></div>').join('') +
+        '</dl>'
+    : '';
+}
 function callPage(root, state) {
   const ranked = Market.relative(state, marketHorizon);
   const simulated = marketDemo;
@@ -128,6 +149,7 @@ function callPage(root, state) {
     : 'SPY change unavailable';
   root.innerHTML =
     '<section class="marketChart panel callDraft"><header class="deskBar"><h2>Call sheet</h2><button id="practiceCall" class="primary">Practice a call</button></header>' +
+    keyNumbers(state, ranked) +
     '<label class="field"><span>' +
     (simulated ? 'Sample · Read only' : 'Local notes · Dates stay fixed until you rebuild') +
     '</span>' +

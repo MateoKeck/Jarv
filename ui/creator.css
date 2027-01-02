@@ -209,6 +209,13 @@
   width: 1.9rem;
   height: 1.9rem;
 }
+.postChips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: -0.5rem 0 1.2rem; }
+.postChips button { display: flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.75rem; border: 1px solid var(--card-line); border-radius: 999px; background: #ffffff0a; color: #e4dcea; font-size: var(--fs-sm); }
+.postChips button:hover { background: #ffffff17; }
+.postChips i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: #9a93a3; }
+.postChips .planned i { background: #8fb8ff; }
+.postChips .due i { background: #ffcb77; }
+.postChips .posted i { background: #7fe0b0; }
 .postTitle {
   display: block;
   padding: 0.35rem 0.1rem;
@@ -398,6 +405,19 @@
 
 #projectMedia:not(:empty) {
   margin-bottom: 1.05rem;
+}
+.clipStart { display: flex; align-items: center; gap: 1.4rem; margin-top: 0.8rem; padding: 1.2rem 1.4rem; border: 1px dashed #ffffff3d; border-radius: var(--r-lg); background: #ffffff06; }
+.clipStart > div { flex: 1; min-width: 0; }
+.clipStart h3 { margin: 0 0 0.3rem; font-size: var(--fs-md); }
+.clipArt { display: flex; flex: none; padding-inline: 0.6rem; }
+.clipArt i { width: 2.1rem; aspect-ratio: 9 / 16; margin-inline: -0.35rem; border-radius: 0.4rem; background: linear-gradient(#ffcdb0, #b0687d); box-shadow: 0 4px 12px #0006; }
+.clipArt i:nth-child(1) { transform: rotate(-9deg); opacity: 0.55; }
+.clipArt i:nth-child(2) { z-index: 1; transform: scale(1.08); }
+.clipArt i:nth-child(3) { transform: rotate(9deg); opacity: 0.55; }
+@media (max-width: 700px) {
+  .clipArt { display: none; }
+  .clipStart { flex-wrap: wrap; gap: 0.9rem; }
+  .clipStart > div { flex-basis: 100%; }
 }
 .reelToolbar {
   margin-top: 0.55rem;

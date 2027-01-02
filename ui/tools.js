@@ -391,7 +391,20 @@ function timerMenu(button) {
     ],
   ]);
 }
+// performance.now() stands still while the Mac sleeps and Date doesn't. The difference is time asleep,
+// even when a hidden window gets few ticks. If a system counts both, nothing changes.
+let wallAt = 0,
+  awakeAt = 0;
+function skipSleep() {
+  const wall = Date.now(),
+    awake = performance.now(),
+    slept = wallAt ? wall - wallAt - (awake - awakeAt) : 0;
+  wallAt = wall;
+  awakeAt = awake;
+  if (timerEnd && slept > 60000) timerEnd += slept;
+}
 function tick() {
+  skipSleep();
   const now = new Date(),
     today = dayKey(now);
   setText('#date', displayDay(today, { weekday: 'short', month: 'short', day: 'numeric' }));

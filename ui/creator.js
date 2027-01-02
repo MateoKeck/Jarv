@@ -256,6 +256,17 @@ function planFromDay(day) {
   );
   for (const p of S.posts) $('#queueItem', b).append(make('option', { value: p.id }, esc(Creator.label(p))));
 }
+// Where this project stands on each platform. Each chip opens that platform.
+const postChips = (p) =>
+  '<div class="postChips">' +
+  Creator.platforms
+    .map((k) => {
+      const c = p[k],
+        state = c.posted ? 'posted' : !c.when ? 'draft' : c.when <= Date.now() ? 'due' : 'planned';
+      return '<button class="' + state + '" data-chip="' + k + '"><i aria-hidden="true"></i>' + Creator.brand[k] + ' · ' + planStatus(c) + '</button>';
+    })
+    .join('') +
+  '</div>';
 function postEditor(root, p) {
   const k = studio.channel,
     c = p[k];
@@ -267,6 +278,7 @@ function postEditor(root, p) {
     '<input class="postTitle" aria-label="Project title" id="postTitle" maxlength="140" placeholder="Name your ' +
     p.kind +
     '">' +
+    postChips(p) +
     '<div id="projectMedia"></div><div class="composeGrid"><section class="studioPanel postBody"><h2>The idea</h2>' +
     '<label class="field"><span>Story, shots or edit notes</span><textarea class="edit" id="storyText" rows="6" maxlength="3000" placeholder="A moment to open with, the story behind it, how it ends…"></textarea></label>' +
     '<button class="mutelink" id="filmTime">Find time to ' +
@@ -379,6 +391,12 @@ function postEditor(root, p) {
       studio.channel = b.dataset.platform;
       renderCreator();
       $('.platformTabs [aria-pressed=true]')?.focus({ preventScroll: true });
+    };
+  for (const b of $$('[data-chip]', root))
+    b.onclick = () => {
+      studio.channel = b.dataset.chip;
+      renderCreator();
+      $('[data-chip="' + b.dataset.chip + '"]')?.focus({ preventScroll: true });
     };
   on(
     '#copyCaption',

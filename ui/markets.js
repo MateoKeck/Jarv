@@ -131,7 +131,8 @@ function drawMarkets() {
           : s === 'spread'
             ? 'Needs aligned yields'
             : '') +
-        '</span>'
+        '</span>' +
+        (m && s !== 'spread' ? '<span class="symLine ' + moveClass(m.delta) + '">' + microLine(tape[s]?.points || []) + '</span>' : '')
     );
     if (m?.start) b.title = m.via + ' · Change since ' + marketDay(m.start);
     b.onclick = () => {

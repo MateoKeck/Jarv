@@ -536,7 +536,8 @@ function afterHealthWrite(date = '') {
   refreshAssist();
 }
 // filled: { metric: value } typed or spoken to Jarvis. You still check and save it.
-function logDay(initial, filled = null) {
+// add names totals that grow instead of being replaced, such as a second workout in a day.
+function logDay(initial, filled = null, add = []) {
   let day = initial;
   const b = sheet(
     'Log a day',
@@ -573,6 +574,7 @@ function logDay(initial, filled = null) {
   $('.measurements', b).oninput = (e) => {
     const k = e.target.id.slice(4);
     if (Object.hasOwn(spoken, k)) spoken[k] = e.target.value;
+    add = add.filter((v) => v !== k);
   };
   function reload() {
     const d = $('#recordDate', b).value;
@@ -598,6 +600,13 @@ function logDay(initial, filled = null) {
     for (const [k, v] of Object.entries(spoken)) {
       const input = $('#log-' + k, b),
         old = row[k];
+      if (old && add.includes(k)) {
+        input.value = Math.min(metrics[k].max, Math.round((old.value + Number(v)) * 100) / 100);
+        input.after(
+          make('small', { class: 'subtext' }, measurement(k, old.value) + ' · ' + esc(old.source) + ' + ' + measurement(k, v) + '. If it’s already counted, lower the total.')
+        );
+        continue;
+      }
       input.value = v;
       if (old && v !== '' && old.value !== Number(v))
         input.after(make('small', { class: 'subtext' }, 'Replaces ' + measurement(k, old.value) + ' · ' + esc(old.source)));

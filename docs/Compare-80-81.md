@@ -1,5 +1,7 @@
 # PR #80 or PR #81
 
+**Decided January 2: #80.** #81 is closed and its branch is kept. Trend lines, key numbers, the clip area and post status now exist in #80 too. The rest of this page is the comparison as it stood before.
+
 Two Claude Code sessions worked on the same brief overnight. Both start from commit `4fed506` and both are drafts. A trial merge at 2:50 am PT had 16 conflicts, so merge one, not both.
 
 **Recommendation: merge #80.** It has the Mac side: notifications, the Dock count and alerts while Jarv is behind other apps. #81 has no Swift changes. Choose #81 if its floor scene or its more detailed Markets and Health cards matter more to you than those.

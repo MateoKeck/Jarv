@@ -233,19 +233,22 @@ Opening this build for the first time, an accessibility check, and a twelfth ind
 - **Phone guides:** replace Tailscale's allow-all rule instead of adding to it, and check the router before you rely on it.
 - **Fourteenth independent review.** Seven findings, all fixed.
 
+## Round 25
+
+Mateo chose #80 and my recommendation on every open question. PR #81 is closed, not merged. Its branch is kept.
+
+- **Notes, Tasks, Prompts and Pull requests take turns** in one spot instead of piling up over the agents. A window you moved stays. Text in them is kept.
+- **Logging a workout adds** to the day's exercise. The form shows the sum and its source, in case a synced total already counts it. Steps, sleep and distance still replace.
+- **Focus time skips sleep.** If the Mac sleeps during a session, the timer picks up where it was. Checked in a browser with a faked clock, not on a Mac.
+- **From #81, rebuilt in this design:** trend lines on the top market cards, key numbers on the call sheet, a clip area for new reels, and each post's status under its title.
+
 ## Builds
 
 Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
 
 ## For Mateo to decide
 
-- A Mac asleep through a focus session still gets credit for it, because the timer runs on the clock. Keep that?
-
-- Which pull request to merge, #80 or #81.
-- "Log a 45 minute workout" replaces the day's exercise total. Should it add to it instead? For now the form shows the old total beside it.
-- Opening several tools (Notes, Tasks, Prompts) stacks a window for each and hides the agents. Proposal: a new tool replaces the front one unless you moved it.
-
-- **Two branches do this same job.** PR #81 (`feature/agent-floor-polish`) comes from another Claude Code session and changes most of the same UI files. Only one should be merged as is. This session has not touched #81.
+- When to merge PR #80.
 
 ## Next
 
