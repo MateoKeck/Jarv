@@ -81,20 +81,18 @@ const Creator = (inNode ? require('./creator-model.js') : makeCreator)({
   dayKey,
   localTimeExists,
 });
+// A new install starts neutral: one workspace to rename and no name until the person sets one.
+// Saved data always carries its own workspaces and name, so this never changes an existing desktop.
+const starterWorkspace = 'My project';
 function fresh() {
-  const projects = [
-    newProject('Daybook', 0, 'daybook'),
-    newProject('AINA', 1, 'aina'),
-    newProject('Sales Copilot', 2, 'sales'),
-    newProject('Jarv', 3, 'jarv'),
-  ];
+  const projects = [newProject(starterWorkspace, 0)];
   return {
     version: 1,
     recent: [],
     projects,
     current: projects[0].id,
     area: 'station',
-    name: 'Mateo Keck',
+    name: '',
     night: false,
     fold: false,
     opacity: 68,
@@ -438,7 +436,7 @@ function readState(v) {
     posts: v.posts === undefined ? [] : Creator.validate(v.posts, false),
     goals,
     current: projects.some((p) => p.id === v.current) ? v.current : projects[0].id,
-    name: validText(v.name, 60) && v.name.trim() ? v.name : 'Mateo Keck',
+    name: validText(v.name, 60) && v.name.trim() ? v.name : '',
     area: appViews.includes(v.area) ? v.area : 'station',
     briefHealth: v.briefHealth === true,
     night: !!v.night,

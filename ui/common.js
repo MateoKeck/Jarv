@@ -535,20 +535,29 @@ function theme(night) {
   document.body.style.setProperty('--opacity', String(S.opacity / 100));
 }
 function person() {
-  $('.person').textContent = S.name;
-  $('.avatar').textContent = S.name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => Array.from(s)[0])
-    .join('')
-    .toUpperCase();
+  // A new install has no name yet: the profile invites one instead of showing someone else's.
+  const name = S.name.trim();
+  $('.person').textContent = name || 'Set your name';
+  $('#profile').classList.toggle('unnamed', !name);
+  if (name)
+    $('.avatar').textContent = name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((s) => Array.from(s)[0])
+      .join('')
+      .toUpperCase();
+  else $('.avatar').innerHTML = ico('profile');
   $('#profileScope').textContent = mac ? 'On this Mac' : 'Browser storage';
 }
 function settings() {
   const b = sheet(
     'Settings',
-    field('Your name', 'prefName', S.name, 'maxlength="60"') +
+    field(
+      'Your name',
+      'prefName',
+      S.name,
+      'maxlength="60" placeholder="Shown in the sidebar and Jarvis greeting"'
+    ) +
       '<div><span class="inlineLabel">Coding Station wallpaper</span><div class="themeChoices">' +
       ['Golden Hour', 'Moonrise']
         .map(
@@ -579,7 +588,7 @@ function settings() {
   on('#connect', connections);
   on('#backup', backups);
   $('#prefName').oninput = (e) => {
-    S.name = e.target.value.trim() || 'Mateo';
+    S.name = e.target.value.trim();
     person();
     refreshAssist();
     save();

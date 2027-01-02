@@ -206,6 +206,94 @@ function macGuide() {
     $('#pkgLink', body).href = sourceRepo + '/archive/refs/heads/' + sourceBranch + '.zip';
   }
 }
+// First run: what each app is for, an optional name, and the first step. It opens by itself
+// only on a new install (nothing saved yet); Help → Getting started brings it back.
+const welcomeApps = {
+  station: () =>
+    mac
+      ? 'Run Claude Code and Codex side by side in a project folder you choose.'
+      : 'See how Claude Code and Codex work side by side. Agents are simulated in the browser.',
+  jarvis: () => 'Ask about your day, add tasks and reminders, and read a daily brief.',
+  health: () => 'Log workouts and daily movement, or import a summary from your iPhone.',
+  markets: () => 'Keep a watchlist with the daily prices you add. No real-time quotes.',
+  creator: () => 'Plan reels and photo posts with captions and a posting calendar.',
+};
+function welcome() {
+  const p = proj();
+  const body = sheet(
+    'Welcome to Jarv',
+    '<p class="subtext">Five apps in one window. What you add stays ' +
+      (mac ? 'on this Mac' : 'in this browser') +
+      '.</p>' +
+      '<div class="welcomeFields">' +
+      field(
+        'Your name (optional)',
+        'welcomeName',
+        S.name,
+        'maxlength="60" autofocus placeholder="First name or full name"'
+      ) +
+      // Renaming here only fits the single starter workspace; later ones use Edit workspace.
+      (S.projects.length === 1
+        ? field(
+            'Your first workspace',
+            'welcomeSpace',
+            p.name,
+            'maxlength="54" placeholder="Name your project"'
+          )
+        : '') +
+      '</div>' +
+      '<ul class="welcomeApps">' +
+      appViews
+        .map(
+          (id) =>
+            '<li><img src="assets/' +
+            id +
+            '.svg" alt=""><span><b>' +
+            names[id] +
+            '</b>' +
+            esc(welcomeApps[id]()) +
+            '</span></li>'
+        )
+        .join('') +
+      '</ul>' +
+      '<p class="welcomeStep"><b>First step</b> ' +
+      (!mac
+        ? 'In Coding Station, choose Play demo to watch sample replies. The Mac app runs real agents in your project folder.'
+        : (agents.some((k) => binaries[k])
+            ? 'In Coding Station, choose Start on Claude Code or Codex'
+            : 'In Coding Station, choose Set up to find your installed Claude Code or Codex, then Start') +
+          ' and pick your project folder. Agents start in review mode: they read and plan, and edit nothing until you choose an editor.') +
+      '</p>' +
+      // A single-app window (a Dock shortcut) has no Help menu to point to.
+      (focusedApp
+        ? ''
+        : '<p class="subtext">Help → Getting started opens this again. Help → Keyboard shortcuts lists the keys.</p>'),
+    [
+      [
+        'Get started',
+        () => {
+          const name = $('#welcomeName', body).value.trim(),
+            space = $('#welcomeSpace', body)?.value.trim();
+          if (space && space !== p.name) {
+            if (uniqueName(space, p.id) !== space)
+              throw Error('There is already a workspace with that name.');
+            p.name = space;
+          }
+          S.name = name;
+          hideSheet();
+          person();
+          if (S.area === 'station') chrome();
+          else goArea(S.area);
+          save();
+        },
+        'primary',
+      ],
+    ]
+  );
+  $('#sheet').classList.add('welcome');
+  enterSubmit($('#welcomeName', body));
+  if ($('#welcomeSpace', body)) enterSubmit($('#welcomeSpace', body));
+}
 function appMenu(btn) {
   if (focusedApp)
     return menu(btn, [
@@ -471,6 +559,7 @@ function register() {
   on('#windowMenu', windowMenu);
   on('#helpMenu', (btn) =>
     menu(btn, [
+      ['Getting started', welcome, 'info'],
       ['Search commands…', palette, 'search', mod + ' K'],
       ['Keyboard shortcuts', help, 'command'],
       ['Jarvis commands', showCommands, 'chat'],
@@ -506,7 +595,11 @@ function register() {
   on('#curtain', closeDrawer);
   on('#timerMenu', timerMenu);
   on('#playTimer', toggleTimer);
-  on('#profile', settings);
+  // With no name set, the profile reads "Set your name" and opens Settings at that field.
+  on('#profile', () => {
+    settings();
+    if (!S.name.trim()) $('#prefName').focus();
+  });
   on('#preferences', settings);
   on('#recover', () => arrange('split'));
   on('#addWin', (btn) =>
@@ -655,13 +748,22 @@ window.jarvEvent = async (e) => {
 };
 async function start() {
   labelAll();
+  // A new install has nothing saved yet: on the Mac the boot data is empty, in a browser the
+  // storage key is missing (browser-store writes it during initStorage, so look first).
+  let browserEmpty = false;
+  if (!mac)
+    try {
+      browserEmpty = localStorage.getItem(storageKey) === null;
+    } catch {}
   await initStorage();
+  const newInstall = !storageLocked && (mac ? !lastData : browserEmpty);
   register();
   theme(S.night);
   person();
   initTimer();
   document.body.classList.toggle('folded', S.fold);
   if (!openView(mac ? nativeEntry : location.hash.slice(1))) goArea(S.area);
+  if (newInstall) welcome();
   if (!mac) {
     if (!lastData) save();
     window.addEventListener('hashchange', () => {

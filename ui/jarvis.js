@@ -16,11 +16,11 @@ let speakOn = true,
   wakeOn = false,
   wakeTimer;
 const givenName = () => S.name.trim().split(/\s+/)[0];
+// Without a name set (a new install), the greeting stays general instead of "Good morning, ."
 const greet = () =>
   'Good ' +
   (new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening') +
-  ', ' +
-  givenName() +
+  (givenName() ? ', ' + givenName() : '') +
   '.';
 const appointments = () => agenda.filter((e) => e.end > Date.now());
 function eventInfo(e) {
@@ -198,7 +198,7 @@ async function connections() {
           'Daybook',
           daybookOn
             ? 'Connected' + (daybookModel ? ' · model enabled' : ' · built-in tools')
-            : 'Optional · local service on port 8765',
+            : 'Optional · the Daybook assistant app on this Mac (port 8765)',
           daybookOn ? 'Disconnect' : 'Connect',
           async () => {
             if (daybookOn) {
@@ -562,6 +562,7 @@ function syncStarters() {
 }
 
 // Examples grouped the way you plan a day. Selecting one drafts it in the ask bar to edit first.
+// {here} and {other} become the person's own workspace names (see exampleText).
 const commandGroups = [
   [
     'Your day',
@@ -582,7 +583,7 @@ const commandGroups = [
       'Plan a 90 minute study tomorrow',
       'Plan a study block',
       'Find time for a 30 minute workout tomorrow',
-      'Remind me to review Daybook tomorrow at 9 am',
+      'Remind me to review the pull request tomorrow at 9 am',
       'Remind me in 20 minutes to take a walk',
       'Start a 25 minute focus timer',
     ],
@@ -590,7 +591,7 @@ const commandGroups = [
   [
     'Habits, goals and journal',
     'reset',
-    ['Add a habit Read', 'Check off Read', 'Add a goal Launch AINA', 'Journal Today I learned…'],
+    ['Add a habit Read', 'Check off Read', 'Add a goal Ship the first release', 'Journal Today I learned…'],
   ],
   [
     'Memory and routines',
@@ -606,11 +607,11 @@ const commandGroups = [
       'What did I miss?',
       'What’s still running?',
       'Show the agent floor',
-      'Open Codex in Jarv',
-      'Start both agents in AINA',
-      'Tell Codex in Jarv to run the tests',
+      'Open Codex in {here}',
+      'Start both agents in {other}',
+      'Tell Codex in {here} to run the tests',
       'Hand off from Claude to Codex',
-      'Switch to AINA',
+      'Switch to {other}',
       'Ask both agents to plan a new feature',
       'Pair agents to add a voice shortcut',
       'Check my pull requests',
@@ -637,6 +638,14 @@ const commandGroups = [
     ['Draft a post', 'Open Creator Studio', 'Ask Daybook to prepare a meeting brief'],
   ],
 ];
+// Each example works as written: workspace names are real ones, and the Daybook example
+// (an optional local service) shows only once Daybook is connected. '' leaves a line out.
+function exampleText(ex) {
+  const here = proj().name,
+    other = S.projects.find((p) => p !== proj())?.name;
+  if ((/Daybook/.test(ex) && !daybookOn) || (ex === 'Switch to {other}' && !other)) return '';
+  return ex.replaceAll('{here}', here).replaceAll('{other}', other || here);
+}
 function showCommands() {
   const b = sheet(
     'Ask Jarvis',
@@ -656,8 +665,9 @@ function showCommands() {
   const list = $('#choices', b),
     filter = $('#cmdFilter', b);
   for (const [title, sym, items] of commandGroups) {
-    const group = make('section', { class: 'cmdGroup' }, '<h3>' + ico(sym) + esc(title) + '</h3>');
-    for (const ex of items) {
+    const heading = daybookOn ? title : title.replace(' and Daybook', '');
+    const group = make('section', { class: 'cmdGroup' }, '<h3>' + ico(sym) + esc(heading) + '</h3>');
+    for (const ex of items.map(exampleText).filter(Boolean)) {
       const btn = onRelease(make('button', { class: 'mitem', 'data-text': ex.toLowerCase() }, esc(ex)));
       btn.onclick = () => draftQuestion(ex);
       group.append(btn);

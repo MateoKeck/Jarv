@@ -1205,7 +1205,7 @@ body:not([data-scene='station']) .moonlit {
 }
 .memoColumns {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 1rem;
   margin-top: 1rem;
 }
@@ -1801,7 +1801,7 @@ body:not([data-scene='station']) .moonlit {
 }
 @media (max-width: 600px) {
   .logGroup:nth-of-type(2) .logFields {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   }
 }
 /* Targets: each field shows how the last 30 days compare with the value being typed. */
@@ -1883,7 +1883,7 @@ body:not([data-scene='station']) .moonlit {
 @media (max-width: 600px) {
   .recordStats,
   .importStats {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   }
   .recordTable .barCell {
     width: 24%;
@@ -1951,7 +1951,7 @@ th {
     margin-top: 0.14rem;
   }
   .weekdash {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
     grid-template-areas: 'stats stats' 'tasks habits' 'goals energy' 'journal map';
   }
   .heat {
@@ -2104,7 +2104,7 @@ th {
   }
   .hudpane {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
     order: 4;
     align-items: stretch;
     gap: 0.58rem;
@@ -2141,7 +2141,7 @@ th {
   }
   .snapshot {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
     gap: 1.4rem 0;
   }
   .snapshot > div:nth-child(3) {
@@ -3390,3 +3390,63 @@ body:not([data-scene]) #surface {
   font-size: var(--t-md);
   border-radius: var(--r-sm);
 }
+
+/* ==== First run (round 8) ====================================================================
+   The welcome sheet on a new install, and the sidebar profile before a name is set. */
+#sheet.welcome {
+  width: min(36rem, calc(100vw - 26px));
+}
+#sheet.welcome .welcomeFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+#sheet.welcome .welcomeApps {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+#sheet.welcome .welcomeApps li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+#sheet.welcome .welcomeApps img {
+  width: 2.1rem;
+  height: 2.1rem;
+  flex: none;
+}
+#sheet.welcome .welcomeApps span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: var(--t-md);
+  color: var(--soft);
+}
+#sheet.welcome .welcomeApps b {
+  color: var(--text);
+}
+#sheet.welcome .welcomeStep {
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--r-md);
+  background: #ffffff0d;
+  border: 1px solid #ffffff14;
+}
+#sheet.welcome .welcomeStep b {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+#profile.unnamed .avatar {
+  background: #ffffff1a;
+  text-shadow: none;
+}
+#profile.unnamed .avatar svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+#profile.unnamed .person {
+  font-weight: 500;
+  opacity: 0.85;
+}
+/* ==== End first run ========================================================================== */
