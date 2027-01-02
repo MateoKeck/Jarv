@@ -557,3 +557,23 @@ test('Command-K finds things by their start, initials and other names', () => {
   assert.equal(find('cod', ['start'])[0], 'live');
   assert.equal(find('ne', ['new'])[0], 'new');
 });
+
+test('quick add takes a date only when it is plain, and never loses a word otherwise', () => {
+  const day = m.shiftDay(m.dayKey(), 1);
+  const t = (s) => { const { title, due, time } = m.quickTask(s); return [title, due, time]; };
+  assert.deepEqual(t('Ship the build tomorrow at 3 pm'), ['Ship the build', day, '15:00']);
+  assert.deepEqual(t('Pay rent tomorrow'), ['Pay rent', day, '']);
+  for (const s of [
+    'Submit the day after tomorrow',
+    'Ship Friday or Monday',
+    'Rename variable to today',
+    'Set retry limit at 5',
+    'Fix tests failing since Friday',
+    'Standup every Monday',
+    'Plan for Black Friday',
+    'This may fail',
+    'Bump to 1.10',
+    'Why does it crash?',
+  ])
+    assert.deepEqual(t(s), [s, '', ''], s);
+});

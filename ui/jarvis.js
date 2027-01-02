@@ -416,7 +416,7 @@ function drawAssist() {
   };
   // Up brings the last question back to edit. Escape clears the draft, then closes the answer.
   $('#asktext').onkeydown = (e) => {
-    if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (composing(e) || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     if (e.key === 'ArrowUp' && !e.target.value && lastReply?.question) {
       e.preventDefault();
       if (commandCapture) stopCapture();

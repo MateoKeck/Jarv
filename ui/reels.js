@@ -236,7 +236,7 @@ function reelTimeline(host, p) {
   on('#previewPlan', () => cutProposal(p, text.value), host);
   on('#collaborateReel', () => cutEditor(p, text.value), host);
   text.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (e.key === 'Enter' && !composing(e)) {
       e.preventDefault();
       $('#previewPlan', host).click();
     }

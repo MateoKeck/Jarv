@@ -250,7 +250,9 @@ function investigate(p, s, pr) {
 // Names only, for reading here. They never go into an agent's prompt.
 function badNames(pr) {
   const bad = pr.checks.filter((c) => /^(?:failure|error|timed out|cancelled|action required|startup failure)$/.test(c.result));
-  return bad.length ? bad.slice(0, 2).map((c) => c.name + ' ' + (c.result === 'failure' ? 'failed' : c.result)).join(', ') + (bad.length > 2 ? ' and ' + (bad.length - 2) + ' more' : '') : '';
+  // GitHub can report a failure that isn't among the checks loaded here.
+  if (!bad.length) return pr.total > pr.checks.length ? 'Failing check not loaded · open the PR' : 'GitHub did not name the failing check';
+  return bad.slice(0, 2).map((c) => c.name + ' ' + (c.result === 'failure' ? 'failed' : c.result)).join(', ') + (bad.length > 2 ? ' and ' + (bad.length - 2) + ' more' : '');
 }
 function pullView(p, host) {
   const repo = watched[p.id],

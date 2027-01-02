@@ -228,6 +228,9 @@ function drawNav() {
         (counts[k] ? '<span class="count' + (k === 'floor' ? ' due' : '') + '">' + counts[k] + '</span>' : '')
     );
     if (keyHint[k]) b.title = names[k] + ' ' + keyHint[k];
+    b.dataset.focus = 'tool-' + k;
+    const unit = { floor: 'to check', activity: 'running', tasks: 'open', prompts: 'saved' }[k];
+    if (counts[k] && unit) b.setAttribute('aria-label', names[k] + ', ' + counts[k] + ' ' + unit);
     b.onclick = () => reveal(k);
     toolBox.append(b);
   }

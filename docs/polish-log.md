@@ -201,6 +201,19 @@ The windows used beside agents, and an eleventh independent review.
 - **Keys:** Option-6 to Option-9 open Notes, Tasks, Prompts and Pull requests. Inside a text field they still type symbols such as •.
 - **Safety fix: a held Return.** Choosing a saved prompt in Command-K and holding Return could paste it into running agents. It never pressed Return for them. Now one held Return acts once, everywhere in the app. Command-Return in Command-K could also confirm the dialog it opened. Fixed.
 
+## Round 22
+
+Opening this build for the first time, an accessibility check, and a twelfth independent review.
+
+- **New page:** [Try this build](Try-this-build.md). Back up, open it, what to check first on a real Mac, and how to go back. The README names and shortcuts are up to date.
+- **Your data:** main's saved data loaded here with nothing lost. Going back, main drops only the few things this build added. Tested with both versions in a browser.
+- **Dates in Tasks:** last round's date reading could drop words or pick the wrong day, as in "Submit the day after tomorrow". It now takes a date only when it's plain. Otherwise it keeps every word and sets no date.
+- **Easier to read:** the prompt bar and desk labels are less dim when a desk is chosen. Text fields show a clear ring when they have the keyboard.
+- **New settings:** app text from 100 to 120%. The Mac's Increase Contrast setting now works in Jarv.
+- **Screen readers and Tab:** All sessions tiles are named by agent, state and workspace. Tab skips desks that are out of view.
+- **Bigger click area** on task checkboxes. They look the same.
+- **Also fixed:** the Return that confirms Chinese, Japanese or Korean typing could paste the prompt. Finishing a task lost your place on the keyboard.
+
 ## Builds
 
 Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
@@ -217,7 +230,7 @@ Each push to this pull request runs one Mac build. The repo is public, so these 
 
 ## Next
 
-1. Independent review of round 21.
+1. Independent review of round 22.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac

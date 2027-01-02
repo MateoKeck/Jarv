@@ -2095,3 +2095,12 @@ body[data-scene='command'] #announcement { top: 8rem; bottom: auto; }
 .prTools .prFilter { width: auto; min-width: 13rem; }
 .prTools > p { margin: 0; color: var(--mute); }
 .prTools > .buttonrow { margin: 0 0 0 auto; }
+
+/* Larger app text: keep the agent's output, and nothing under the ask bar or past a card edge. */
+.largeText .inspFacts { display: none; }
+.largeText .inspTail { min-height: 4.6rem; }
+.largeText .instruct textarea { min-height: 2.6rem; height: 2.6rem; }
+.largeText #deck[data-state='ready'] #coreStatus { visibility: hidden; }
+.largeText .snapshot > div { min-width: 0; }
+.largeText .snapshot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.largeText .snapshot span .ico { display: none; }

@@ -194,12 +194,17 @@ window.jarvFlush = async () => {
   }
 };
 
+// WebKit ends a composition before its Return arrives, so isComposing is already false. 229 still marks it.
+const composing = (e) => e.isComposing || e.keyCode === 229;
 // Redraws replace the focused control. Find it again by name, or take its neighbor.
 const focusName = (e) =>
   e.dataset.focus || e.dataset.keep || e.dataset.mkey || e.dataset.page || e.id ||
   e.getAttribute('aria-label') || e.title || e.textContent.trim();
 const focusable = (root) =>
-  $$('button, input, select, textarea, a[href], [tabindex="0"]', root).filter((e) => !e.disabled);
+  $$('button, input, select, textarea, a[href], summary, [tabindex="0"]', root).filter(
+    // Nothing inside a closed fold can take focus.
+    (e) => !e.disabled && !(e.tagName !== 'SUMMARY' && e.closest('details:not([open])'))
+  );
 function keepFocus(root, draw, near = true) {
   const old = document.activeElement,
     held = root && old !== root && root.contains(old),
@@ -349,7 +354,7 @@ function sheet(title, html, buttons = []) {
   // Command Return confirms. Anything destructive, or that starts an agent or a review, needs its own press.
   box.onkeydown = (e) => {
     // A field that already used this press may have opened the dialog now showing.
-    if (e.key !== 'Enter' || !e.metaKey || e.repeat || e.isComposing || e.defaultPrevented) return;
+    if (e.key !== 'Enter' || !e.metaKey || e.repeat || composing(e) || e.defaultPrevented) return;
     e.preventDefault();
     e.stopPropagation();
     $('.sheetButtons .primary:not(.danger, .deliberate)', box)?.click();
@@ -418,7 +423,7 @@ function textDialog(title, label, start, max, action, long = false, confirm = 'S
 }
 function enterSubmit(field) {
   field.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (e.key === 'Enter' && !composing(e)) {
       e.preventDefault();
       $('.sheetButtons .primary')?.click();
     }
@@ -451,6 +456,12 @@ function theme(night) {
     false
   );
   document.body.style.setProperty('--opacity', String(S.opacity / 100));
+  textSize();
+}
+// Everything is sized in rem, so the root size scales the whole app. Terminals have their own setting.
+function textSize() {
+  document.documentElement.style.setProperty('--text-scale', String(S.text / 100));
+  document.body.classList.toggle('largeText', S.text >= 110);
 }
 function person() {
   $('.person').textContent = S.name;
@@ -491,6 +502,9 @@ function settings() {
           S.font +
           '"></label>'
         : '') +
+      '<label class="splitrow">Text size <input type="range" id="textSize" min="100" max="120" step="5" value="' +
+      S.text +
+      '"></label>' +
       '<div class="buttonrow">' +
       [['agents', 'Agent alerts'], ['brief', 'Briefing and task alerts'], ['voice', 'Voice'], ...(mac ? [['tools', 'Coding tools']] : []), ['connect', 'Connections'], ['backup', 'Data and backup']]
         .map(([id, text]) => '<button class="secondary" id="set-' + id + '">' + text + '</button>')
@@ -517,6 +531,13 @@ function settings() {
   $('#opacity').oninput = (e) => {
     S.opacity = +e.target.value;
     theme(S.night);
+    save();
+  };
+  // On release, so the slider does not move under the pointer while it resizes.
+  $('#textSize').onchange = (e) => {
+    S.text = +e.target.value;
+    textSize();
+    resizeTermFonts();
     save();
   };
   if (mac)

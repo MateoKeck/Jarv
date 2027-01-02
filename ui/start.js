@@ -314,9 +314,11 @@ function palette() {
   const rows = paletteRows();
   const body = sheet(
     'Find in Jarv',
-    '<input autofocus id="find" type="search" class="edit" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-label="Find commands" placeholder="Search apps, projects, tasks, and prompts…"><div id="paletteList" role="listbox" aria-label="Results"></div>'
+    '<input autofocus id="find" type="search" class="edit" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-label="Find commands" placeholder="Search apps, projects, tasks, and prompts…"><div id="paletteList" role="listbox" tabindex="-1" aria-label="Results"></div>'
   );
   $('#sheet').classList.add('palette');
+  // Out of sight here, so out of the Tab order too. Escape closes it.
+  $('.sheetTitle button').hidden = true;
   // The close button is hidden here, so a click outside closes it too.
   // Dragging a selection out of the field is not a click outside.
   let pressed = false;
@@ -374,7 +376,7 @@ function palette() {
   };
   field.oninput = draw;
   field.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (e.key === 'Enter' && !composing(e)) {
       e.preventDefault();
       $$('button', list)[i]?.click();
     }
@@ -462,7 +464,7 @@ function register() {
     save();
   };
   $('#prompt').onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    if (e.key === 'Enter' && !e.shiftKey && !composing(e)) {
       e.preventDefault();
       // A Return still held from choosing a prompt or a button must not paste into agents.
       if (!e.repeat) attempt(composerSubmit);
@@ -497,7 +499,7 @@ function register() {
   document.addEventListener(
     'keydown',
     (e) => {
-      if (e.isComposing || $('#sheet').open) return;
+      if (composing(e) || $('#sheet').open) return;
       if (
         e.key === 'Escape' &&
         (menuButton || (commandCapture && !(commandCapture.wake && e.target.id === 'asktext' && (lastReply || e.target.value))) || speaking || document.body.matches('.art-only,.drawer'))
@@ -545,7 +547,9 @@ function register() {
         }
       }
       // Option 6 to 9 type symbols such as • in a text field, so they open tools only from elsewhere.
-      const typingText = e.target.matches?.('input, textarea') && !e.target.matches('.xterm-helper-textarea');
+      const typingText = e.target.matches?.('input:not([type="checkbox"], [type="radio"], [type="range"]), textarea') && !e.target.matches('.xterm-helper-textarea');
+      // Spanish, German and other keyboards type @, #, | and brackets with Option and a digit.
+      if (typingText && e.altKey && /^Digit/.test(e.code) && /^[!-/:-@[-`{-~]$/.test(e.key)) return;
       if (e.altKey && !e.metaKey && !e.ctrlKey && (typingText ? /^Digit[0-5]$/ : /^Digit[0-9]$/).test(e.code)) {
         e.preventDefault();
         e.stopPropagation();

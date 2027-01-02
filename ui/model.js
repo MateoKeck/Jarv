@@ -165,6 +165,7 @@ function fresh() {
     fold: false,
     opacity: 68,
     font: 14,
+    text: 100,
     duration: 25,
     agentNotices: true,
     voice: '',
@@ -487,6 +488,7 @@ function readState(v) {
     fold: !!v.fold,
     opacity: clamp(Number(v.opacity) || 68, 48, 97),
     font: clamp(Math.round(+v.font || 14), 12, 22),
+    text: clamp(Math.round(+v.text || 100), 100, 120),
     duration: clamp(Math.round(+v.duration || 25), 1, 180),
     agentNotices: v.agentNotices !== false,
     voice: validText(v.voice, 240) ? v.voice : '',
@@ -1010,6 +1012,26 @@ function parseCommand(text, today = dayKey()) {
     return action('study', studyName(m[1].trim()));
   return action('ask', t);
 }
+// Quick add has no dialog to check, so a date is taken only when it is plain. Otherwise every word stays.
+function quickTask(text) {
+  const read = extractTask(text),
+    rest = read.title,
+    tail = text.slice(rest.length);
+  const plain =
+    read.due &&
+    rest &&
+    !read.unclear &&
+    // "Set retries at 5" names no day, so 5 may not be a time.
+    (!read.assumed || /\b(?:to(?:day|night|morrow)|(?:sun|mon|tues|wednes|thurs|fri|satur)day|morning|afternoon|evening|\d{4}-\d\d-\d\d)\b/i.test(tail)) &&
+    // Never add a task that is already overdue.
+    (read.time ? Date.parse(read.due + 'T' + read.time) > Date.now() : read.due >= dayKey()) &&
+    // "Ship Friday or Monday", "the day after tomorrow", "failing since Friday", "rename it to today".
+    !/(?:\b(?:a|an|the|to|from|since|until|till|before|after|and|or|with|than|other|last|past|of|not|between|black|cyber|super|good)|[,:/&-])$/i.test(rest) &&
+    // Another day, a repeat or a clock time is left in the words.
+    !/\b(?:yesterday|today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day|every|daily|weekly|monthly|(?:next|this) (?:week|weekend|month|year)|\d{1,2}(?::\d\d)? ?[ap]m|(?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}|\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*)\b/i.test(rest) &&
+    !/ (?:sun|mon|tues?|wed|thu(?:rs?)?|fri|sat)$/i.test(rest);
+  return plain ? planTask(rest + (/\?$/.test(text) ? '?' : ''), read.due, read.time) : planTask(text);
+}
 if (typeof module !== 'undefined' && module.exports)
   module.exports = {
     dayKey,
@@ -1022,6 +1044,7 @@ if (typeof module !== 'undefined' && module.exports)
     studyTopics,
     studyPlan,
     paletteSearch,
+    quickTask,
     streak,
     validId,
     checkTask,

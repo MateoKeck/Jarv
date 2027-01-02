@@ -35,8 +35,7 @@ function notesView(p, el) {
     const title = line.replace(/\s+/g, ' ').replace(/^ ?(?:[-*•]|\d+\.) (?:\[[ x]\] )?/i, '').trim();
     if (!title) throw Error('Put the cursor on a line with text first.');
     if (title.length > 500) throw Error('Select 500 characters or fewer.');
-    const read = extractTask(title), clear = read.due && read.title && !read.unclear;
-    p.tasks.unshift(clear ? planTask(read.title, read.due, read.time) : planTask(title));
+    p.tasks.unshift(quickTask(title));
     planChanged();
     field.focus();
     toast('Added to ' + p.name + ' tasks: ' + title.slice(0, 60));
@@ -81,9 +80,7 @@ function taskView(p, el) {
     e.preventDefault();
     const title = input.value.trim();
     if (!title) return;
-    const read = extractTask(title);
-    const clear = read.due && read.title && !read.unclear;
-    p.tasks.unshift(clear ? planTask(read.title, read.due, read.time) : planTask(title));
+    p.tasks.unshift(quickTask(title));
     input.value = '';
     planChanged();
     $('.add-task input', el).focus();
@@ -195,7 +192,7 @@ function promptView(p, el) {
   filter.value = kept;
   filter.oninput = draw;
   filter.onkeydown = (e) => {
-    if (e.isComposing) return;
+    if (composing(e)) return;
     const rows = $$('.chooseprompt', entries);
     if (e.key === 'Enter' && filter.value.trim()) { e.preventDefault(); if (!e.repeat) rows[0]?.click(); }
     if (e.key === 'ArrowDown') { e.preventDefault(); rows[0]?.focus(); }

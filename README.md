@@ -20,6 +20,8 @@ Bookmark an app link for a separate tab. Use the top-left app menu → **Show al
 4. The first build opens **Jarv.app**. Quit, move it to Applications and open it there.
 5. Choose **App shortcuts → Show in Finder** from the top-left app menu. Drag the icons you want to the Dock. Leave the original shortcuts inside the app. You can also right-click Jarv in the Dock to pick a view.
 
+Opening a pull request build for the first time? [Try this build](docs/Try-this-build.md) covers backing up, what to check first and how to go back.
+
 Use macOS 14 or later and an up-to-date Apple Command Line Tools installation. The desktop compiles on your Mac and is signed locally. It has no npm install step, cloud database, subscription or API key requirement of its own. Connected agents and services may charge for use. Obsidian is optional.
 
 The shortcuts reuse the same Mac window and keep terminal jobs running. Quitting Jarv stops the active terminal sessions. A focused shortcut hides the app switcher. It does not isolate files or permissions. Health data is never added to coding prompts automatically.
@@ -39,7 +41,7 @@ For a single shared prompt, use the bottom bar and choose **Start pair**. Neithe
 - **All sessions** shows recent output across workspaces. Activity reflects terminal output. Check the actual terminal for approvals and progress.
 - Drag, tile, zoom or minimize windows. Switching views and minimizing keep processes running. **Stop session** and Quit signal the foreground command and the session group, allowing a short grace period before forcing them to stop. Processes that detach or run in other background groups may need to be stopped separately. Run additional CLI agents in **Shell** or **Second shell**.
 - Jarv starts Claude in plan or default mode and Codex in read-only or workspace-write mode with on-request approval. It restricts initial editor assignment per folder. You can change modes inside a CLI. Existing CLI settings, extensions, hooks, credentials and shell permissions still apply. Only open trusted folders and executables.
-- **⌘K** searches workspaces, commands, tasks and prompts. **⌘J** opens Jarvis. **⌥0** splits the pair. **⌥1** and **⌥2** focus agents. **⌥3** opens All sessions. **⌥4** opens the Agent floor. **⌥5** jumps to the next agent to check.
+- **⌘K** searches workspaces, commands, tasks and prompts. **⌘J** opens Jarvis. **⌥0** splits the pair. **⌥1** and **⌥2** focus agents. **⌥3** opens All sessions. **⌥4** opens the Agent floor. **⌥5** jumps to the next agent to check. **⌥6** to **⌥9** open Notes, Tasks, Prompts and Pull requests, except while you type in a text field. **⌘,** opens Settings. **Help → Keyboard and windows** lists them all.
 
 ### Watch every agent on the floor
 
@@ -69,7 +71,7 @@ For a review before you push, install and sign in to the current [CodeRabbit CLI
 
 To monitor submitted work, install the [GitHub CLI](https://cli.github.com/) and run `gh auth login`. Open **Pull requests → Link repository** in the appropriate Mac workspace. Enter the owner and repository, then **Link and read**. The panel shows the 12 most recently updated open PRs and checks on each displayed commit. **Load up to 60** reads a larger list. **Load next 60** adds older PRs, up to 240 total. Each click makes a separate request. Adding a page leaves the time of the first reading unchanged. If the count changes, a PR repeats or the list is over five minutes old, choose **Refresh newest 60** and load more again. Automatic refreshes return to 12.
 
-Use **CodeRabbit unconfirmed** to find PRs without a verified completion on the current commit. This includes rate-limited and skipped reviews and incomplete check lists. **Failed checks** filters on GitHub's aggregate status. These filters cover the loaded PRs. **CodeRabbit only** means GitHub returned only CodeRabbit checks or statuses. Legacy statuses alone cannot confirm a review or a build. Skipped, mixed and incomplete checks have distinct labels. Expand the checks to see what ran. A finished review can still contain open findings. **Draft handoff** prepares an investigation prompt. Review the repository, commit and roles before starting either agent. This connection cannot merge PRs, publish comments or rerun jobs.
+Use **CodeRabbit unconfirmed** to find PRs without a verified completion on the current commit. This includes rate-limited and skipped reviews and incomplete check lists. **Failed checks** filters on GitHub's aggregate status. These filters cover the loaded PRs. **CodeRabbit only** means GitHub returned only CodeRabbit checks or statuses. Legacy statuses alone cannot confirm a review or a build. Skipped, mixed and incomplete checks have distinct labels. Expand the checks to see what ran. A finished review can still contain open findings. **Needs action** shows failed checks and requested changes. **Pair on this…** prepares an investigation prompt. Review the repository, commit and roles before starting either agent. This connection cannot merge PRs, publish comments or rerun jobs.
 
 ## Use Jarvis
 
@@ -103,7 +105,7 @@ Reminders open a task draft. Check the suggested local date and time, then save 
 
 **Planner** has dated tasks, linked goals, habit check-ins, energy, journal entries and a weekly report. **Memory** lets you search what you saved and name a command as a routine. You can export Markdown for Obsidian or a routine as `SKILL.md`. No vault access is required. **Example week** and **Example data** are separate from your saved records.
 
-In **Connections**, enable only what you want.
+In **Connections** and **Settings**, enable only what you want. Voice and alerts are under Settings.
 
 | Feature | What it uses |
 | --- | --- |

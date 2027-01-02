@@ -427,7 +427,18 @@ function frameDesk(app, camera) {
   }
   app.dataset.near = floorPick ? best.scale.toFixed(3) : '';
   const away = best.cut.map(([y]) => y).filter((y) => y !== mine);
-  for (const el of $$('.desk, .sign, .rug', plane)) el.classList.toggle('away', away.includes(el.dataset.y));
+  for (const el of $$('.desk, .sign, .rug', plane)) {
+    const out = away.includes(el.dataset.y);
+    el.classList.toggle('away', out);
+  }
+  // A desk that is faded or scrolled out of the room leaves the Tab order. Arrow keys still reach it.
+  room.style.transform = 'scale(' + best.scale + ')';
+  const edge = view.getBoundingClientRect(),
+    marks = $$('.desk', plane).map((d) => [d, $('.plate', d).getBoundingClientRect()]);
+  for (const [d, r] of marks) {
+    const seen = r.bottom > edge.top && r.top < edge.bottom && r.right > edge.left && r.left < edge.right;
+    d.tabIndex = d.matches('.picked') || (seen && !d.matches('.away')) ? 0 : -1;
+  }
   [room.style.transform, plane.style.transform] = before;
   void plane.offsetWidth;
   plane.style.transition = room.style.transition = '';
@@ -454,7 +465,7 @@ function floorSelect(key, { edit = true } = {}) {
 }
 // Arrows walk between desks. Return opens the instruction box, and Escape steps back.
 function floorKeys(e) {
-  if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (composing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
   const desk = e.target.closest('.desk'),
     used = () => {
       e.preventDefault();
@@ -615,7 +626,7 @@ function bindInspector(box, p, k) {
       area.oninput();
       return;
     }
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing) {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !composing(e)) {
       e.preventDefault();
       $('.floorGo', box).click();
     }

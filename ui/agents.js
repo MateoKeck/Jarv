@@ -975,21 +975,23 @@ function sessionView(el) {
   for (const s of all) {
     const item = make(
       'button',
-      { class: 'activity-tile island' + (due.includes(s.p.id + ':' + s.k) ? ' due' : ''), 'data-focus': s.id, 'data-key': s.p.id + ':' + s.k },
+      { class: 'activity-tile island' + (due.includes(s.p.id + ':' + s.k) ? ' due' : ''), 'data-focus': s.id, 'data-key': s.p.id + ':' + s.k,
+        // Named by agent, state and workspace. The output is its description, not its name.
+        'aria-labelledby': ['name', 'state', 'place'].map((x) => 'tile-' + x + '-' + s.id).join(' '), 'aria-describedby': 'tile-peek-' + s.id },
       '<span class="formrow">' +
         ico(s.k) +
-        '<b>' +
+        '<b id="tile-name-' + s.id + '">' +
         names[s.k] +
         '</b><span class="tileState"><span class="dot" data-dot="' +
         s.p.id +
         ':' +
         s.k +
-        '"></span><small data-status="' +
+        '"></span><small id="tile-state-' + s.id + '" data-status="' +
         s.id +
         '"></small></span></span>' +
-        '<pre data-peek="' +
+        '<pre id="tile-peek-' + s.id + '" data-peek="' +
         s.id +
-        '"></pre><small class="subtext">' +
+        '"></pre><small id="tile-place-' + s.id + '" class="subtext">' +
         esc(s.p.name) +
         ' · ' +
         Floor.mode(s.k, s) +

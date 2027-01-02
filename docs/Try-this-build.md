@@ -1,0 +1,52 @@
+# Try this build
+
+For Mateo, on your Mac. About 15 minutes. PR #80, branch `polish/round-1`.
+
+## 1. Back up and open it
+
+1. Quit Jarv. This stops any running agents, so finish those first.
+2. Copy your data. Paste this into Terminal:
+
+   ```
+   cp -R ~/Library/Application\ Support/Jarv ~/Desktop/Jarv-data-before-80
+   ```
+
+   If it says there is no such file, you have no saved data yet. Carry on.
+3. On GitHub, open the repository, switch to the branch `polish/round-1`, then **Code → Download ZIP**. Unzip it.
+4. In Terminal, type `bash` and a space, drag **Launch.command** from the unzipped folder onto the window and press Return. The first build takes a few minutes.
+
+It opens your existing Jarv data. Leave your current Jarv in Applications until you've decided. Don't run both at once.
+
+## 2. Check these first
+
+They need a real Mac with live agents. Nothing here was tested that way.
+
+- [ ] Start Claude Code and Codex in one workspace. Choose the folder, read the dialog, press Start.
+- [ ] Write a prompt in the bottom bar and press Return. It should appear in the terminal **without running**. Then press Return in the terminal yourself.
+- [ ] Press **⌥4** for the floor. Pick a desk, type an instruction, press Paste, then Press Return.
+- [ ] Turn on alerts with the bell on the floor. Ask an agent for something short, switch to another app and wait. You should get one notification. Click it: the right agent should open.
+- [ ] Look at the Dock icon while an agent needs a look. It should show a count.
+- [ ] Press **⌘2**, tap the orb and say "remind me tomorrow at 3 pm to call Sam". Say "save" when it asks.
+- [ ] If you use VoiceOver or Increase Contrast, turn it on and try the floor.
+- [ ] Press Tab through one screen. Every button should be reachable.
+
+If something is wrong, note what you pressed and what you saw. That's enough to fix it.
+
+## 3. Worth knowing on day one
+
+- **⌘K** opens on agents to check, then what's running and what's due.
+- **⌘2** then "brief me" starts with the one thing to do.
+- **⌥5** goes to the next agent that needs you.
+- **⌥6** to **⌥9** open Notes, Tasks, Prompts and Pull requests.
+
+## 4. Go back
+
+Quit this build and open your old Jarv from Applications. It reads the same data. The first time it saves, it drops the few things only this build knows: app text size, minutes of finished focus sessions, which agents to offer again after a restart, and whether in-app agent alerts are off. Everything else was checked both ways in a browser, not on a Mac.
+
+To restore the copy from step 1, quit Jarv, then replace the folder `~/Library/Application Support/Jarv` with it.
+
+## 5. Then decide
+
+- Merge #80 or #81. [The comparison](Compare-80-81.md) recommends #80.
+- The short list under "For Mateo to decide" in [the log](polish-log.md).
+- Jarv on your phone: [setup](Phone-setup.md).

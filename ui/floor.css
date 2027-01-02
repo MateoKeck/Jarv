@@ -273,7 +273,7 @@
   );
 }
 .desk.dim:not(.attn) .stand {
-  filter: brightness(0.66) saturate(0.75);
+  filter: brightness(0.84) saturate(0.7);
 }
 .desk:focus-visible {
   outline: none;
@@ -972,4 +972,30 @@
 }
 /* Two prompt boxes with different recipients: the one for the chosen desk leads. */
 #composer { transition: opacity 0.2s; }
-body.deskChosen #composer:not(:focus-within, :hover) { opacity: 0.5; }
+body.deskChosen #composer:not(:focus-within, :hover) { opacity: 0.85; }
+
+/* Accessibility */
+.floorCheck { min-height: 24px; }
+/* The box stays small. The place to click is 30 px. */
+.taskrow input[type='checkbox'] { position: relative; }
+.taskrow input[type='checkbox']::after { content: ''; position: absolute; inset: -7px; }
+.palette #find:focus-visible { box-shadow: inset 0 -2px #ffd9a9; }
+/* Larger text needs the room that the app names take. */
+@media (max-width: 1640px) {
+  .largeText #switcher button:not(.chosen) span:last-child { display: none; }
+}
+.activity-tile .formrow { flex-wrap: wrap; }
+/* Increase contrast in macOS Accessibility settings. */
+@media (prefers-contrast: more) {
+  body,
+  body:not([data-scene='station']) { --mute: #e4e2e6; --soft: #f4f2f0; --line: rgb(255 255 255 / 0.5); --card-line: rgb(255 255 255 / 0.55); }
+  body .glass,
+  body .win.glass { background-color: rgba(var(--material), 0.97) !important; border-color: rgb(255 255 255 / 0.6); }
+  .edit, .select, .secondary, input[type='checkbox'], #switcher, .viewlinks, .activity-tile { border-color: rgb(255 255 255 / 0.75); }
+  input::placeholder, textarea::placeholder, #asktext::placeholder { color: #e4e2e6; }
+  button:disabled { color: rgb(255 255 255 / 0.7); }
+  :focus-visible { outline-width: 3px; }
+  .desk.dim:not(.attn) .stand { filter: none; }
+  .desk .plate { border-color: rgb(255 255 255 / 0.6); }
+  body.deskChosen #composer { opacity: 1 !important; }
+}

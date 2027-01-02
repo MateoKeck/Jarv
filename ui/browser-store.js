@@ -7,7 +7,7 @@ const desktopSections = {
   Health: ['health', 'goals'],
   'Market Desk': ['markets'],
   'Creator Studio': ['posts'],
-  Settings: ['name', 'night', 'fold', 'opacity', 'font', 'duration', 'agentNotices', 'voice'],
+  Settings: ['name', 'night', 'fold', 'opacity', 'font', 'text', 'duration', 'agentNotices', 'voice'],
 };
 function reconcileTabs(baseline, local, disk, focused) {
   const assign = [],
@@ -179,6 +179,8 @@ function checkBrowserBackup(file) {
     throw Error('Choose a Jarv browser backup made with Export all.');
   // Backups made before agent notices existed use the default.
   if (!Object.hasOwn(file.data, 'agentNotices')) file = { ...file, data: { ...file.data, agentNotices: true } };
+  // The same for backups made before the text size setting.
+  if (!Object.hasOwn(file.data, 'text')) file = { ...file, data: { ...file.data, text: 100 } };
   const fields = Object.values(desktopSections).flat().concat('area', 'version');
   if (fields.some((k) => !Object.hasOwn(file.data, k))) throw Error('The browser backup is incomplete.');
   const data = readState(file.data);

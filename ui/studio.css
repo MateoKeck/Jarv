@@ -18,6 +18,7 @@
 }
 :root {
   color-scheme: dark;
+  font-size: calc(16px * var(--text-scale, 1));
   --ui: Inter, -apple-system, system-ui, sans-serif;
   --mono: DM, Menlo, ui-monospace, monospace;
   --text: #fffaf5;
@@ -64,12 +65,12 @@
 /* Large displays sit farther away. Everything sized in rem grows a little. */
 @media (min-width: 1880px) and (min-height: 950px) {
   :root {
-    font-size: 17px;
+    font-size: calc(17px * var(--text-scale, 1));
   }
 }
 @media (min-width: 2400px) and (min-height: 1250px) {
   :root {
-    font-size: 19px;
+    font-size: calc(19px * var(--text-scale, 1));
   }
 }
 html,
@@ -1398,7 +1399,7 @@ a.cta:hover {
 }
 .edit,
 .select {
-  border: 1px solid rgba(255, 255, 255, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.38);
   background: #04061139;
   padding: 0.375rem 0.7rem;
   width: 100%;
@@ -1413,7 +1414,7 @@ a.cta:hover {
   border-color: #fff7;
 }
 .edit:focus-visible {
-  outline: 1px solid #fff7;
+  outline: 2px solid #ffd9a9;
   outline-offset: 0;
 }
 select.select {
