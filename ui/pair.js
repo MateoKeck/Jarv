@@ -91,9 +91,12 @@ function reviewPair(p, editor, drafts, was = null) {
         switchWorkspace(p.id);
         arrange('split');
         for (const k of agents) pasteInto(session(p, k), pair[k]);
-        toast('Check the prompts and current modes, then press Return in each terminal.', 5000);
+        // The dialog gave focus back to a terminal. Return there would run a prompt no one has checked.
+        restOn(p, 'claude');
+        toast('Check the prompts and current modes, then click in each terminal and press Return.', 5000);
       },
-      'primary',
+      // Pasting into two agents needs its own press, never ⌘⏎.
+      'primary deliberate',
     ]);
   if (canStart)
     actions.push(['Review launch', () => launchDialog(p, agents, '', { editor, drafts: read() }), 'primary']);

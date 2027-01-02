@@ -309,10 +309,11 @@ function composerSubmit() {
   else reveal(keys[0]);
   // No return key is sent to a running agent, even when the pasted text spans lines.
   keys.forEach((k) => pasteInto(session(p, k), text));
-  session(p, keys[0]).term.focus();
+  // A second Return in the bar must not run it. Return is pressed in the terminal, after a click there.
+  restOn(p, keys[0]);
   drawComposer();
   updateActivity();
-  toast('Pasted. Check the prompt and press Return in each ready terminal.', 5500);
+  toast('Pasted. Check the prompt, then click in each ready terminal and press Return.', 5500);
 }
 function agentMenu(p, k) {
   const isAgent = agents.includes(k);
@@ -409,18 +410,22 @@ function handoffDialog(p, k, picked = '') {
       '. ' + (mac ? 'You paste it from there, then press Return in the terminal.' : 'Nothing is sent.') + '</p>' +
       '<label class="field"><span>Draft to ' +
       names[dest] +
-      '</span><textarea maxlength="24000" class="edit mono" rows="8"></textarea></label>',
+      '</span><textarea maxlength="24000" class="edit mono" rows="8" autofocus></textarea></label>',
+    // Another agent's output is untrusted. Putting it on a desk takes its own press after reading, never ⌘⏎.
     [cancel, [
         floor ? 'Put on desk' : 'Put in prompt bar',
         () => {
           const text = $('textarea', b).value;
           return floor ? floorAsk(p, dest, text) : stageText(text, dest, p);
         },
-        'primary',
+        'primary deliberate',
         'swap',
       ]]
   );
-  $('textarea', b).value = preface + source;
+  const area = $('textarea', b);
+  area.value = preface + source;
+  area.setSelectionRange(0, 0);
+  area.scrollTop = 0;
 }
 
 // need lists the agents something was waiting for, so the dialog can say why it opened.

@@ -410,6 +410,14 @@ function reveal(k, focus = true) {
     }
   } else leaveCovered();
 }
+// After Jarv pastes into a terminal, the keyboard rests on its window frame, where Return types
+// nothing, so the next Return can't run text no one has read. A click in the terminal types there.
+function restOn(p, k) {
+  const body = $('.winbody', getPane(p, k));
+  if (!body) return;
+  body.tabIndex = -1;
+  body.focus({ preventScroll: true });
+}
 // Typing must never reach a terminal that another window now covers.
 function leaveCovered() {
   const held = document.activeElement?.closest('.win');
