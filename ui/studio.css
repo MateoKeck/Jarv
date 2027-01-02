@@ -1346,6 +1346,8 @@ a.cta:hover {
   align-items: center;
   color: var(--mute);
   margin-right: auto;
+  /* Lets a long live status truncate instead of pushing the footer past the window edge. */
+  min-width: 0;
 }
 .footLive {
   min-width: 0;

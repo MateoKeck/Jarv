@@ -148,6 +148,14 @@ test('reject incomplete, ambiguous and future browser backups before replacing a
   }
 });
 
+test('backups made before recent instructions existed still import', async () => {
+  const { tab } = await editors();
+  const p = await tab('health');
+  const file = p.portableBrowserCopy(true);
+  delete file.data.recent;
+  assert.deepEqual(p.checkBrowserBackup(file).recent, []);
+});
+
 test('a restore leaves other tabs able to export but unable to write stale changes', async () => {
   const { tab, disk, read } = await editors();
   const a = await tab('health'),
@@ -206,7 +214,9 @@ test('a concurrent change, edited photo or quota failure cannot partially replac
   assert.throws(() => a.replaceBrowserCopy(before, data), /edited photos/);
   a.changedPhotos = () => false;
   const write = disk.setItem;
-  disk.setItem = () => { throw Error('Storage full'); };
+  disk.setItem = () => {
+    throw Error('Storage full');
+  };
   assert.throws(() => a.replaceBrowserCopy(before, data), /Storage full/);
   assert.equal(disk.value, before);
   assert.equal(a.storageLocked, false);
@@ -256,9 +266,15 @@ test('cleared, unreadable and unsupported stores are never overwritten', async (
 test('serving the UI with the terminal library keeps the Mac source download available', () => {
   let row, link;
   const ctx = vm.createContext({
-    mac: false, location: { protocol: 'https:' }, window: { Terminal() {} },
-    appViews: [], sourceRepo: 'https://github.com/example/Jarv', sourceBranch: 'fix/release',
-    done: ['Done'], backups() {}, ico: () => '',
+    mac: false,
+    location: { protocol: 'https:' },
+    window: { Terminal() {} },
+    appViews: [],
+    sourceRepo: 'https://github.com/example/Jarv',
+    sourceBranch: 'fix/release',
+    done: ['Done'],
+    backups() {},
+    ico: () => '',
     sheet(title, html) {
       row = { innerHTML: html };
       link = {};

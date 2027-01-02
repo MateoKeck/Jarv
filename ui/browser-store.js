@@ -70,7 +70,9 @@ function compareDisk(raw) {
   if (!raw) throw Error('Browser data was removed. Back up edits before reloading.');
   const disk = JSON.parse(raw);
   if (disk.restoreId !== restoreId)
-    throw Error('A backup was restored in another tab. Saving is paused here. Back up any edits, then reload.');
+    throw Error(
+      'A backup was restored in another tab. Saving is paused here. Back up any edits, then reload.'
+    );
   const change = reconcileTabs(readState(JSON.parse(lastData)), readState(S), readState(disk), focusedApp);
   if (change.conflicts.length)
     throw Error(
@@ -159,7 +161,12 @@ async function exportBrowser(body) {
 function checkBrowserBackup(file) {
   if (file?.schema !== 'jarv.browser.v1' || file.data?.version !== 1)
     throw Error('Choose a Jarv browser backup made with Export all.');
-  const fields = Object.values(desktopSections).flat().concat('area', 'version');
+  // Fields added after backups began are optional; readState fills in their defaults.
+  const added = ['recent'];
+  const fields = Object.values(desktopSections)
+    .flat()
+    .concat('area', 'version')
+    .filter((k) => !added.includes(k));
   if (fields.some((k) => !Object.hasOwn(file.data, k))) throw Error('The browser backup is incomplete.');
   const data = readState(file.data);
   checkTargets(file.data.goals);

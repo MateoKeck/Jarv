@@ -93,6 +93,10 @@ test('typed keys count as input; terminal replies and pastes do not', () => {
     '\x1b[3~',
     '\x1b[1;5C',
     '\x1b[Z',
+    '\x1bOP',
+    '\x1bOS',
+    '\x1b[1;2P',
+    '\x1b[1;5Q',
   ])
     assert.ok(Floor.userInput(t), JSON.stringify(t));
   for (const t of [

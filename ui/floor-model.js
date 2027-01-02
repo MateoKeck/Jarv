@@ -183,7 +183,9 @@ function makeFloor() {
   const userInput = (text) =>
     !!text &&
     !text.includes('\x1b[200~') &&
-    (text[0] !== '\x1b' || /^\x1b(?:$|[^[\]O]|[[O][A-DHFZ]$|\[\d+(?:;\d+)?[~A-DHF]$)/.test(text));
+    // F1-F4 send ESC O P-S, or ESC [ 1 ; n P/Q/S with a modifier. ESC [ 1 ; n R is left out
+    // because a cursor position report looks the same.
+    (text[0] !== '\x1b' || /^\x1b(?:$|[^[\]O]|[[O][A-DHFZ]$|O[P-S]$|\[\d+(?:;\d+)?[~A-DHFPQS]$)/.test(text));
 
   // Deterministic timing for the labeled browser simulation. No agent runs.
   function simulated(seed, k, now = Date.now()) {

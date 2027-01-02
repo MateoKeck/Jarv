@@ -710,13 +710,16 @@ function confirmCheck(q, key) {
 }
 // "Open Codex in Jarv": the workspace by name, or the current one for "here" and similar.
 function agentWorkspace(name) {
+  const named = (t) => S.projects.find((p) => p.name.toLowerCase() === t);
   const t = String(name || '')
     .trim()
-    .replace(/\s+workspace$/i, '')
     .toLowerCase();
-  if (/^(?:here|this|this one|the current one|current|coding station|the coding station)$/.test(t))
+  // An exact name wins, so "Client Workspace" is never read as "Client".
+  if (named(t)) return named(t);
+  const short = t.replace(/\s+workspace$/, '');
+  if (/^(?:here|this|this one|the current one|current|coding station|the coding station)$/.test(short))
     return proj();
-  return S.projects.find((p) => p.name.toLowerCase() === t);
+  return named(short);
 }
 async function askJarvis(input, fromVoice = false, depth = 0) {
   if (!input.trim()) return;
@@ -810,7 +813,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
           }
           switchWorkspace(place.id);
           goArea('station');
-          launchDialog(place, idle);
+          await launchDialog(place, idle);
           break;
         }
         const live = kinds.filter((k) => running(place, k));
@@ -820,7 +823,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         }
         switchWorkspace(place.id);
         goArea('station');
-        stopDialog(place, live[0]);
+        await stopDialog(place, live[0]);
         break;
       }
       case 'pair':

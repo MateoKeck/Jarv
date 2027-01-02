@@ -669,8 +669,10 @@ function floorPaste(p, k, area) {
 async function floorReturn(p, k) {
   const s = session(p, k);
   if (!s?.live) throw Error('This terminal has ended.');
+  const pasted = s.pasted;
   await api('input', { id: s.id, text: '\r' });
-  s.pasted = 0;
+  // A paste made while Return was on its way still waits for its own Return.
+  if (s.pasted === pasted) s.pasted = 0;
   s.seen = Date.now();
   toast('Pressed Return in ' + names[k] + ' · ' + p.name);
 }
@@ -721,6 +723,8 @@ let floorQueue = [],
   floorAnnounced = new Map();
 function watching(s) {
   if (document.hidden || !document.hasFocus() || S.area !== 'station') return false;
+  // Wallpaper view hides every window.
+  if (document.body.classList.contains('art-only')) return false;
   // The floor covers the windows behind it and shows one desk in its inspector.
   if (front(proj()) === 'floor') return floorPick === s.p.id + ':' + s.k;
   const p = s.p;
@@ -746,7 +750,8 @@ function attentionTick() {
     (v) => (v.need === 'unread' || v.need === 'pasted') && floorAnnounced.get(v.key) !== tag(v)
   );
   if (!fresh || now - toastAt < 3000) return;
-  for (const v of floorQueue) floorAnnounced.set(v.key, tag(v));
+  // Record only the desk announced now; another one gets its own toast on a later tick.
+  floorAnnounced.set(fresh.key, tag(fresh));
   const { p, k } = floorDesk(fresh.key);
   const what = fresh.need === 'pasted' ? 'has pasted text with no Return yet' : 'went quiet with new output';
   if (p) toast(names[k] + ' in ' + p.name + ' ' + what + '. Press ⌥5 to jump there.', 6000);
