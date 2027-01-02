@@ -44,7 +44,8 @@ function makeFloor() {
       state: 'quiet',
       check: true,
       label: 'Quiet ' + time + ' · check terminal',
-      short: 'Check · ' + time,
+      // The tag's amber "check" style carries the nudge; the words stay plain.
+      short: 'Quiet · ' + time,
     };
   }
 

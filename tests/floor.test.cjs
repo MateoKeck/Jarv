@@ -34,7 +34,7 @@ test('desk states describe terminal output and exit codes, never intent', () => 
   assert.equal(long.state, 'quiet');
   assert.equal(long.check, true);
   assert.equal(long.label, 'Quiet 2m · check terminal');
-  assert.equal(long.short, 'Check · 2m');
+  assert.equal(long.short, 'Quiet · 2m');
   assert.doesNotMatch(long.label + long.short, /approv|waiting|thinking/i);
   assert.deepEqual(Floor.deskState({ live: false, exit: 0 }, now), {
     state: 'ended',
