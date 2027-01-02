@@ -195,7 +195,7 @@ function watchPage(root, state) {
       '<span><b>' +
         s +
         '</b><small>' +
-        (m ? marketDay(m.end) : 'No data') +
+        (m ? marketDay(m.end) : esc(Market.label(s)) + ' · No data') +
         '</small></span>' +
         '<span class="symLine ' +
         moveClass(m?.delta) +

@@ -349,3 +349,12 @@ test('text pasted and never sent is flagged once, until someone sends, types or 
   assert.deepEqual(seen.cleared, ['p:codex']);
   assert.equal(go(seen.next, {}, now + 9000).raised.length, 0);
 });
+
+test('an unsent paste does not silence a later stop', () => {
+  const row = (x) => ({ key: 'p:codex', id: '1', k: 'codex', live: true, started: now - 300000, asked: now - 200000, last: now, burst: now - 190000, pasted: now - 31000, touched: now - 31100, ...x });
+  let r = Floor.attend({}, [row({})], { now });
+  assert.equal(r.raised[0].reason, 'unsent');
+  r = Floor.attend(r.next, [row({})], { now: now + 1000, viewing: 'p:codex', dwelled: true });
+  r = Floor.attend(r.next, [row({})], { now: now + 20000 });
+  assert.equal(r.raised[0].reason, 'quiet');
+});

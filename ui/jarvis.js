@@ -48,7 +48,7 @@ async function loadCalendar(prompt = true) {
 }
 // Jarv reads at most 300 events. A full list may be missing some.
 const calendarPartial = () => calendarOn && agenda.length >= 300;
-const dayParts = { morning: [8, 12], afternoon: [12, 17], evening: [17, 22], '': [8, 20] };
+const dayParts = { morning: [0, 12], afternoon: [12, 17], evening: [17, 24], '': [0, 24] };
 function freeReport({ day, time = '', part = '' }) {
   if (!calendarOn)
     return 'I can’t tell. Calendar is disconnected. Use Connections on the Mac to include calendars synced with Apple Calendar.';
@@ -882,6 +882,9 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
             c.kind !== 'agenda' ? brief() : c.free ? freeReport(c) : agendaReport(c),
             c.kind === 'agenda' ? ['Connections', connections] : ['Show priorities', showPriorities]
           );
+        break;
+      case 'agent':
+        await agentCommand(c);
         break;
       case 'agents':
         {

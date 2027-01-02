@@ -403,3 +403,34 @@ test('questions about free time name a day, and a time or part of the day', () =
   assert.equal(q('am I free today').day, '2099-06-01');
   assert.equal(q('am I free to quit my job').kind, 'ask');
 });
+
+test('agents start, open and stop by name, and questions still reach the assistant', () => {
+  const q = (t) => m.parseCommand(t, today);
+  assert.deepEqual(q('Start Codex in Jarv'), { kind: 'agent', body: '', verb: 'start', agent: 'codex', place: 'Jarv' });
+  assert.equal(q('launch Claude Code').agent, 'claude');
+  assert.equal(q('start my agents').agent, 'both');
+  assert.equal(q('open Claude in AINA').verb, 'open');
+  assert.equal(q('stop Codex in Sales Copilot').place, 'Sales Copilot');
+  assert.equal(q('open codex').kind, 'open');
+  assert.notEqual(q('stop all agents').kind, 'agent');
+  assert.equal(q('start a 25 minute focus timer').kind, 'focus');
+});
+test('agents left running survive a reload, and nothing else does', () => {
+  const state = m.fresh();
+  state.projects[0].ran = ['codex', 'shell', 'rm'];
+  assert.deepEqual(m.readState(clone(state)).projects[0].ran, ['codex']);
+  state.projects[0].ran = 'codex';
+  assert.equal('ran' in m.readState(clone(state)).projects[0], false);
+});
+
+test('a day, a part of it and a bare hour agree', () => {
+  const at = new Date(2026, 11, 28, 7, 0),
+    q = (t) => m.extractTask(t, today, at);
+  const want = { title: 'dinner', due: '2026-12-29', time: '20:00' };
+  for (const t of ['dinner tomorrow evening at 8', 'dinner tomorrow in the evening at 8', 'dinner tomorrow evening at 8 pm'])
+    assert.deepEqual(q(t), want, t);
+  assert.deepEqual(q('call Sam Friday in the morning at 9'), { title: 'call Sam', due: '2027-01-01', time: '09:00' });
+  assert.deepEqual(q('rest tonight at 12'), { title: 'rest', due: '2026-12-29', time: '00:00' });
+  const free = m.parseCommand('Am I free tomorrow evening at 8?', '2099-06-01');
+  assert.equal(free.day + ' ' + free.time, '2099-06-02 20:00');
+});

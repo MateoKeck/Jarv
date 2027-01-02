@@ -261,6 +261,7 @@ function palette() {
       'grid',
       'Layout',
     ],
+    ...(resumable().length ? [['Start last time’s agents', resumeDialog, 'play', 'Agents']] : []),
     ['Connections', connections, 'connection', 'Setup'],
     ['Settings', settings, 'settings', 'App'],
     ['Keyboard shortcuts', help, 'command', 'Help'],
@@ -427,7 +428,10 @@ function register() {
     e.preventDefault();
     attempt(composerSubmit);
   };
-  $('#sheet').onclose = armWake;
+  $('#sheet').onclose = () => {
+    armWake();
+    settleFocus();
+  };
   window.addEventListener('resize', () => {
     closeMenu(true);
     drawComposer();
@@ -458,6 +462,7 @@ function register() {
         hideArt();
         closeDrawer();
         endVoice();
+        settleFocus();
         e.preventDefault();
         return;
       }

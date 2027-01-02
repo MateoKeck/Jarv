@@ -680,6 +680,7 @@ async function spawnTerminal(p, k, writer, prompt) {
         !(e.key === 'Enter' && e.repeat && returnFrom !== term.textarea)
     );
     await api('start', { project: p.id, kind: k, id, rows: term.rows, cols: term.cols, writer, prompt });
+    noteRan(p, k, true);
     term.onResize(({ cols, rows }) => {
       s.resized = Date.now();
       if (s.live) api('resize', { id, cols, rows }).catch(() => {});
@@ -691,7 +692,9 @@ async function spawnTerminal(p, k, writer, prompt) {
       }, 68);
     });
     s.observer.observe(mount);
-    if (front(p) === k) term.focus();
+    // Starting takes a moment. Never pull the keyboard from something being typed meanwhile.
+    const held = document.activeElement;
+    if (front(p) === k && (el.contains(held) || !held.matches('input, textarea, select'))) term.focus();
   } catch (e) {
     try {
       await api('stop', { id });
@@ -701,6 +704,90 @@ async function spawnTerminal(p, k, writer, prompt) {
     fillPane(p, k);
     throw e;
   }
+}
+// Remember which agents are open, so the next launch can offer them again.
+// Quitting Jarv ends them without an exit event, which is what keeps them on the list.
+function noteRan(p, k, on) {
+  if (!agents.includes(k) || !!p.ran?.includes(k) === on) return;
+  const ran = agents.filter((v) => (v === k ? on : p.ran?.includes(v)));
+  if (ran.length) p.ran = ran;
+  else delete p.ran;
+  save();
+}
+const resumable = () =>
+  mac ? S.projects.flatMap((p) => (p.ran || []).filter((k) => !running(p, k)).map((k) => ({ p, k }))) : [];
+// One dialog for the whole morning. Everything starts in review mode with no prompt.
+async function resumeDialog() {
+  const rows = resumable();
+  if (!rows.length) return launchDialog(proj(), agents, '', null, true);
+  if (rows.some(({ k }) => !binaries[k])) return agentSettings();
+  const b = sheet(
+    'Start last time’s agents?',
+    '<p>These were open when Jarv last closed. Each starts a new session in review mode, with no prompt.</p>' +
+      rows
+        .map(
+          ({ p, k }, i) =>
+            '<label class="choiceRow"><input type="checkbox" data-row="' +
+            i +
+            '" ' +
+            (folders[p.id] ? 'checked' : 'disabled') +
+            '> ' +
+            ico(k) +
+            '<span>' +
+            names[k] +
+            ' in ' +
+            esc(p.name) +
+            '<small class="subtext trunc">' +
+            (folders[p.id] ? esc(folders[p.id]) : 'Choose this workspace’s folder first') +
+            '</small></span></label>'
+        )
+        .join('') +
+      '<p class="subtext">Anything you leave unchecked comes off this list.</p>',
+    [
+      cancel,
+      [
+        'Start',
+        async () => {
+          const picked = rows.filter((_, i) => $('[data-row="' + i + '"]', b).checked);
+          rows.forEach((r, i) => {
+            const box = $('[data-row="' + i + '"]', b);
+            if (!box.checked && !box.disabled) noteRan(r.p, r.k, false);
+          });
+          hideSheet();
+          if (!picked.length) return;
+          if (S.area !== 'station') goArea('station');
+          reveal('floor', false);
+          floorFilter = 'all';
+          const errors = [];
+          for (const { p, k } of picked)
+            await spawnTerminal(p, k, false, '').catch((e) =>
+              errors.push(names[k] + ' in ' + p.name + ' · ' + String(e.message || e))
+            );
+          reveal('floor', false);
+          chrome();
+          floorFocus();
+          if (errors.length) problem(errors.join(' '));
+        },
+        'primary deliberate',
+        'play',
+      ],
+    ]
+  );
+}
+// "Start Codex in Jarv" by voice or text. Every start and stop still opens its dialog.
+function agentCommand({ verb, agent, place }) {
+  if (!mac) return macGuide();
+  const named = place && matchWorkspace(place, S.projects.map((p) => p.name));
+  if (place && !named) throw Error('I couldn’t match a workspace called “' + place + '”.');
+  const p = named ? S.projects.find((v) => v.name === named) : proj();
+  if (verb === 'start' && agent === 'both' && !named && resumable().length) return resumeDialog();
+  if (verb === 'stop' && !running(p, agent)) throw Error(names[agent] + ' isn’t running in ' + p.name + '.');
+  const keys = agent === 'both' ? agents : [agent];
+  switchWorkspace(p.id);
+  if (verb === 'stop') return stopDialog(p, agent);
+  if (verb === 'start' && keys.some((k) => !running(p, k))) return launchDialog(p, keys);
+  if (keys.length > 1) arrange('split');
+  else reveal(agent);
 }
 function stopDialog(p, k, close = false) {
   const s = session(p, k);
@@ -732,6 +819,7 @@ function terminalEvent(e) {
     s.exit = e.code;
     s.stopped = Date.now();
     s.term.options.disableStdin = true;
+    noteRan(s.p, s.k, false);
     if (s.closeAtExit) closePane(s.p, s.k);
     else liveFoot(s.p, s.k);
     watchAgents();
@@ -819,7 +907,7 @@ function sessionView(el) {
   for (const s of all) {
     const item = make(
       'button',
-      { class: 'activity-tile island' },
+      { class: 'activity-tile island', 'data-focus': s.id },
       '<span class="formrow">' +
         ico(s.k) +
         '<b>' +

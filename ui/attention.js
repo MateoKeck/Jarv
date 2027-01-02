@@ -189,6 +189,7 @@ function agentNotice() {
     clearTimeout(cardTimer);
     cardTimer = setTimeout(() => {
       if (!card.isConnected) return;
+      if (!many && watch[f.key]?.flag) setIn($('small', card), Floor.why(watch[f.key].flag));
       if (document.hidden || !appActive || Date.now() - lastInput > 12000) later();
       else hide();
     }, 12000);

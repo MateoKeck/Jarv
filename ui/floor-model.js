@@ -63,7 +63,7 @@ function makeFloor() {
   }
 
   // What happened to one session, and which turn it belongs to. Timing and exit codes only.
-  function event(s, now) {
+  function event(s, now, noted = 0) {
     const agent = s.k === 'claude' || s.k === 'codex';
     if (!s.live) {
       if (s.stopAsked || (s.touched && s.stopped - s.touched < 3000)) return null;
@@ -72,7 +72,7 @@ function makeFloor() {
     }
     if (s.k === 'coderabbit') return null;
     // Text pasted by Jarv that nobody has sent, edited or looked at since.
-    if (s.pasted && now - s.pasted >= unsentAfter) return { reason: 'unsent', turn: s.pasted };
+    if (s.pasted && now - s.pasted >= unsentAfter && s.pasted > noted) return { reason: 'unsent', turn: s.pasted };
     const asked = s.asked || 0;
     if (!s.last) return agent && now - s.started >= silentAfter ? { reason: 'silent', turn: s.started - 0.5 } : null;
     if (agent && asked >= s.last) return now - asked >= silentAfter ? { reason: 'silent', turn: asked - 0.5 } : null;
@@ -87,7 +87,7 @@ function makeFloor() {
     const next = {}, raised = [], cleared = [];
     for (const s of rows) {
       const old = prev[s.key]?.id === s.id ? prev[s.key] : { id: s.id, turn: 0, flag: null };
-      let { turn, flag } = old;
+      let { turn, flag, noted = 0 } = old;
       const from = Math.max(s.burst || 0, s.touched || 0, s.resized || 0);
       if (flag && ((s.touched || 0) > flag.at || (s.asked || 0) > flag.at ||
           (s.live && s.burst > flag.at && s.last - from >= longRun) ||
@@ -95,16 +95,17 @@ function makeFloor() {
           (!s.live && ['quiet', 'silent', 'unsent'].includes(flag.reason)) ||
           (viewing === s.key && dwelled))) flag = null;
       // Watching it fall quiet counts as seen, so leaving early raises nothing later.
-      const e = event(s, viewing === s.key ? now + settleAfter - quietAfter : now);
-      if (e && e.turn > turn) {
-        turn = e.turn;
+      const e = event(s, viewing === s.key ? now + settleAfter - quietAfter : now, noted);
+      if (e && (e.reason === 'unsent' || e.turn > turn)) {
+        if (e.reason === 'unsent') noted = e.turn;
+        else turn = e.turn;
         if (viewing !== s.key) {
           flag = { ...e, key: s.key, at: now, since: e.reason === 'unsent' ? s.pasted : Math.max(s.last || 0, s.asked || 0, s.started || 0) };
           raised.push(flag);
         }
       }
       if (prev[s.key]?.flag && !flag) cleared.push(s.key);
-      next[s.key] = { id: s.id, turn, flag };
+      next[s.key] = { id: s.id, turn, flag, noted };
     }
     for (const key of Object.keys(prev)) if (!next[key] && prev[key].flag) cleared.push(key);
     return { next, raised, cleared };

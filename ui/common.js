@@ -209,7 +209,9 @@ function keepFocus(root, draw, near = true) {
   if (!held || old.isConnected || document.activeElement !== document.body) return result;
   const all = focusable(root);
   const next =
-    all.find((e) => focusName(e) === name) || (near ? all[Math.min(Math.max(at, 0), all.length - 1)] : null);
+    // Several controls can share a name. The one in the same place wins.
+    (all[at] && focusName(all[at]) === name ? all[at] : all.find((e) => focusName(e) === name)) ||
+    (near ? all[Math.min(Math.max(at, 0), all.length - 1)] : null);
   next?.focus({ preventScroll: true });
   return result;
 }

@@ -373,6 +373,7 @@ function pullView(p, host) {
     button(row, 'Open PR', () => api('openPull', { project: p.id, repo, number: pr.number }));
     button(row, 'Draft handoff', () => investigate(p, state, pr));
     item.append(row);
+    for (const b of $$('button', item)) b.dataset.focus = pr.number + ' ' + b.textContent.trim();
   }
   note('A finished review doesn’t mean the build passed or the findings are fixed. Open a PR’s checks to see which jobs ran.');
 }

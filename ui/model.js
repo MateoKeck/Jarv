@@ -193,6 +193,8 @@ function checkProject(p) {
     if (Array.isArray(r) && r.length === 4 && r.every(Number.isFinite))
       rects[k] = r.map((n) => clamp(n, 0, 1));
   }
+  // Agents running when Jarv last closed. Used only to offer them again.
+  const ran = Array.isArray(p.ran) ? agents.filter((k) => p.ran.includes(k)) : [];
   return {
     id,
     name,
@@ -208,6 +210,7 @@ function checkProject(p) {
     rects,
     layout: ['overlap', 'grid'].includes(p.layout) ? p.layout : 'split',
     zoom: visible.includes(p.zoom) ? p.zoom : '',
+    ...(ran.length ? { ran } : {}),
   };
 }
 function readProjects(raw) {
@@ -526,6 +529,12 @@ function extractTask(text, today = dayKey(), now = new Date()) {
     }
     break;
   }
+  // "Tomorrow evening at 8" names the day before the part of it.
+  s = s.replace(/ (today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day) (morning|afternoon|evening)$/i, ' $1 in the $2');
+  if (time && !bare && !due && / in the (?:morning|afternoon|evening)$/i.test(s)) {
+    const rest = extractTask(s.replace(/ in the \w+$/i, ''), today, now);
+    if (rest.due && !rest.time) return { title: rest.title, due: rest.due, time };
+  }
   // "Next Friday" means different days to different people, so the dialog asks.
   if (!due && / (?:next|this) (?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)$/i.test(s))
     return { title: whole, due: '', time: '', unclear: true };
@@ -538,8 +547,19 @@ function extractTask(text, today = dayKey(), now = new Date()) {
     const part = s.match(/ (?:(?:in the |this )(morning|afternoon|evening)|tonight)$/i);
     if (part) {
       time = part[1]?.toLowerCase() === 'morning' ? early : late;
+      let title = s.slice(0, part.index).trim();
+      const named = !due && extractTask('x ' + title, today, now);
+      if (named && named.due && !named.time) {
+        due = named.due;
+        title = named.title.slice(2);
+      }
       if (!due) due = today === dayKey(now) && time <= nowTime ? shiftDay(today, 1) : today;
-      return { title: s.slice(0, part.index).trim(), due, time };
+      // Twelve at night starts the next day. Noon stays noon.
+      if (bare === 12 && !/morning|afternoon/i.test(part[0])) {
+        time = early;
+        due = shiftDay((named && named.due) || today, 1);
+      }
+      return { title, due, time };
     }
     // Today: the next time a clock shows it. Another day: waking hours.
     const usual = bare === 12 || bare < 7 ? late : early;
@@ -581,7 +601,7 @@ function addressed(body, names) {
 // Every line here must parse to a command. A test checks them all.
 const commandGroups = {
   'Your day': ['Good morning', 'What should I work on next?', "What's on my calendar tomorrow?", 'When is my next meeting?', 'Am I free tomorrow at 3 pm?', 'Find time for a 30 minute workout tomorrow', 'Start a 25 minute focus timer', 'How much time is left?'],
-  Agents: ['Who needs me?', 'What are my agents doing?', 'What is Codex doing?', 'Tell Codex in Jarv to run the tests', 'Ask both agents to plan a new feature', 'Pair agents to add a voice shortcut', 'Show the agent floor', 'Check my pull requests', 'Review my changes'],
+  Agents: ['Who needs me?', 'What are my agents doing?', 'What is Codex doing?', 'Tell Codex in Jarv to run the tests', 'Ask both agents to plan a new feature', 'Start Codex in Jarv', 'Start my agents', 'Pair agents to add a voice shortcut', 'Show the agent floor', 'Check my pull requests', 'Review my changes'],
   Planner: ['Remind me to call Sam tomorrow at 9 am', 'Remind me in 20 minutes to take a walk', 'Remind me Friday at 3 pm to send the invoice', 'Add a habit Read', 'Add a goal Launch AINA', 'Check off Read', 'Journal Today I learned…', 'Weekly review'],
   Markets: ['Read my market brief', 'How did NVIDIA do versus SPY?', 'What is the ten-year Treasury yield?', 'Quote Bitcoin'],
   Health: ['How did I sleep?', 'How many steps did I take yesterday?'],
@@ -670,6 +690,18 @@ function parseCommand(text, today = dayKey()) {
     const k = (m[1] || m[2] || m[3] || m[4]).toLowerCase().replace(/ /g, '');
     return { ...action('agents'), scope: 'one', agent: k.startsWith('claude') ? 'claude' : k, place: m[5] || '' };
   }
+  if (
+    (m = t.match(
+      new RegExp('^(start|launch|open|show|stop|end) (?:the |my )?(claude(?: code)?|codex|code ?rabbit|both agents|agents)(?: (?:in|for|on) (.+?))?[.!?]*$', 'i')
+    ))
+  ) {
+    const verb = { launch: 'start', show: 'open', end: 'stop' }[m[1].toLowerCase()] || m[1].toLowerCase(),
+      who = m[2].toLowerCase().replace(/ /g, '');
+    const agent = who.startsWith('claude') ? 'claude' : /agents$/.test(who) ? 'both' : who;
+    // "Open Codex" on its own already has a meaning. So does stopping everything: Jarv won't.
+    if (verb === 'start' || (verb === 'open' && m[3] && agent !== 'both') || (verb === 'stop' && agent !== 'both'))
+      return { ...action('agent'), verb, agent, place: m[3] || '' };
+  }
   if (say("what(?:'s| is) on my plate|what(?:'s| is) most important(?: today)?").test(t)) return action('priorities');
   if (say("good morning|brief me|catch me up|what(?:'s| is) the plan(?: for)? today").test(t)) return action('brief');
   if ((m = t.match(say('(pause|stop|resume|continue) (?:the |my )?(?:focus )?timer'))))
@@ -685,11 +717,20 @@ function parseCommand(text, today = dayKey()) {
   ) {
     const part = m[1].match(/morning|afternoon|evening|tonight/i)?.[0].toLowerCase() || '',
       when = extractTask('x' + m[1].replace(/ (?:(?:this|in the) )?(?:morning|afternoon|evening)| tonight/i, ''), today);
+    let day = when.due || today,
+      time = when.time;
+    if (part && when.assumed) {
+      const h = Number(time.slice(0, 2)) % 12,
+        late = part !== 'morning';
+      if (!/day|tomorrow/i.test(m[1])) day = today;
+      if (late && !h && part !== 'afternoon') day = shiftDay(day, 1);
+      time = two(h + (late && (h || part === 'afternoon') ? 12 : 0)) + time.slice(2);
+    }
     return {
       ...action('agenda'),
       free: true,
-      day: when.due || today,
-      time: when.time,
+      day,
+      time,
       part: when.time ? '' : part === 'tonight' ? 'evening' : part,
     };
   }

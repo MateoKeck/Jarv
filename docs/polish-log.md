@@ -80,6 +80,18 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 - **Fixed on the floor:** the speech bubble was half hidden behind its monitor, and selecting a desk could leave the row behind it as an empty rug. The camera now keeps that row in view, or fades it out whole.
 - **Fixed:** closing a sidebar menu after the sidebar redrew lost keyboard focus.
 
+## Round 9
+
+- **Start the day in one step:** the floor button, the brief, Command-K and "start my agents" offer the agents that were open when Jarv last closed. One dialog lists them with their folders. Each starts a new session in review mode with no prompt. Nothing starts without that dialog.
+- **By name:** "start Codex in Jarv", "open Claude in AINA" and "stop Codex in Jarv" work in Jarvis. Starting and stopping still ask first.
+- **Second independent review** of rounds 6 to 8. It found no way for Jarv to send Return by itself. Its 11 findings are fixed. The most serious:
+  - A terminal that finished starting could take the keyboard from the prompt bar while you typed.
+  - Selecting a desk in a short window could hide that desk.
+  - "Am I free tomorrow evening at 8?" checked 8 am, and "Do I have anything tomorrow?" skipped events before 8 am.
+  - A paste you never sent could silence that agent's later alerts.
+  - Three backup files had been committed by mistake in round 6. They are gone and ignored.
+- **Markets:** the empty watchlist shows company and fund names.
+
 ## For Mateo to decide
 
 - Which pull request to merge, #80 or #81.
@@ -89,9 +101,9 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 
 ## Next
 
-1. The next most useful daily-use improvement, chosen by a fresh look at a full working day.
-2. Review of rounds 6 to 8 for new bugs.
-3. Start and stop an agent by voice, always through its dialog.
+1. Resume the previous Claude Code or Codex conversation at start, if their command-line options allow it safely.
+2. A full day's walk through the app on sample data, looking for friction.
+3. Full regression pass and final screenshots.
 
 ## Needs a real Mac
 

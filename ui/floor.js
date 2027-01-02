@@ -117,6 +117,7 @@ function buildFloor(el) {
       const p = proj();
       if (!mac) return macGuide();
       if (agents.every((k) => running(p, k))) return arrange('split');
+      if (!anyLive() && resumable().length) return resumeDialog();
       return launchDialog(p, agents, '', null, true);
     },
     app
@@ -143,6 +144,7 @@ function buildFloor(el) {
   app.addEventListener('keydown', (e) => floorKeys(e));
   new ResizeObserver(() => syncFloor(el)).observe(view);
 }
+const anyLive = () => [...sessionMap.values()].some((s) => s.live);
 function buildPlane(plane, layout) {
   plane.style.width = layout.width + 'px';
   plane.style.height = layout.depth + 'px';
@@ -298,7 +300,14 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   );
   const startAll = $('.floorStartAll', app),
     both = mac && agents.every((k) => running(proj(), k));
-  const want = mac ? (both ? 'Open terminals' : 'Start agents') : 'Get the Mac app';
+  const again = !anyLive() && resumable().length;
+  const want = mac
+    ? both
+      ? 'Open terminals'
+      : again
+        ? 'Start last time’s ' + (again === 1 ? 'agent' : again + ' agents')
+        : 'Start agents'
+    : 'Get the Mac app';
   if (startAll.textContent !== want) buttonLabel(startAll, mac ? (both ? 'split' : 'play') : 'laptop', want);
   setIn(
     $('.floorHint', app),
@@ -385,6 +394,7 @@ function frameDesk(app, camera) {
     stands = new Map($$('.desk', plane).map((d) => [d.dataset.y, $('.stand', d)])),
     top = view.getBoundingClientRect().top,
     high = Math.max(fit, 1.4);
+  const mine = $('.desk.picked', plane)?.dataset.y;
   let best = null;
   plane.style.transition = room.style.transition = 'none';
   plane.style.transform = camera;
@@ -394,11 +404,14 @@ function frameDesk(app, camera) {
       const r = s.getBoundingClientRect();
       return r.top < top && r.bottom > top - 70;
     });
-    if (!best || cut.length < best.cut.length) best = { scale, cut };
-    if (!floorPick || !best.cut.length || scale - 0.08 < Math.max(fit, 1)) break;
+    // Losing the chosen row is far worse than fading another one.
+    const cost = cut.length + (cut.some(([y]) => y === mine) ? 100 : 0);
+    if (!best || cost < best.cost) best = { scale, cut, cost };
+    const floor = best.cost < 100 ? Math.max(fit, 1) : Math.min(fit, 1);
+    if (!floorPick || !best.cost || scale - 0.08 < floor) break;
   }
   app.dataset.near = floorPick ? best.scale.toFixed(3) : '';
-  const away = best.cut.map(([y]) => y);
+  const away = best.cut.map(([y]) => y).filter((y) => y !== mine);
   for (const el of $$('.desk, .sign, .rug', plane)) el.classList.toggle('away', away.includes(el.dataset.y));
   [room.style.transform, plane.style.transform] = before;
   void plane.offsetWidth;
@@ -713,6 +726,7 @@ window.addEventListener(
   'keyup',
   (e) => {
     if (e.key !== 'Enter' && e.key !== 'Meta') return;
+    if (e.key === 'Enter') returnFrom = null;
     if (e.key === 'Enter' || e.key === 'Meta') floorHeld = false;
     if (floorArm && !floorArm.released) {
       floorArm.released = true;
@@ -721,7 +735,7 @@ window.addEventListener(
   },
   true
 );
-window.addEventListener('blur', () => ((floorHeld = false), (floorArm = null)));
+window.addEventListener('blur', () => ((floorHeld = false), (floorArm = null), (returnFrom = null)));
 function floorArmed() {
   if (!floorArm) return false;
   const { p, k } = floorDesk(floorArm.key),

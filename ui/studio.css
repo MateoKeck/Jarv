@@ -1743,6 +1743,9 @@ select option {
   align-items: center;
   gap: 0.57rem;
 }
+.sheetBody .choiceRow small {
+  display: block;
+}
 .sheetBody .choiceRow .chip {
   align-self: flex-start;
   margin-top: 0.16rem;

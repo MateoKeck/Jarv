@@ -141,9 +141,11 @@ function collectBrief() {
     mac
       ? sessions || flags.length
         ? sessions + ' running · ' + flags.length + ' to check'
-        : 'None running'
+        : resumable().length
+          ? 'None running · Start last time’s ' + resumable().length
+          : 'None running'
       : 'Unavailable · Mac only',
-    () => (goArea('station'), reveal('floor'))
+    () => (!sessions && !flags.length && resumable().length ? resumeDialog() : (goArea('station'), reveal('floor')))
   );
   for (const f of agentFacts(flags)) {
     const { p, k } = floorDesk(f.key);
