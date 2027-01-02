@@ -27,6 +27,7 @@ function viewingKey(now) {
 }
 function watchAgents() {
   if (!mac) return;
+  for (const s of sessionMap.values()) readScreen(s);
   const now = Date.now();
   // After the Mac wakes, every agent looks quiet. Give output a moment to resume.
   if (lastWatch && now - lastWatch > 30000) holdUntil = now + 15000;

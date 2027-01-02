@@ -270,6 +270,18 @@ Mateo chose #80 and my recommendation on every open question. PR #81 is closed, 
 - **Small wording:** "1 event left". Call prep doesn't count tickers before there is any data.
 - Creator, Markets, Memory and Settings needed nothing else. The remaining findings are getting small.
 
+## Round 29
+
+Ran the real Claude Code 2.1.358 and Codex 0.180.0 for the first time, on Linux, signed out, in an empty folder. A stand-in model on the same machine made them show real approval menus. No account or key was used.
+
+- **Alerts would have missed approvals.** While they wait for you, Claude Code blinks a dot and Codex blinks its window title. Jarv took that for output, so the agent read "Working" and never counted as one to check. Jarv now counts output only when something readable on the screen changes. Replayed from the recordings: before, "Working" forever. After, an alert in about ten seconds.
+- **The last line** in All sessions, on the floor and from Jarvis was often the app's own hints ("? for shortcuts"). It is now what the agent said, or its question.
+- **Codex's folder question** says "enter continue", which Jarv didn't recognize as a menu. It does now.
+- **If a menu is open when you paste,** Jarv says Return would answer the menu, instead of saying it can't see your text.
+- The recorded screens are in `tests/agent-screens.json`. Renew them when these apps change how they draw.
+- **Eighteenth independent review** of round 28: six small layout and wording findings, all fixed.
+- **Still untested:** signed-in sessions, edits, and both apps inside Jarv on a Mac.
+
 ## Builds
 
 Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
@@ -280,7 +292,7 @@ Each push to this pull request runs one Mac build. The repo is public, so these 
 
 ## Next
 
-1. Independent review of round 28.
+1. Independent review of round 29.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac

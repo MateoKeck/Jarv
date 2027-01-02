@@ -357,6 +357,15 @@ function screenText(s, max = 26) {
   }
   return lines.slice(-max).join('\n');
 }
+// Only the rows in view, so it stays cheap while many agents print.
+function screenRows(s) {
+  const buffer = s.term.buffer.active,
+    rows = [];
+  for (let i = buffer.baseY; i < buffer.baseY + s.term.rows; i++) rows.push(buffer.getLine(i)?.translateToString(true) || '');
+  return rows.join('\n');
+}
+// What an agent said, without the prompt box and hints it keeps at the bottom.
+const agentText = (s, max = 26) => (agents.includes(s.k) ? Floor.said(screenText(s, max)) : screenText(s, max));
 function copySelection(p, k) {
   const text = session(p, k)?.term.getSelection();
   if (!text) throw Error('Select text in the terminal first.');
@@ -874,13 +883,38 @@ function stopDialog(p, k, close = false) {
     true
   );
 }
+function printed(s) {
+  if (s.fed - (s.last || 0) >= 2700) s.burst = s.fed;
+  s.last = s.fed;
+}
+// While they wait for an approval, Claude Code blinks a dot and Codex blinks its window title.
+// Output counts only if something readable changed. Otherwise an agent that needs you would look
+// busy for as long as it waits.
+function readScreen(s) {
+  if (!s.unread || !agents.includes(s.k)) return;
+  s.unread = false;
+  s.looked = Date.now();
+  const words = Floor.words(screenRows(s));
+  if (words !== s.words) printed(s);
+  s.words = words;
+}
 function terminalEvent(e) {
   const s = [...sessionMap.values()].find((x) => x.id === e.id);
   if (!s) return;
   if (e.kind === 'bytes') {
-    if (Date.now() - (s.last || 0) >= 2700) s.burst = Date.now();
-    s.last = Date.now();
-    return new Promise((resolve) => s.term.write(toBytes(e.data), () => (armReturn(s), resolve(true))));
+    const data = toBytes(e.data);
+    s.fed = Date.now();
+    if (!agents.includes(s.k)) printed(s);
+    return new Promise((resolve) =>
+      s.term.write(data, () => {
+        const pasted = floorArm?.key === floorKey(s.p, s.k);
+        s.unread = true;
+        // Twice a second is enough for a label. A paste waiting for its text is checked at once.
+        if (pasted || Date.now() - (s.looked || 0) >= 500) readScreen(s);
+        if (pasted) armReturn();
+        resolve(true);
+      })
+    );
   }
   if (e.kind === 'exit') {
     s.live = false;
@@ -961,7 +995,7 @@ function agentReport(c = {}) {
     label: names[s.k],
     writer: s.writer,
     prompt: s.prompt,
-    line: c.scope === 'one' ? Floor.lastLine(screenText(s, 6), 90) : '',
+    line: c.scope === 'one' ? Floor.lastLine(agentText(s, 40), 90) : '',
   }));
   if (c.scope === 'all' && pid) {
     const here = rows.filter((s) => s.pid === pid);
@@ -988,7 +1022,7 @@ function runningText() {
 }
 // The last three lines that say something. An empty prompt or a box edge doesn't.
 const peekText = (s) =>
-  screenText(s)
+  agentText(s, 40)
     .split('\n')
     .map((v) => v.trim())
     .filter((v) => /[\p{L}\p{N}]/u.test(v))

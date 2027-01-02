@@ -2322,6 +2322,11 @@ body:not([data-scene='station'], [data-scene='command']) #agentNotices { top: au
 @media (max-width: 1180px) {
   body:not([data-scene='station'], [data-scene='command']) #agentNotices { bottom: calc(var(--inset) + 4rem); }
 }
+/* While the card waits, the last buttons on a page can scroll clear of it. */
+body.cardUp:not([data-scene='station'], [data-scene='command']) :is(#assistantSpace, #healthSpace, #marketSpace, #creatorSpace) { --card: calc(var(--inset) + 5.5rem); padding-bottom: var(--card); scroll-padding-bottom: var(--card); }
+@media (max-width: 1180px) {
+  body.cardUp:not([data-scene='station'], [data-scene='command']) :is(#assistantSpace, #healthSpace, #marketSpace, #creatorSpace) { --card: calc(var(--inset) + 9.5rem); }
+}
 body[data-scene='station'] #agentNotices.inRow { top: var(--rowTop); right: var(--rowRight); width: auto; max-width: 29rem; transform: translateY(-50%); }
 body[data-scene='station'] .inRow .agentCard { padding: 0.3rem 0.35rem 0.3rem 0.8rem; border-radius: 1rem; }
 body[data-scene='station'] .inRow .agentCard > div { display: flex; align-items: baseline; gap: 0.55rem; }

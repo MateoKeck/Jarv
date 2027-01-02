@@ -182,11 +182,13 @@ function makeFloor() {
     if (at < 0) return false;
     const choice = lines[at].replace(/^[\s│|]*[❯›>]\s*/, ''),
       below = lines.slice(at + 1),
-      keys = /enter to (?:confirm|select|continue|submit)/i;
+      keys = /enter (?:to )?(?:confirm|select|continue|submit)/i;
     if (!/^\d+[.)]/.test(choice)) return !!bare(choice) && below.some((v) => keys.test(v) && !own.includes(bare(v)));
     // "1. Yes" can be both your text and the menu's. Then the menu's other choices, above or below,
     // or the keys it names under them tell them apart.
-    const others = /^1[.)]/.test(choice) ? below : lines.filter((_, i) => i !== at),
+    // A list further up, past a blank line or a box edge, is the agent's own text.
+    const edge = lines.slice(0, at).findLastIndex((v) => !/[^\s│|─━╭╮╰╯]/.test(v)),
+      others = /^1[.)]/.test(choice) ? below : [...lines.slice(edge + 1, at), ...below],
       menu = others.some((v) => /^[\s│|]*\d+[.)]/.test(v) && !own.includes(bare(v))) ||
         below.some((v) => (/esc to cancel/i.test(v) || keys.test(v)) && !own.includes(bare(v)));
     if (own.startsWith(bare(choice).slice(0, 24)) && !menu) return false;
@@ -314,6 +316,28 @@ function makeFloor() {
     return { x: Math.round(layout.width / 2 - d.x), y: Math.max(0, layout.depth - front - d.y) };
   }
 
+  // Everything readable on a screen. Blinking dots, spinners and spacing don't count.
+  function words(screen) {
+    return String(screen).replace(/[\s●•⏺○◦◯·*∗✻✽✶✢✳\u2800-\u28ff]/g, '');
+  }
+  // Claude Code and Codex keep a prompt box and hints under what they said. This leaves them out.
+  // With a menu open, it ends at the question.
+  function said(screen) {
+    const lines = String(screen).split('\n'),
+      edge = /^[\s─━╌═]*$/,
+      mark = /^[\s│|]*[❯›>](?:\s|$)/,
+      extra = /^\s*(?:[✻✽✶✢✳∗·]\s+\S+ for \d.*|Worked for .*|ctrl\+\w to .*|[◐◓◑◒○●]\s\w+ · \/effort)$/i;
+    let end = lines.findLastIndex((v) => mark.test(v));
+    if (end < 0) return screen;
+    if (asking('', screen)) {
+      // A numbered menu starts at choice 1, wherever the marker is.
+      const first = lines.slice(0, end + 1).findLastIndex((v) => /^[\s│|]*(?:[❯›>]\s*)?1[.)]\s/.test(v));
+      if (first >= 0 && end - first < 16) end = first;
+    }
+    const kept = lines.slice(0, end).filter((v) => !edge.test(v) && !extra.test(v));
+    return kept.length ? kept.join('\n') : screen;
+  }
+
   // The newest line with words or numbers. Borders and spinners are skipped.
   function lastLine(text, max = 72) {
     const lines = String(text || '')
@@ -345,6 +369,6 @@ function makeFloor() {
 
   return {
     submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch, armed, echoed,
-    order, deskState, mode, plan, tally, focus, lastLine, simulated, since };
+    order, deskState, mode, plan, tally, focus, lastLine, words, said, asking, simulated, since };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeFloor;

@@ -355,6 +355,9 @@ test('Return is offered after a paste only while nothing has changed', () => {
     ['1. Yes\n2. No', 'Do you want to proceed?\n❯ 1. Yes\n  2. No\nEsc to cancel'],
     ['run the tests', 'run the tests\n❯ Yes\n  No\nEnter to confirm · Esc to cancel'],
   ]) assert.ok(!Floor.echoed(text, menu, '›'), menu);
+  // Your answer to a list the agent wrote earlier is not a menu.
+  const asked = '⏺ Would you like me to:\n  1. Fix the parser\n  2. Add tests first\n\n> ';
+  assert.ok(Floor.echoed('2. Add tests first', asked + '2. Add tests first', asked));
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/floor.js'), 'utf8');
   const paste = src.slice(src.indexOf('function floorPaste'), src.indexOf('// Moves focus to Press Return'));
   assert.doesNotMatch(paste, /api\(|\\r/);
@@ -423,4 +426,37 @@ test('every approval question in Codex’s public source is recognized', () => {
   ])
     for (const first of ['Yes, proceed', 'Yes, just this once', 'Yes, grant these permissions for this turn'])
       assert.ok(!Floor.echoed('run the tests', '› run the tests\n' + q + '\n› 1. ' + first + '\n  2. No, and tell Codex what to do differently', '›'), q);
+});
+
+// Real screens, so a change in how these apps draw shows up here when the recordings are renewed.
+const real = Object.fromEntries(Object.entries(require('./agent-screens.json').screens).map(([k, v]) => [k, v.join('\n')]));
+test('recorded menus of Claude Code and Codex are never answered by a pasted Return', () => {
+  for (const k of ['codexTrust', 'codexApproval', 'codexSignIn', 'claudeTheme', 'claudeTrust', 'claudeApproval', 'claudeQuestion'])
+    assert.ok(Floor.asking('', real[k]), k);
+  for (const k of ['codexHome', 'codexShort', 'codexDone', 'claudeHome', 'claudeShort', 'claudeTall', 'claudeDone'])
+    assert.ok(!Floor.asking('', real[k]), k);
+  // Codex ignores a paste on its menu. Claude Code puts it in a typed answer.
+  assert.ok(!Floor.echoed('yes', real.codexApprovalPaste, real.codexApproval));
+  assert.ok(!Floor.echoed('Blue', real.claudeQuestionPaste, real.claudeQuestion));
+  // On an approval, Claude Code moves to its prompt box. Return then sends the message, as the button says.
+  assert.ok(Floor.echoed('yes', real.claudeApprovalPaste, real.claudeApproval));
+  assert.ok(Floor.echoed('yes', real.codexShort, real.codexHome));
+  assert.ok(Floor.echoed('yes', real.claudeShort, real.claudeHome));
+  assert.ok(Floor.echoed('1. step\n'.repeat(30), real.claudeTall, real.claudeHome));
+});
+test('the last line is what the agent said, not its prompt box or hints', () => {
+  const last = (k) => Floor.lastLine(Floor.said(real[k]), 90);
+  assert.equal(last('claudeDone'), '● Done. All 12 tests pass.');
+  assert.equal(last('codexDone'), '• Done. All 12 tests pass.');
+  assert.equal(last('claudeApproval'), 'Do you want to proceed?');
+  assert.equal(last('claudeQuestion'), 'Which color?');
+  assert.equal(last('codexApproval'), '$ touch made-by-test.txt');
+  assert.equal(Floor.said('plain output\nwith no prompt'), 'plain output\nwith no prompt');
+});
+test('a blinking dot or spinner is not output, a new word or count is', () => {
+  const w = Floor.words;
+  assert.equal(w('● Creating a file'), w('  Creating a file'));
+  assert.equal(w('✻ Thinking'), w('✶ Thinking'));
+  assert.notEqual(w('✻ Thinking (3s)'), w('✻ Thinking (4s)'));
+  assert.notEqual(w('> y'), w('> ye'));
 });

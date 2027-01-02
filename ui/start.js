@@ -446,6 +446,8 @@ function register() {
     menu(btn, [...openItems(), null, ['Tile all terminals', () => arrange('grid'), 'grid']])
   );
   for (const b of $$('[data-layout]')) b.onclick = () => arrange(b.dataset.layout);
+  // Pages and messages leave room for the alert card while it shows.
+  new MutationObserver(() => document.body.classList.toggle('cardUp', !!$('#agentNotices').childElementCount)).observe($('#agentNotices'), { childList: true });
   for (const b of $$('[data-space]'))
     b.onclick = () => goArea(b.dataset.space, b.dataset.space === 'jarvis' ? 'command' : undefined);
   on('#targets', (btn) =>

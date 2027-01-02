@@ -73,7 +73,7 @@ function floorBubble(p, d) {
   }
   if (d.state === 'idle' || d.state === 'starting') return '';
   const s = session(p, d.k);
-  return s ? Floor.lastLine(screenText(s, 6), 64) : '';
+  return s ? Floor.lastLine(agentText(s, 40), 64) : '';
 }
 
 function floorView(p, el) {
@@ -843,7 +843,11 @@ function disarmReturn(box) {
     floorArm = null;
     // The text is there. It only came too late to offer Return.
     if (late) return;
-    const note = 'Jarv can’t see your text in the terminal. Open the terminal and check before you press Return.';
+    const { p, k } = floorDesk(floorPick),
+      s = p && session(p, k),
+      note = s && Floor.asking('', screenText(s, 125))
+        ? names[k] + ' is showing a menu, so Return would answer that. Open the terminal to choose.'
+        : 'Jarv can’t see your text in the terminal. Open the terminal and check before you press Return.';
     setIn($('.instructHelp', box), note);
     toast(note, 7000);
     return;
