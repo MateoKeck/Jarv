@@ -394,8 +394,13 @@ function niceTicks(lo, hi, count = 4) {
   return { ticks, digits: text.includes('e') ? 5 : (text.split('.')[1] || '').length };
 }
 function tickText(symbol, n, digits) {
-  if (Market.kind(symbol) === 'yield') return numberText(n, Math.max(2, digits)) + '%';
-  return '$' + numberText(n, digits);
+  // A true minus sign, like every move in the app, and never a "-0".
+  const text = (d) => {
+    const t = numberText(n, d);
+    return (/^-0(\.0+)?$/.test(t) ? t.slice(1) : t).replace(/^-/, '−');
+  };
+  if (Market.kind(symbol) === 'yield') return text(Math.max(2, digits)) + '%';
+  return '$' + text(digits);
 }
 // Use evenly spaced observations. The curve uses tenors as categorical labels.
 // extra.overlay: values aligned with labels, drawn dashed (a rebased benchmark or the prior curve).
@@ -678,12 +683,13 @@ function curvePage(root, state) {
     );
   else {
     // The prior curve (dashed) uses one shared earlier date, so the shift is like for like.
-    const starts = moves.map((m) => m?.start).filter(Boolean);
-    const prior = starts.sort(
-      (a, b) => starts.filter((d) => d === b).length - starts.filter((d) => d === a).length
-    )[0];
+    // The prior curve uses the most common start date. With no tenor able to reach back that
+    // far (one pasted day, or a long interval), there is no prior curve to draw.
+    const counts = new Map();
+    for (const m of moves) if (m?.start) counts.set(m.start, (counts.get(m.start) || 0) + 1);
+    const prior = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
     const before = Market.rates.map((s, i) =>
-      moves[i]?.start === prior ? tape[s].points.at(-(1 + marketHorizon))[1] : NaN
+      prior && moves[i]?.start === prior ? tape[s].points.at(-(1 + marketHorizon))[1] : NaN
     );
     pricePlot(
       chart,
@@ -753,7 +759,7 @@ function manageTickers() {
   const b = sheet(
     'Edit my watchlist',
     '<label class="field"><span>US stock and ETF symbols, one per line or separated by commas</span><textarea id="tickers" class="edit mono" rows="5" maxlength="500" spellcheck="false"></textarea></label>' +
-      '<div class="tickerPreview" aria-live="polite"><header><b></b><small></small></header><div class="chipRow"></div></div>' +
+      '<div class="tickerPreview"><header aria-live="polite"><b></b><small></small></header><div class="chipRow"></div></div>' +
       '<p class="subtext">Choose up to 32 symbols, including SPY as the benchmark. For crypto use BTC-USD, ETH-USD or SOL-USD. Treasury yields are always available under Yield curve.</p>',
     [
       cancel,
@@ -917,7 +923,7 @@ function marketSources() {
       '</small></b><span>Watchlist with readings</span></div><div><b>' +
       rates +
       '<small> of 10</small></b><span>Treasury maturities</span></div><div><b>' +
-      (newest ? marketDay(newest).replace(/, \d{4}$/, '') : noQuote()) +
+      (newest ? marketDay(newest).replace(', ' + new Date().getFullYear(), '') : noQuote()) +
       '</b><span>Newest reading</span></div></div>' +
       (held.length
         ? '<div class="chipRow sourceChips">' +

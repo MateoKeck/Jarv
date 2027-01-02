@@ -51,7 +51,7 @@ async function selectFeeds(parent) {
   // Each choice shows its newest saved date, so stale symbols are easy to pick.
   const saved = (s) => {
     const last = current.tape[s]?.points.at(-1)?.[0];
-    return last ? marketDay(last).replace(/, \d{4}$/, '') : 'No data';
+    return last ? marketDay(last).replace(', ' + new Date().getFullYear(), '') : 'No data';
   };
   const choices = (kind) =>
     '<div class="feedChecks">' +

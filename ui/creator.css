@@ -1973,9 +1973,9 @@ em.chip-draft {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, #ffcfb1, #d7aaf8);
-  animation: busy 1.4s var(--enter) infinite;
+  animation: creatorBusy 1.4s var(--enter) infinite;
 }
-@keyframes busy {
+@keyframes creatorBusy {
   from {
     transform: translateX(-100%);
   }

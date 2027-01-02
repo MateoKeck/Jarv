@@ -167,7 +167,9 @@ function notCompared(state, ranked) {
           ? 'one reading'
           : spy && p.via !== spy.via
             ? 'other source (' + p.via + ')'
-            : 'as of ' + marketDay(p.end);
+            : spy && p.end === spy.end && p.start !== spy.start
+              ? 'starts ' + marketDay(p.start) + ', SPY ' + marketDay(spy.start)
+              : 'as of ' + marketDay(p.end);
       return [s, why];
     });
 }

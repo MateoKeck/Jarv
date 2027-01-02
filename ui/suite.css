@@ -1453,6 +1453,15 @@ h3 + .text-small {
 .chartlabels {
   margin-top: 0.2rem;
 }
+.chartlabels.atBars {
+  position: relative;
+  height: 1.3em;
+}
+.chartlabels.atBars span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
 .statsFoot {
   margin-top: 1.2rem;
   padding-top: 0.83rem;

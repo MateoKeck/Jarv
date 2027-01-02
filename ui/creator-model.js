@@ -179,14 +179,17 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists, Reels }
     const word = { [key(now)]: 'Today', [key(now, 1)]: 'Tomorrow', [key(now, -1)]: 'Yesterday' }[day] || '';
     const gap = Math.abs(at - now),
       min = Math.round(gap / 60000),
-      hours = Math.round(gap / 3600000),
-      days = Math.round(gap / 86400000);
+      hours = Math.round(gap / 3600000);
+    // With a day word the distance stays in hours ("Tomorrow · in 37 h"); further out it
+    // counts calendar days, so it never contradicts the day word. UTC keys keep DST out.
+    const utc = (k) => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10));
+    const days = Math.abs(Math.round((utc(day) - utc(key(now))) / 86400000));
     const size =
       min < 1
         ? ''
         : min < 60
           ? min + ' min'
-          : hours < 24
+          : word || hours < 24
             ? hours + ' h'
             : days + (days === 1 ? ' day' : ' days');
     return { day: word, rel: !size ? 'now' : at > now ? 'in ' + size : size + ' ago' };

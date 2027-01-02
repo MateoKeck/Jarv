@@ -473,7 +473,10 @@ function trend(box, history) {
     $('.nowval strong', box).textContent = has ? measurement(k, v) : 'No data';
     $('.nowval small', box).textContent = has ? (k === 'workouts' ? sessionWord(v) : unit(k)) : '';
     // Share of today's target, so the headline number carries its context.
-    $('.nowNote', box).textContent = has && target ? Math.round((100 * v) / target) + '% of target' : '';
+    // Never round a miss up to 100%.
+    const share = has && target ? Math.round((100 * v) / target) : 0;
+    $('.nowNote', box).textContent =
+      has && target ? (v < target ? Math.min(share, 99) : share) + '% of target' : '';
     $('.nowNote', box).classList.toggle('met', has && !!target && v >= target);
     $('.origin', box).textContent = displayDay(dates[i]) + ' · ' + (rows[i]?.source || 'No data');
   };
@@ -572,7 +575,7 @@ function trend(box, history) {
       ? '<span class="refLabel avg" style="top:' +
         pct(average) +
         '">Avg ' +
-        (k === 'workouts' ? average.toFixed(1) : measurement(k, average, true)) +
+        measurement(k, average, true) +
         '</span>'
       : '');
   plot.innerHTML =
@@ -607,11 +610,16 @@ function trend(box, history) {
     m.color +
     '" stroke="#181e24" stroke-width="2"/></svg>' +
     refs +
-    '</div><div class="chartlabels">' +
+    '</div><div class="chartlabels' +
+    (bars && period === 7 ? ' atBars' : '') +
+    '">' +
     [0, 1, 2, 3, 4, 5, 6]
       .map(
         (n) =>
-          '<span>' +
+          // Under the week's wide bars, each day sits centred on its own column.
+          (bars && period === 7
+            ? '<span style="left:' + ((100 * x(Math.round((n * (period - 1)) / 6))) / 600).toFixed(2) + '%">'
+            : '<span>') +
           displayDay(
             dates[Math.round((n * (period - 1)) / 6)],
             period === 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' }
@@ -683,7 +691,15 @@ function recordTable(hist, example) {
       [7, 30, 90]
         .map(
           (n) =>
-            '<button data-rn="' + n + '" class="' + (period === n ? 'chosen' : '') + '">' + n + 'd</button>'
+            '<button data-rn="' +
+            n +
+            '" aria-pressed="' +
+            (period === n) +
+            '" class="' +
+            (period === n ? 'chosen' : '') +
+            '">' +
+            n +
+            'd</button>'
         )
         .join('') +
       '</div></div>' +

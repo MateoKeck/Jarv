@@ -101,7 +101,8 @@ function postPreview(p) {
     '</span></span>';
   const caption = '<p class="phoneCaption"></p>';
   host.className = 'phone ' + k + (feed ? ' feed' : ' full');
-  host.setAttribute('aria-label', 'Approximate ' + Creator.brand[k] + ' preview');
+  // A picture of the post; its figcaption already says it is an approximate preview.
+  host.setAttribute('aria-hidden', 'true');
   host.innerHTML = feed
     ? '<div class="phoneScreen"><header class="feedHead">' +
       avatar +

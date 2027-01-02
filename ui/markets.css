@@ -41,7 +41,6 @@ body[data-scene='markets'] {
 .instrumentHeading,
 .instrumentPrice,
 .plotAxis,
-.plotRange,
 .returnWindow {
   display: flex;
   align-items: center;
@@ -120,7 +119,6 @@ body[data-scene='markets'] {
 .instrumentPrice span,
 .pricePlot output,
 .symbolHead span,
-.plotRange,
 .snapshotDate,
 .disclosures {
   font-size: 0.91rem;
@@ -222,11 +220,6 @@ body[data-scene='markets'] {
   font-size: var(--t-sm);
   color: #bfd0db;
   margin-right: var(--gutter);
-}
-.plotRange {
-  border-top: 1px solid #93e4ee28;
-  padding-top: 0.65rem;
-  margin-top: 0.3rem;
 }
 .pricePlot + .helptext {
   margin: 0.8rem 0 0.2rem;
@@ -1082,7 +1075,8 @@ body[data-scene='markets'] {
   font-style: normal;
   font-weight: 700;
 }
-.sheetBody .island h3 .ico {
+/* Market data dialog only; other apps' dialogs keep their own island icons. */
+.sheetBody:has(.deskStatus) .island h3 .ico {
   width: 1rem;
   height: 1rem;
   color: var(--app);

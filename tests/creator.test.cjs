@@ -188,11 +188,26 @@ test('the brief recovers missed post reminders without reading out the draft', (
 test('plan times read as a day word and a short distance in local time', () => {
   const now = C.time('2027-01-02', '03:50');
   assert.deepEqual(C.when(C.time('2027-01-02', '18:30'), now), { day: 'Today', rel: 'in 15 h' });
-  assert.deepEqual(C.when(C.time('2027-01-03', '09:15'), now), { day: 'Tomorrow', rel: 'in 1 day' });
+  assert.deepEqual(C.when(C.time('2027-01-03', '09:15'), now), { day: 'Tomorrow', rel: 'in 29 h' });
   assert.deepEqual(C.when(C.time('2027-01-01', '20:00'), now), { day: 'Yesterday', rel: '8 h ago' });
-  assert.deepEqual(C.when(C.time('2026-12-28', '23:10'), now), { day: '', rel: '4 days ago' });
+  assert.deepEqual(C.when(C.time('2026-12-28', '23:10'), now), { day: '', rel: '5 days ago' });
   assert.deepEqual(C.when(now + 25 * 60000, now), { day: 'Today', rel: 'in 25 min' });
   assert.deepEqual(C.when(now + 20000, now), { day: 'Today', rel: 'now' });
-  // A day word follows the calendar, not 24-hour windows.
+  // A day word follows the calendar, not 24-hour windows, and its distance never contradicts it.
   assert.equal(C.when(C.time('2027-01-03', '00:05'), C.time('2027-01-02', '23:55')).day, 'Tomorrow');
+  const morning = C.time('2027-01-02', '08:00');
+  assert.deepEqual(C.when(C.time('2027-01-03', '21:00'), morning), { day: 'Tomorrow', rel: 'in 37 h' });
+  assert.deepEqual(C.when(C.time('2027-01-02', '23:50'), C.time('2027-01-02', '00:10')), {
+    day: 'Today',
+    rel: 'in 24 h',
+  });
+  assert.deepEqual(C.when(C.time('2027-01-01', '07:00'), C.time('2027-01-02', '20:00')), {
+    day: 'Yesterday',
+    rel: '37 h ago',
+  });
+  // Beyond yesterday and tomorrow, whole calendar days.
+  assert.deepEqual(C.when(C.time('2027-01-05', '01:00'), C.time('2027-01-02', '23:00')), {
+    day: '',
+    rel: 'in 3 days',
+  });
 });

@@ -169,7 +169,10 @@ function buildFloor(el) {
       floorSelect('');
     }
   });
-  new ResizeObserver(() => fitRoom(app)).observe(view);
+  new ResizeObserver(() => {
+    fitRoom(app);
+    compactInspector(app);
+  }).observe(view);
 }
 function buildPlane(plane, layout) {
   plane.style.width = layout.width + 'px';
@@ -452,9 +455,15 @@ function fitRoom(app) {
   }
   // The boss figure and the mug beside him must not cover a front-row tag. Nudge the floor right,
   // or up when there is no room to the right.
-  const parts = [...$$('.bossMe i', app), ...$$('.bossDesk .mug', app)]
+  // Measure him at rest: after a desk is closed he may still be sliding back into frame.
+  // While a desk is open he is out of frame and covers nothing.
+  const resting = !app.classList.contains('inspecting'),
+    slide = getComputedStyle($('.boss', app)).transform,
+    dy = resting && slide && slide !== 'none' ? new DOMMatrixReadOnly(slide).m42 : 0;
+  const parts = (resting ? [...$$('.bossMe i', app), ...$$('.bossDesk .mug', app)] : [])
     .map((e) => e.getBoundingClientRect())
-    .filter((r) => r.width && r.height);
+    .filter((r) => r.width && r.height)
+    .map((r) => ({ left: r.left, right: r.right, top: r.top - dy, bottom: r.bottom - dy }));
   // A nudge can change which tag is nearest, so check again after each move.
   for (let pass = 0; pass < 3 && parts.length && tags.length; pass++) {
     room.style.bottom = bottom + 'px';
@@ -592,6 +601,12 @@ function floorOpen(key) {
   reveal(k);
 }
 
+// Short panels move Press Return up beside Paste so both steps stay in view. Checked when
+// the floor resizes and when a desk opens, not on every tick.
+function compactInspector(app) {
+  const box = $('.inspector', app);
+  if (box) box.classList.toggle('compact', box.clientHeight < 560);
+}
 function drawInspector(app) {
   const box = $('.inspector', app);
   const { p, k } = floorPick ? floorDesk(floorPick) : {};
@@ -609,6 +624,7 @@ function drawInspector(app) {
     box.dataset.live = '';
     box.innerHTML = inspectorMarkup(p, k);
     bindInspector(box, p, k);
+    compactInspector(app);
     box.dataset.follow = '1';
     box.dataset.opened = String(Date.now());
     // Any scroll counts, including the scrollbar and drag-selecting: at the end, follow
@@ -636,8 +652,7 @@ function drawInspector(app) {
   const waiting = !!(s?.live && s.pasted);
   $('.returnRow', box)?.classList.toggle('pending', waiting);
   $('.pressReturn', box)?.setAttribute('aria-describedby', waiting ? 'returnWait' : 'returnIdle');
-  // Short panels move Press Return up beside Paste so both steps stay in view.
-  box.classList.toggle('compact', box.clientHeight < 560);
+
   setIn(
     $('.inspLabel', box),
     (mac ? '' : 'Sample · ') + (need && need.need === 'pasted' ? need.label : d.label)
