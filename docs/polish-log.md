@@ -137,6 +137,14 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 - **Fifth independent review**, of rounds 13 and 14. Seven findings, all fixed: a focus timer ending moved your cursor while you wrote in the journal, pausing in the last second lost the session, typing in the journal changed the Focus time figure, and a corrected health total went back when you changed the date. In the web preview, backups from the main version were refused, and timers in two tabs could pause saving or lose minutes.
 - **Compared with #81 again.** It has changed a lot. Its Creator editor is now better than this one. See `Compare-80-81.md`.
 
+## Round 16
+
+- **Phone preview in the Creator editor:** the cover, your name and the caption as someone scrolling would first see them, beside the caption as you type. "Show all" opens the rest. It follows photo edits, the first clip and its framing. It's a plain phone, marked approximate.
+- **Instagram limits:** a note appears when a caption goes over 2,200 characters or uses more than 5 hashtags. Instagram cut the limit from 30 to 5 in December 2025.
+- **Sixth independent review**, of round 15. Ten findings, all reproduced and fixed. The most serious: a study plan with an exam name over 200 characters saved a goal that Jarv then refused to load, so everything opened read-only. Changing only a plan's date also lost its topics. Now the dialog opens with the current plan filled in.
+- **Keys and terminals:** holding Escape to close a dialog no longer carries on into the terminal, where it can interrupt an agent. Opening the sidebar over a terminal in a narrow window takes the keyboard off it.
+- **More ways to ask:** "study plan for CFA" and "make a CFA study plan".
+
 ## For Mateo to decide
 
 - A Mac asleep through a focus session still gets credit for it, because the timer runs on the clock. Keep that?
@@ -149,9 +157,8 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 
 ## Next
 
-1. A phone preview in the Creator editor, written separately for this branch.
-2. Independent review of round 15.
-3. Full regression pass and final screenshots.
+1. Independent review of round 16.
+2. Full regression pass and final screenshots.
 
 ## Needs a real Mac
 

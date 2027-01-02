@@ -718,9 +718,12 @@ function floorPaste(p, k, area) {
 let floorHeld = false;
 // Where the Return now held down was first pressed. Terminals ignore repeats from elsewhere.
 let returnFrom = null;
+// The same for Escape, which interrupts an agent.
+let escapeFrom = null;
 window.addEventListener(
   'keydown',
   (e) => {
+    if (e.key === 'Escape' && !e.repeat) escapeFrom = e.target;
     if (e.key !== 'Enter') return;
     floorHeld = true;
     if (!e.repeat) returnFrom = e.target;
@@ -730,6 +733,7 @@ window.addEventListener(
 window.addEventListener(
   'keyup',
   (e) => {
+    if (e.key === 'Escape') escapeFrom = null;
     if (e.key !== 'Enter' && e.key !== 'Meta') return;
     if (e.key === 'Enter') returnFrom = null;
     if (e.key === 'Enter' || e.key === 'Meta') floorHeld = false;
@@ -740,7 +744,7 @@ window.addEventListener(
   },
   true
 );
-window.addEventListener('blur', () => ((floorHeld = false), (floorArm = null), (returnFrom = null)));
+window.addEventListener('blur', () => ((floorHeld = false), (floorArm = null), (returnFrom = null), (escapeFrom = null)));
 function floorArmed() {
   if (!floorArm) return false;
   const { p, k } = floorDesk(floorArm.key),

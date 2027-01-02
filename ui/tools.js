@@ -292,6 +292,8 @@ function formatLeft(seconds) {
   return two(Math.floor(seconds / 60)) + ':' + two(seconds % 60);
 }
 function initTimer(minutes = S.duration) {
+  // A session that has just run out still counts.
+  if (timerEnd && Date.now() >= timerEnd) tick();
   S.duration = minutes;
   remaining = minutes * 60;
   timerEnd = 0;

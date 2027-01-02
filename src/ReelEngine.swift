@@ -118,7 +118,7 @@ final class ReelEngine: NSObject, NSWindowDelegate {
             let id = UUID().uuidString
             pending[id] = file
             let generator = AVAssetImageGenerator(asset: asset)
-            generator.maximumSize = CGSize(width: 220, height: 220)
+            generator.maximumSize = CGSize(width: 640, height: 640)
             generator.appliesPreferredTrackTransform = true
             var thumb = ""
             if let frame = try? await generator.image(at: range.start),

@@ -550,5 +550,73 @@
 
 .composeGrid .studioPanel > .deskBar { margin-top: 0.7rem; }
 .composeGrid .studioPanel > .subtext { margin-top: 0.8rem; }
+.composeGrid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) 17.5rem; }
+.previewPanel { display: grid; gap: 0.2rem; justify-items: center; text-align: center; }
+#capWarn { margin: 0 0 0.6rem; }
+.phone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 14rem);
+  aspect-ratio: 9 / 17.5;
+  overflow: hidden;
+  color: #fff;
+  text-align: left;
+  background: #0b0a10;
+  border: 0.35rem solid #05040a;
+  border-radius: 1.9rem;
+  box-shadow: 0 0 0 1px #ffffff2b, 0 1.2rem 2.4rem #0006;
+}
+.phoneMedia {
+  display: grid;
+  place-content: center;
+  place-items: center;
+  gap: 0.5rem;
+  color: #d9cde4;
+  background: linear-gradient(170deg, #3b2a49, #1c1626 75%);
+}
+.phoneMedia small { max-width: 8rem; text-align: center; }
+.phoneMedia img { width: 100%; height: 100%; object-fit: cover; }
+.phone.fit .phoneMedia img, .phone.photo .phoneMedia img { object-fit: contain; }
+.phone.reel .phoneMedia, .phone.reel .phoneMedia img { position: absolute; inset: 0; }
+.phone.photo .phoneMedia { position: relative; flex: none; height: 62%; margin-top: 2.4rem; overflow: hidden; }
+.phone.photo .phoneMedia img { position: absolute; inset: 0; background: #0b0a10; }
+.phoneButtons { position: absolute; right: 0.6rem; bottom: 5.5rem; display: grid; gap: 0.7rem; }
+.phoneButtons i { width: 1.35rem; height: 1.35rem; border-radius: 50%; background: #ffffff38; }
+.phoneText {
+  position: relative;
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.7rem 0.8rem 0.9rem;
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: left;
+  border-radius: 0 0 1.5rem 1.5rem;
+}
+.phone .phoneText:disabled { opacity: 1; cursor: default; }
+.phoneText b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phoneText span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.phoneText small { color: #ffffffb8; }
+.phone.reel .phoneText { margin-top: auto; padding: 2.5rem 2.6rem 0.9rem 0.8rem; background: linear-gradient(#0000, #000000c4 45%); }
+.phone.open .phoneText span { display: block; max-height: 14rem; overflow: auto; }
+.phone.photo.open .phoneMedia { height: 30%; }
+@media (max-width: 1180px) {
+  .composeGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .previewPanel { grid-column: 1; }
+  .composeGrid > :nth-child(2) { grid-row: span 2; }
+}
+@media (max-width: 810px) {
+  .composeGrid { grid-template-columns: minmax(0, 1fr); }
+  .composeGrid > :nth-child(2) { grid-row: auto; }
+}
 .composeGrid #filmTime { margin: 0.35rem 0 0 -0.6rem; }
 .composeGrid .studioPanel > .field { display: block; margin: 1rem 0 0; }

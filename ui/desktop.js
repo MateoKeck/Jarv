@@ -619,6 +619,8 @@ function toggleSidebar() {
     save();
     if (S.fold && $('#side').contains(document.activeElement)) document.activeElement.blur();
   }
+  // The drawer covers the windows, so the keyboard leaves them too.
+  if (document.body.classList.contains('drawer')) document.activeElement?.blur();
   settleFocus();
 }
 function switchWorkspace(id) {

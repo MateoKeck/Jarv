@@ -1020,7 +1020,7 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
         if (c.body === 'left') answer(timerEnd ? left + ' left on the focus timer.' : 'The focus timer isn’t running.');
         else if (c.body === 'pause') {
           if (timerEnd) toggleTimer();
-          answer('Focus timer paused at ' + formatLeft(remaining) + '.');
+          answer(remaining ? 'Focus timer paused at ' + formatLeft(remaining) + '.' : 'That focus session has finished.');
         } else {
           if (!timerEnd) toggleTimer();
           answer('Focus timer running. ' + formatLeft(remaining) + ' left.');

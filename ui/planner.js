@@ -289,7 +289,13 @@ function goalDialog(type, item = null, initial = '') {
     200,
     (v) => {
       examplePlan = null;
-      if (item) item.title = v;
+      if (item) {
+        // A study plan's tasks carry the goal's name. Keep them together.
+        if (!habit)
+          for (const [t] of allTasks())
+            if (isStudyTask(t, item) && t.title.length - item.title.length + v.length <= 500) t.title = v + t.title.slice(item.title.length);
+        item.title = v;
+      }
       else
         S.plan[type + 's'].push(
           habit ? { id: uid(), title: v, days: [], start: dayKey() } : { id: uid(), title: v, done: false }
@@ -302,6 +308,9 @@ function goalDialog(type, item = null, initial = '') {
 // Weekly study tasks up to an exam. They are ordinary planner tasks under one goal.
 // Making a new plan for the same goal replaces only this plan's open tasks that are still to come.
 const studyTask = (name, r) => name + ': ' + r.topic + ', ' + r.hours + ' h';
+// Only tasks with the exact wording this dialog writes, for the same goal.
+const isStudyTask = (t, g) =>
+  t.goal === g.id && (t.title === g.title + ' exam' || (t.title.startsWith(g.title + ': ') && /, \d+(?:\.5)? h$/.test(t.title)));
 function studyDialog(goal = null, name = '') {
   const today = dayKey(),
     body = sheet(
@@ -320,15 +329,46 @@ function studyDialog(goal = null, name = '') {
   const get = (id) => $('#' + id, body);
   function target() {
     const title = get('examName').value.trim();
-    return goal || S.plan.goals.find((g) => !g.done && g.title.toLowerCase() === title.toLowerCase());
+    if (goal) return goal;
+    const same = S.plan.goals.filter((g) => !g.done && g.title.toLowerCase() === title.toLowerCase());
+    // Two goals can share a name. The one with a plan is the one meant.
+    return same.find((g) => ahead(g).length) || same[0];
   }
-  // Only tasks with the exact wording this dialog writes, for the same goal.
-  const ahead = (g) =>
-    g ? S.plan.tasks.filter((t) => !t.done && t.goal === g.id && t.due >= today && !t.time && (t.title === g.title + ' exam' || (t.title.startsWith(g.title + ': ') && /, \d+(?:\.5)? h$/.test(t.title)))) : [];
+  // Includes plan tasks moved to a workspace.
+  const ahead = (g) => (g ? allTasks().map(([t]) => t).filter((t) => !t.done && t.due >= today && !t.time && isStudyTask(t, g)) : []);
+  // Start from the plan being replaced, so its topics and hours aren't lost.
+  function prefill() {
+    const g = target(),
+      old = ahead(g);
+    if (!old.length || get('examTopics').value || get('examDate').value) return;
+    const topics = new Map(),
+      weeks = {};
+    let review = 0;
+    for (const t of old) {
+      if (t.title === g.title + ' exam') {
+        if (t.due > today) get('examDate').value = t.due;
+        continue;
+      }
+      const [, topic, h] = t.title.slice(g.title.length + 2).match(/^(.*), (\d+(?:\.5)?) h$/) || [];
+      if (!topic) continue;
+      weeks[t.due] = (weeks[t.due] || 0) + Number(h);
+      if (topic === 'Review and practice questions') review++;
+      else topics.set(topic, (topics.get(topic) || 0) + Number(h));
+    }
+    const most = Math.max(...topics.values(), 1),
+      scale = most > 999 ? 999 / most : 1;
+    if (topics.size > 1 || !topics.has('Study'))
+      get('examTopics').value = [...topics].map(([name, h]) => name + ': ' + Math.max(0.1, Math.round(h * scale * 10) / 10)).join('\n');
+    get('examReview').value = Math.min(12, review);
+    // The first and last weeks can be short.
+    if (Object.keys(weeks).length > 2) get('examHours').value = clamp(Math.max(...Object.values(weeks)), 1, 80);
+  }
   function read() {
     const title = get('examName').value.trim(),
       exam = get('examDate').value;
     if (!title) throw Error('Name the exam.');
+    // Text filled in from a request isn't held to the field's limit, and a longer goal can't be loaded again.
+    if (!target() && title.length > 100) throw Error('Keep the exam name to 100 characters.');
     if (!isDay(exam) || !get('examDate').validity.valid) throw Error('Choose an exam date in the next two years.');
     if (!get('examHours').validity.valid) throw Error('Enter 1 to 80 hours a week.');
     if (!get('examReview').validity.valid) throw Error('Enter 0 to 12 review weeks.');
@@ -368,7 +408,7 @@ function studyDialog(goal = null, name = '') {
       g = { id: uid(), title: get('examName').value.trim(), done: false };
       S.plan.goals.push(g);
     }
-    S.plan.tasks = S.plan.tasks.filter((t) => !old.has(t));
+    for (const owner of [S.plan, ...S.projects]) owner.tasks = owner.tasks.filter((t) => !old.has(t));
     S.plan.tasks.push(...plan.rows.map((r) => planTask(studyTask(g.title, r), r.due, '', g.id)));
     S.plan.tasks.push(planTask(g.title + ' exam', exam, '', g.id));
     hideSheet();
@@ -378,7 +418,9 @@ function studyDialog(goal = null, name = '') {
     showPlanner();
     toast('Study plan saved. ' + plan.rows.length + ' tasks, up to ' + displayDay(exam) + '.', 6000);
   }
+  get('examName').addEventListener('change', () => (prefill(), draw()));
   body.addEventListener('input', draw);
+  prefill();
   draw();
   return body;
 }

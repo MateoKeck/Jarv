@@ -51,7 +51,7 @@ function previewURL(file) {
     v.onerror = () => finish(null);
     v.onloadeddata = () => {
       if (!Number.isFinite(v.duration) || !v.videoWidth || v.duration < 0.1) return finish(null);
-      const ratio = 220 / Math.max(v.videoWidth, v.videoHeight);
+      const ratio = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
       const cv = make('canvas', {
         width: Math.round(v.videoWidth * ratio),
         height: Math.round(v.videoHeight * ratio),
@@ -145,7 +145,10 @@ function applyCuts(p, recipe, undo = true) {
   else cutUndo.delete(p);
   p.reel = next;
   save();
-  if (studio.post === p && S.area === 'creator' && $('#projectMedia')) reelTimeline($('#projectMedia'), p);
+  if (studio.post === p && S.area === 'creator' && $('#projectMedia')) {
+    reelTimeline($('#projectMedia'), p);
+    studio.redraw?.();
+  }
 }
 function reelTimeline(host, p) {
   const r = p.reel,

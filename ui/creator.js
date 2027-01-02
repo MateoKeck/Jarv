@@ -288,6 +288,7 @@ function postEditor(root, p) {
     '<label class="field"><span>' +
     Creator.brand[k] +
     ' caption</span><textarea class="edit" rows="6" maxlength="3500" id="postCaption" placeholder="In your own words…"></textarea></label>' +
+    '<p class="warn" id="capWarn" role="status" hidden></p>' +
     '<div class="deskBar"><div class="buttonrow"><button class="secondary" id="draftCaption">Work on caption</button><button class="mutelink" id="copyCaption">Copy caption</button></div><span id="capLength"></span></div>' +
     '<div class="planInfo"><strong>' +
     planStatus(c) +
@@ -299,7 +300,8 @@ function postEditor(root, p) {
         '</button><button class="secondary" id="markPost">Mark posted</button>') +
     '<button class="secondary" id="postHandoff">Publishing &amp; reminders</button></div></div><p class="subtext">Planning sets a reminder. Publish in ' +
     Creator.brand[k] +
-    ' yourself, then mark it here.</p></section></div>' +
+    ' yourself, then mark it here.</p></section>' +
+    '<section class="studioPanel previewPanel" aria-label="Post preview"><div class="phone"></div><p class="subtext">Approximate. Each app cuts captions its own way.</p></section></div>' +
     '<p class="subtext">Text saves on this device. To collaborate, copy the brief and choose where to paste it.</p>';
   on('#postBack', () => compose(), root);
   if (p.kind === 'reel') reelTimeline($('#projectMedia', root), p);
@@ -324,7 +326,19 @@ function postEditor(root, p) {
       ),
     root
   );
-  const count = () => setText('#capLength', Array.from(c.caption).length + ' characters');
+  let captionOpen = false;
+  const count = () => {
+    setText('#capLength', Array.from(c.caption).length + ' characters');
+    const warn = $('#capWarn', root),
+      text = Creator.captionLimits(k, c.caption).join(' ');
+    if (warn.textContent !== text) warn.textContent = text;
+    warn.hidden = !text;
+    drawPreview($('.phone', root), p, k, captionOpen, () => {
+      captionOpen = !captionOpen;
+      count();
+      $('.phoneText', root)?.focus({ preventScroll: true });
+    });
+  };
   function bind(id, obj, name) {
     const input = $(id, root);
     input.value = obj[name];
@@ -338,6 +352,7 @@ function postEditor(root, p) {
   bind('#storyText', p, 'idea');
   bind('#postCaption', c, 'caption');
   count();
+  studio.redraw = count;
   on('#draftCaption', () => captionEditor(p, k, $('#postCaption', root)), root);
   on('#filmTime', () => suggestTime((p.kind === 'reel' ? 'Film ' : 'Shoot ') + Creator.label(p), 30), root);
   on(
@@ -390,6 +405,40 @@ function postEditor(root, p) {
       ),
     root
   );
+}
+// A plain phone with the cover, your name and the caption as a viewer first meets them.
+function drawPreview(phone, p, k, open, toggle) {
+  const caption = p[k].caption.trim(),
+    poster = projectPoster(p),
+    // Keep the same picture while you type, so it never flickers.
+    old = $('.phoneMedia img', phone),
+    img = poster && old?.getAttribute('src') === poster ? old : poster && make('img', { src: poster, alt: 'Cover' });
+  phone.className = 'phone ' + p.kind + (p.reel?.mode === 'fit' ? ' fit' : '') + (open ? ' open' : '');
+  phone.innerHTML =
+    '<div class="phoneMedia">' +
+    (poster ? '' : ico('creator') + '<small>' + (p.kind === 'reel' ? 'Add videos' : 'Choose a photo') + ' to see the cover</small>') +
+    '</div>' +
+    (p.kind === 'reel' ? '<div class="phoneButtons" aria-hidden="true"><i></i><i></i><i></i></div>' : '') +
+    '<button class="phoneText" aria-expanded="' +
+    open +
+    '"><b>' +
+    esc(S.name) +
+    '</b><span>' +
+    (esc(caption) || 'Your caption appears here.') +
+    '</span><small>' +
+    (open ? 'Show less' : 'Show all') +
+    '</small></button>';
+  if (img) {
+    $('.phoneMedia', phone).append(img);
+    // Match the sideways framing of the first cut.
+    img.style.objectPosition = (p.reel?.clips[0]?.pos ?? 50) + '% 50%';
+  }
+  const text = $('.phoneText', phone),
+    words = $('span', text);
+  text.onclick = toggle;
+  // Offer the rest only when some of it is hidden.
+  $('small', text).hidden = !open && words.scrollHeight <= words.clientHeight + 1;
+  text.disabled = $('small', text).hidden;
 }
 function captionEditor(project, platform, source) {
   const channel = project[platform],

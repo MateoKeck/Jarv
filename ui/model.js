@@ -56,7 +56,7 @@ function studyTopics(text) {
 // A short first or last week gets its share. Returns one entry per week and topic.
 function studyPlan({ today, exam, hours, review = 0, topics = [] }) {
   const weeks = [];
-  for (let day = today; day < exam && weeks.length < 105; day = shiftDay(day, 1)) {
+  for (let day = today; day < exam && weeks.length < 106; day = shiftDay(day, 1)) {
     const end = weekDays(day)[6],
       last = weeks.at(-1);
     if (last?.end === end) last.days++;
@@ -905,8 +905,11 @@ function parseCommand(text, today = dayKey()) {
     const tenor = { two: '2', ten: '10', thirty: '30' }[m[1].toLowerCase()] || m[1];
     return action('market', 'US' + tenor + 'Y');
   }
-  if ((m = t.match(say('(?:(?:make|build|create|set up|start) (?:me )?(?:a |my )?|new )study (?:plan|schedule)(?: for (?:my |the )?(.+?))?'))))
-    return action('study', (m[1] || '').replace(/ (?:exam|test)$/i, ''));
+  if (
+    (m = t.match(say('(?:(?:(?:make|build|create|set up|start) (?:me )?(?:a |my )?|new )study (?:plan|schedule)(?: for (?:my |the )?(.+?))?|study (?:plan|schedule) for (?:my |the )?(.+?))'))) ||
+    (m = t.match(say('(?:make|build|create|set up) (?:me )?(?:a |my )(.{2,60}?) study (?:plan|schedule)')))
+  )
+    return action('study', (m[1] || m[2] || '').replace(/ (?:exam|test)$/i, ''));
   if (
     (m = t.match(
       /^(?:plan (?:a |my )?|find time (?:to |for (?:a |my )?))(?:(\d{1,3})[- ]min(?:ute)?s? )?(focus(?: block)?|workout|work out|walk|exercise|run|film|study)(?: (?:on )?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday))?[.!?]?$/i

@@ -520,9 +520,14 @@ test('a study plan spreads whole half hours over the weeks before an exam', () =
   const tight = m.studyPlan({ today: '2027-01-02', exam: '2027-01-03', hours: 3.5, topics });
   assert.equal(tight.hours, 0.5);
   assert.equal(tight.missing.length, 2);
+  // The furthest date the dialog allows keeps its whole last week.
+  const far = m.studyPlan({ today: '2027-01-02', exam: '2028-12-30', hours: 10 });
+  assert.equal(far.rows.at(-1).due, '2028-12-29');
 });
 test('a study plan can be asked for by name', () => {
   assert.deepEqual(m.parseCommand('Make me a study plan for the CFA Level I exam.'), { kind: 'study', body: 'CFA Level I' });
+  assert.deepEqual(m.parseCommand('study plan for CFA'), { kind: 'study', body: 'CFA' });
+  assert.deepEqual(m.parseCommand('make a CFA Level I study plan please'), { kind: 'study', body: 'CFA Level I' });
   assert.deepEqual(m.parseCommand('new study plan'), { kind: 'study', body: '' });
   assert.equal(m.parseCommand('plan a study tomorrow').kind, 'block');
 });

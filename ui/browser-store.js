@@ -110,6 +110,7 @@ function saveBrowserCopy() {
   if (storageLocked) return false;
   const raw = localStorage.getItem(storageKey);
   let latest,
+    focus,
     stale = [];
   if (raw && raw === sharedSnapshot && !tabStale.length) {
     latest = { ...JSON.parse(raw), ...S, area: focusedApp ? sharedArea : S.area };
@@ -117,7 +118,7 @@ function saveBrowserCopy() {
     try {
       const result = compareDisk(raw);
       latest = result.merged;
-      S.plan.focus = { ...result.focus };
+      focus = result.focus;
       stale = result.stale;
     } catch (e) {
       statusError(e.message || 'Reload browser data.', true);
@@ -126,6 +127,8 @@ function saveBrowserCopy() {
   }
   const data = JSON.stringify(latest);
   if (data !== raw) localStorage.setItem(storageKey, data);
+  // Only once saved. A retry after a failed write must not add the minutes again.
+  if (focus) S.plan.focus = { ...focus };
   sharedSnapshot = stale.length ? '' : data;
   sharedArea = latest.area;
   lastData = JSON.stringify(S);

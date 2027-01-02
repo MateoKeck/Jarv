@@ -2,7 +2,7 @@
 
 Two Claude Code sessions worked on the same brief overnight. Both start from commit `4fed506` and both are drafts. A trial merge at 2:50 am PT had 16 conflicts, so merge one, not both.
 
-**Recommendation: merge #80, then bring over #81's Creator editor.** #80 has the Mac side: notifications, the Dock count and alerts while Jarv is behind other apps. #81 has no Swift changes. Choose #81 if Creator Studio or its floor scene matters more to you than those.
+**Recommendation: merge #80.** It has the Mac side: notifications, the Dock count and alerts while Jarv is behind other apps. #81 has no Swift changes. Choose #81 if its floor scene or its more detailed Markets and Health cards matter more to you than those.
 
 Compared at #81 commit `8580402` (4:33 am PT), from its commits and sample-data screenshots. Its code was not reviewed in full. It may have changed since.
 
@@ -14,7 +14,7 @@ Compared at #81 commit `8580402` (4:33 am PT), from its commits and sample-data 
 | Alerts while Jarv is behind other apps | The app keeps time for the page | Depends on the page's own timer |
 | Instructing from the floor | Paste, then Return in two keystrokes | Paste, then a click or the terminal |
 | Jarvis | Agent answers, start and stop by name, free time, spoken reminders, grouped commands | Agent answers, "open, start or stop Codex in Jarv" |
-| Creator Studio | Same layout as before, tidied | **Ahead:** a phone preview beside the editor, clip area, post status, draft search |
+| Creator Studio | Phone preview, Instagram caption and hashtag limits | Phone preview, clip area, post status at the top |
 | Markets and Health | Cleaner, company names, voice logging | More detail on each card, pages reworked |
 | Large displays | Windows, text and floor grow | Not compared |
 | Planner | Focus time, move to tomorrow, study plan | Reworked look |
@@ -34,13 +34,13 @@ Written separately for #80, not copied.
 - The selected desk keeps the row behind it in view.
 - "Start Codex in Jarv" and "Stop Claude in AINA" as Jarvis commands.
 - Company names in the empty watchlist.
+- A phone preview in the Creator editor (round 16), with its own design.
 - Command-Return never reaches a terminal (round 15). #81 found this one first.
 
 ## Still only in #81
 
 - The Golden Gate scene and the chair.
-- The phone preview in Creator Studio.
-- Draft search in Creator Studio.
+- The clip area and post status in the Creator editor.
 - Recent instructions saved between launches.
 
 To look at both: the screenshots are in `round-15` (#80) and `pr81-round-15` (#81).

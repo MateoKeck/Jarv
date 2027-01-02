@@ -679,7 +679,8 @@ async function spawnTerminal(p, k, writer, prompt, resume = false) {
         // Command-Return confirms dialogs. It never submits a prompt in the terminal behind one.
         !(e.metaKey && e.key === 'Enter') &&
         // A Return held since before this terminal had focus must not reach it.
-        !(e.key === 'Enter' && e.repeat && returnFrom !== term.textarea)
+        !(e.key === 'Enter' && e.repeat && returnFrom !== term.textarea) &&
+        !(e.key === 'Escape' && e.repeat && escapeFrom !== term.textarea)
     );
     await api('start', { project: p.id, kind: k, id, rows: term.rows, cols: term.cols, writer, prompt, ...(resume ? { resume } : {}) });
     noteRan(p, k, true);
