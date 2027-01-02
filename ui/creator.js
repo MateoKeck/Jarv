@@ -19,6 +19,16 @@ function createDraft(kind) {
   compose(p);
   $('#postTitle')?.focus();
 }
+// A spoken idea becomes a draft project. Nothing is planned or posted.
+function saveIdea(kind, text) {
+  const p = Creator.create(kind),
+    idea = text.trim().replace(/^./, (c) => c.toUpperCase());
+  p.title = idea.length > 60 ? idea.slice(0, 60).replace(/\s+\S*$/, '') + '…' : idea;
+  p.idea = idea.slice(0, 3000);
+  S.posts.unshift(p);
+  save();
+  return p;
+}
 function compose(post = null, k = 'ig') {
   studio.post = post;
   studio.channel = k;

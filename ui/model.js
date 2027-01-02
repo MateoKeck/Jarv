@@ -530,13 +530,17 @@ function extractTask(text, today = dayKey(), now = new Date()) {
     break;
   }
   // "Tomorrow evening at 8" names the day before the part of it.
-  s = s.replace(/ (today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day) (morning|afternoon|evening)$/i, ' $1 in the $2');
+  // Only with a clock time. Otherwise the words stay as they were said.
+  if (time)
+    s = s
+      .replace(/ (today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day) (morning|afternoon|evening)$/i, ' $1 in the $2')
+      .replace(/ (tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day) night$/i, !bare || bare > 5 ? ' $1 in the evening' : '$&');
   if (time && !bare && !due && / in the (?:morning|afternoon|evening)$/i.test(s)) {
     const rest = extractTask(s.replace(/ in the \w+$/i, ''), today, now);
     if (rest.due && !rest.time) return { title: rest.title, due: rest.due, time };
   }
   // "Next Friday" means different days to different people, so the dialog asks.
-  if (!due && / (?:next|this) (?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)$/i.test(s))
+  if (!due && / (?:next|this) (?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?: (?:in the )?(?:morning|afternoon|evening|night))?$/i.test(s))
     return { title: whole, due: '', time: '', unclear: true };
   if (bare) {
     const minutes = time.slice(2),
@@ -553,11 +557,12 @@ function extractTask(text, today = dayKey(), now = new Date()) {
         due = named.due;
         title = named.title.slice(2);
       }
+      const given = due;
       if (!due) due = today === dayKey(now) && time <= nowTime ? shiftDay(today, 1) : today;
       // Twelve at night starts the next day. Noon stays noon.
       if (bare === 12 && !/morning|afternoon/i.test(part[0])) {
         time = early;
-        due = shiftDay((named && named.due) || today, 1);
+        due = shiftDay(given || today, 1);
       }
       return { title, due, time };
     }
@@ -577,6 +582,36 @@ function extractTask(text, today = dayKey(), now = new Date()) {
     due = passed ? shiftDay(today, 1) : today;
   }
   return { title: s, due, time };
+}
+// "I slept 7 and a half hours", "log 8,000 steps", "log a 45 minute workout yesterday".
+function healthLog(text) {
+  const t = text
+    .toLowerCase()
+    .replace(/,(?=\d{3})/g, '')
+    .replace(/(\d+) and a half/g, '$1.5')
+    .replace(/[.!?]+$/, '');
+  const ago = / (?:yesterday|last night)$/.test(t) ? (/yesterday$/.test(t) ? 1 : 0) : 0;
+  const s = t.replace(/ (?:today|yesterday|last night|this morning)$/, '');
+  const rules = [
+    [/^(?:i slept(?: for)?|log) (\d+(?:\.\d+)?) (?:hours?|hrs?)(?: of sleep)?$/, (v) => (/sle/.test(s) ? { sleep: v } : null)],
+    [/^(?:i slept|log) (\d+) hours? (?:and )?(\d+) min(?:ute)?s?(?: of sleep)?$/, (v, w) => (/sle/.test(s) && w < 60 ? { sleep: Math.round((v + w / 60) * 100) / 100 } : null)],
+    [/^(?:i (?:walked|took|did)|log) (\d+) steps$/, (v) => ({ steps: v })],
+    [/^(?:i (?:did|finished|had)|log) (?:a )?(\d+)[- ]min(?:ute)?s? (?:workout|of exercise|exercise|lift|session)$/, (v) => ({ minutes: v })],
+    [/^(?:i (?:walked|ran)|log) (?:a )?(\d+(?:\.\d+)?) ?(?:km|kilometers?)(?: (?:run|walk))?$/, (v) => ({ distance: v })],
+    [/^(?:i (?:walked|ran)|log) (?:a )?(\d+(?:\.\d+)?) ?(?:mi|miles?)(?: (?:run|walk))?$/, (v) => ({ distance: Math.round(v * 160.9344) / 100 })],
+  ];
+  for (const [pattern, make] of rules) {
+    const m = s.match(pattern),
+      values = m && make(Number(m[1]), Number(m[2]));
+    if (!values) continue;
+    try {
+      for (const [k, v] of Object.entries(values)) healthValue(k, v);
+    } catch {
+      return null;
+    }
+    return { values, ago };
+  }
+  return null;
 }
 // "in Road to Rome to run the tests" names a workspace before the instruction.
 // The longest matching workspace name wins, so names may contain "to", ":" or ",".
@@ -604,7 +639,8 @@ const commandGroups = {
   Agents: ['Who needs me?', 'What are my agents doing?', 'What is Codex doing?', 'Tell Codex in Jarv to run the tests', 'Ask both agents to plan a new feature', 'Start Codex in Jarv', 'Start my agents', 'Pair agents to add a voice shortcut', 'Show the agent floor', 'Check my pull requests', 'Review my changes'],
   Planner: ['Remind me to call Sam tomorrow at 9 am', 'Remind me in 20 minutes to take a walk', 'Remind me Friday at 3 pm to send the invoice', 'Add a habit Read', 'Add a goal Launch AINA', 'Check off Read', 'Journal Today I learned…', 'Weekly review'],
   Markets: ['Read my market brief', 'How did NVIDIA do versus SPY?', 'What is the ten-year Treasury yield?', 'Quote Bitcoin'],
-  Health: ['How did I sleep?', 'How many steps did I take yesterday?'],
+  Health: ['How did I sleep?', 'How many steps did I take yesterday?', 'I slept 7.5 hours', 'Log a 45 minute workout'],
+  Creator: ['Reel idea sunrise over Koh Tao', 'Photo idea gym mirror in black and white'],
   'Memory and apps': ['Remember that my best focus time is the morning', 'Recall focus', 'Run deep work', 'Open Market Desk', 'Open Creator Studio', 'Open Coding Station', 'Ask Daybook to prepare a meeting brief'],
 };
 // Near misses only. Shared words are weighted by how rare they are in the list.
@@ -692,7 +728,7 @@ function parseCommand(text, today = dayKey()) {
   }
   if (
     (m = t.match(
-      new RegExp('^(start|launch|open|show|stop|end) (?:the |my )?(claude(?: code)?|codex|code ?rabbit|both agents|agents)(?: (?:in|for|on) (.+?))?[.!?]*$', 'i')
+      new RegExp('^(start|launch|open|show|stop|end) (?:the |my )?(claude(?: code)?|codex|code ?rabbit|both agents|agents)(?: (?:in|for|on) (?!me\\b)(.+?))?(?:,? (?:please|for me|now|thanks|thank you))*[.!?]*$', 'i')
     ))
   ) {
     const verb = { launch: 'start', show: 'open', end: 'stop' }[m[1].toLowerCase()] || m[1].toLowerCase(),
@@ -736,6 +772,10 @@ function parseCommand(text, today = dayKey()) {
       part: when.time ? '' : part === 'tonight' ? 'evening' : part,
     };
   }
+  if ((m = t.match(/^(?:(?:save|add|new|note) (?:a |an )?)?(reel|photo|tiktok|post|video) idea[: ,]+(?:about )?(.+)/is)))
+    return { ...action('idea', m[2].replace(/[.!?]+$/, '')), format: m[1].toLowerCase() === 'photo' ? 'photo' : 'reel' };
+  const log = healthLog(t);
+  if (log) return { ...action('log'), ...log };
   if (say("(?:when(?:'s| is)|what(?:'s| is)) my next (?:meeting|event|call)").test(t)) return { ...action('agenda'), next: true };
   if ((m = t.match(/^(?:have|get) (claude(?: code)?|codex) to (.+)/is)))
     return { ...action('handoff', m[2]), target: m[1].toLowerCase().split(' ')[0] };

@@ -28,7 +28,8 @@ test('the market brief reads dated observations and skips notes and simulations'
   real.sheet = 'Private note';
   const { message } = reply(real, prompt);
   assert.match(message, /No live quotes/);
-  assert.match(message, /SPY.*2025-01-02 to 2025-01-03 · Manual/);
+  assert.match(message, /2025-01-02 → 2025-01-03 · Manual/);
+  assert.match(message, /^SPY \$105\.00 \(\+5\.00%\)$/m);
   assert.doesNotMatch(message, /Private note/);
   assert.equal(parseCommand('Open Market Desk').kind, 'open');
   assert.equal(parseCommand('Open my daily brief').kind, 'priorities');

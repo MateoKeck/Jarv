@@ -24,6 +24,12 @@ const taskWhen = (t) =>
     : 'No date';
 // Pick which unfinished tasks move. Times of day stay as they are.
 function moveToTomorrow(rows) {
+  // The reply that offered this may be old. Leave anything done, moved or deleted since.
+  const today = dayKey(),
+    day = shiftDay(today, 1),
+    here = new Set(allTasks().map(([t]) => t));
+  rows = rows.filter(([t]) => here.has(t) && !t.done && t.due && t.due <= today);
+  if (!rows.length) return toast('Nothing left to move.');
   const b = sheet(
     'Move to tomorrow?',
     rows
@@ -43,13 +49,22 @@ function moveToTomorrow(rows) {
       [
         'Move',
         () => {
-          const day = shiftDay(dayKey(), 1),
-            picked = rows.filter(([t], i) => $('[data-row="' + i + '"]', b).checked && !t.done);
+          const chosen = rows.filter(([t], i) => $('[data-row="' + i + '"]', b).checked && !t.done),
+            // A clock change can skip this time tomorrow, which would drop its reminder.
+            picked = chosen.filter(([t]) => !t.time || localTimeExists(day, t.time)),
+            kept = chosen.length - picked.length;
           for (const [t] of picked) t.due = day;
           hideSheet();
-          if (!picked.length) return;
-          planChanged();
-          toast('Moved ' + picked.length + (picked.length === 1 ? ' task' : ' tasks') + ' to tomorrow.');
+          if (!chosen.length) return;
+          if (picked.length) {
+            examplePlan = null;
+            planChanged();
+          }
+          toast(
+            (picked.length ? 'Moved ' + picked.length + (picked.length === 1 ? ' task' : ' tasks') + ' to tomorrow.' : '') +
+              (kept ? ' ' + kept + ' not moved. The clock change skips that time tomorrow.' : ''),
+            kept ? 7600 : undefined
+          );
         },
         'primary',
       ],

@@ -3,14 +3,24 @@
 function marketRecap(state, horizon) {
   const tape = state.tape,
     lines = ['Market observations · ' + horizon + (horizon === 1 ? ' interval' : ' intervals')];
-  const range = (p) => (p.start ? p.start + ' to ' : '') + p.end + ' · ' + p.via;
+  // Dates most readings share go in the heading. A line shows its own only when it differs.
+  const range = (p) => (p.start ? marketDay(p.start) + ' → ' : '') + marketDay(p.end) + ' · ' + p.via;
+  const tally = {};
+  for (const s of [...state.watch, ...Market.rates]) {
+    const p = Market.move(tape, s, horizon);
+    if (p) tally[range(p)] = (tally[range(p)] || 0) + 1;
+  }
+  const shared = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0];
+  if (shared) lines.push(shared);
+  const empty = lines.length;
+  const own = (p) => (range(p) === shared ? '' : ' · ' + range(p));
   function asset(s) {
     const p = Market.move(tape, s, horizon);
     if (!p) return;
     const delta = p.start
       ? signedMove(p.delta, Market.kind(s) === 'yield' ? 'bp' : '%')
       : 'change unavailable';
-    lines.push(s + ' ' + marketValue(s, p.last) + ' (' + delta + ') · ' + range(p));
+    lines.push(s + ' ' + marketValue(s, p.last) + ' (' + delta + ')' + own(p));
   }
   asset('SPY');
   const ranked = Market.relative(state, horizon);
@@ -38,17 +48,16 @@ function marketRecap(state, horizon) {
               ? 'unchanged'
               : (change > 0 ? 'steepened' : 'flattened') + ' by ' + numberText(Math.abs(change), 1) + ' bp')
           : ' · Change unavailable') +
-        ' · ' +
-        range(slope)
+        own(slope)
     );
   }
   state.watch.filter((s) => Market.kind(s) === 'crypto').forEach(asset);
-  if (lines.length === 1)
+  if (lines.length === empty)
     state.watch
       .filter((s) => tape[s])
       .slice(0, 5)
       .forEach(asset);
-  if (lines.length === 1)
+  if (lines.length === empty)
     lines.push(
       'No benchmark, stock or crypto observations to compare. Check the yield curve for individual maturities.'
     );

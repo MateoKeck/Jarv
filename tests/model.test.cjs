@@ -435,3 +435,25 @@ test('a day, a part of it and a bare hour agree', () => {
   const free = m.parseCommand('Am I free tomorrow evening at 8?', '2099-06-01');
   assert.equal(free.day + ' ' + free.time, '2099-06-02 20:00');
 });
+
+test('spoken health totals and post ideas parse, and odd values do not', () => {
+  const q = (t) => m.parseCommand(t, today);
+  assert.deepEqual(q('I slept 7 and a half hours').values, { sleep: 7.5 });
+  assert.deepEqual(q('I slept 7 hours and 20 minutes').values, { sleep: 7.33 });
+  assert.deepEqual(q('log 8,000 steps').values, { steps: 8000 });
+  assert.deepEqual(q('log a 45 minute workout yesterday'), { kind: 'log', body: '', values: { minutes: 45 }, ago: 1 });
+  assert.deepEqual(q('I ran 5 miles').values, { distance: 8.05 });
+  assert.notEqual(q('log 3 hours').kind, 'log');
+  assert.notEqual(q('I slept 90 hours').kind, 'log');
+  assert.deepEqual(q('Reel idea: sunrise over Koh Tao.'), { kind: 'idea', body: 'sunrise over Koh Tao', format: 'reel' });
+  assert.equal(q('photo idea gym mirror').format, 'photo');
+});
+
+test('relative days with a part of the day stay honest', () => {
+  const at = new Date(2026, 11, 28, 15, 0),
+    q = (t) => m.extractTask(t, today, at);
+  assert.equal(q('dinner next Friday evening at 8').unclear, true);
+  assert.equal(q('call Sam tomorrow evening').title, 'call Sam tomorrow evening');
+  assert.deepEqual(q('rest Friday in the evening at 8'), { title: 'rest', due: '2027-01-01', time: '20:00' });
+  assert.equal(m.parseCommand('start Codex in Jarv please', today).place, 'Jarv');
+});

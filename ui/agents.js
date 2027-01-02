@@ -715,12 +715,13 @@ function noteRan(p, k, on) {
   save();
 }
 const resumable = () =>
-  mac ? S.projects.flatMap((p) => (p.ran || []).filter((k) => !running(p, k)).map((k) => ({ p, k }))) : [];
+  mac ? S.projects.flatMap((p) => (p.ran || []).filter((k) => folders[p.id] && binaries[k] && !running(p, k)).map((k) => ({ p, k }))) : [];
 // One dialog for the whole morning. Everything starts in review mode with no prompt.
 async function resumeDialog() {
   const rows = resumable();
   if (!rows.length) return launchDialog(proj(), agents, '', null, true);
-  if (rows.some(({ k }) => !binaries[k])) return agentSettings();
+  // What the dialog shows is what the user confirms.
+  const shown = rows.map(({ p, k }) => ({ p, k, folder: folders[p.id], file: binaries[k] }));
   const b = sheet(
     'Start last time’s agents?',
     '<p>These were open when Jarv last closed. Each starts in review mode, with no prompt.</p>' +
@@ -753,7 +754,7 @@ async function resumeDialog() {
         'Start',
         async () => {
           const resume = !!$('#continueClaude', b)?.checked;
-          const picked = rows.filter((_, i) => $('[data-row="' + i + '"]', b).checked);
+          const picked = shown.filter((_, i) => $('[data-row="' + i + '"]', b).checked);
           rows.forEach((r, i) => {
             const box = $('[data-row="' + i + '"]', b);
             if (!box.checked && !box.disabled) noteRan(r.p, r.k, false);
@@ -763,11 +764,19 @@ async function resumeDialog() {
           if (S.area !== 'station') goArea('station');
           reveal('floor', false);
           floorFilter = 'all';
-          const errors = [];
-          for (const { p, k } of picked)
-            await spawnTerminal(p, k, false, '', resume && k === 'claude').catch((e) =>
-              errors.push(names[k] + ' in ' + p.name + ' · ' + String(e.message || e))
-            );
+          const errors = [],
+            continued = new Set();
+          for (const { p, k, folder, file } of picked)
+            try {
+              if (!S.projects.includes(p) || folders[p.id] !== folder || binaries[k] !== file)
+                throw Error('The folder or command changed. Start it again to review.');
+              // Two terminals must not continue the same conversation.
+              const again = resume && k === 'claude' && !continued.has(folder);
+              if (again) continued.add(folder);
+              await spawnTerminal(p, k, false, '', again);
+            } catch (e) {
+              errors.push(names[k] + ' in ' + p.name + ' · ' + String(e.message || e));
+            }
           reveal('floor', false);
           chrome();
           floorFocus();

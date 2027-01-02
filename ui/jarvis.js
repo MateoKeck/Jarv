@@ -915,6 +915,19 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
             c.kind === 'agenda' ? ['Connections', connections] : ['Show priorities', showPriorities]
           );
         break;
+      case 'log':
+        // The numbers go straight to the form, never into the reply or speech.
+        showReply(q, 'Check the day and the total, then save.', false, ['Open Health', () => goArea('health')]);
+        logDay(shiftDay(dayKey(), -c.ago), c.values);
+        break;
+      case 'idea': {
+        const post = saveIdea(c.format, c.body);
+        answer('Saved as a draft ' + c.format + '. Nothing is planned or posted.', [
+          'Open it',
+          () => (goArea('creator'), compose(post)),
+        ]);
+        break;
+      }
       case 'evening':
         if (calendarOn) await loadCalendar(false).catch(() => toast('Check calendar access in Connections.'));
         if (id === currentRun) {

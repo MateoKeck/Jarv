@@ -27,7 +27,7 @@ function checkFocusedApps() {
   openView('markets');
   $('#marketSpace [data-view="call"]').click();
   $('#newRecap').click();
-  if (!$('#deskNotes').value.includes('steepened by 5.0 bp') || !S.markets.sheet.includes('2025-01-03'))
+  if (!$('#deskNotes').value.includes('steepened by 5.0 bp') || !S.markets.sheet.includes('Jan 3, 2025'))
     throw Error('Missing dated curve movement');
 
   openView('creator');

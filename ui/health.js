@@ -301,7 +301,7 @@ function weeklyTarget(card, history, limits, selectDay) {
         '<span class="targetRing ' +
         (!reading ? 'unrecorded' : met ? 'met' : '') +
         '">' +
-        (met ? ico('check') : Number(day.slice(8))) +
+        (met ? ico('check') : '') +
         '</span>'
     );
     button.style.setProperty('--pct', Math.min(100, (100 * (reading?.value || 0)) / target) + '%');
@@ -526,7 +526,8 @@ function afterHealthWrite(date = '') {
   renderHealth();
   refreshAssist();
 }
-function logDay(initial) {
+// filled: { metric: value } typed or spoken to Jarvis. You still check and save it.
+function logDay(initial, filled = null) {
   let day = initial;
   const b = sheet(
     'Log a day',
@@ -581,6 +582,11 @@ function logDay(initial) {
   }
   $('#recordDate', b).onchange = reload;
   reload();
+  for (const [k, v] of Object.entries(filled || {})) {
+    const input = $('#log-' + k, b);
+    input.value = v;
+    input.focus();
+  }
 }
 function goalSettings() {
   const b = sheet(

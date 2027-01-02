@@ -102,6 +102,15 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 - **Fixed:** the morning answer cut off its last line, long sessions read "780:09" instead of "13h 0m", and the alert card stayed up after you jumped to the agent.
 - **The lost-focus report** on the sidebar was a mistake in the test, which kept pressing buttons after folding the sidebar. Fixed the test. Three runs are clean.
 
+## Round 11
+
+- **Third independent review**, of rounds 9 and 10. Ten findings, all fixed. The most serious: "Move to tomorrow" could pull back a task you had since rescheduled, "next Friday evening at 8" was set for today, and restarting several agents didn't recheck each folder after you confirmed.
+- **Say it to save it:** "I slept 7 and a half hours", "log 8,000 steps" or "log a 45 minute workout yesterday" opens the health form already filled in. You check it and save. The numbers stay out of speech and out of the reply.
+- **Post ideas by voice:** "reel idea: sunrise over Koh Tao" saves a draft project in Creator Studio. Nothing is planned or posted.
+- **Call sheet:** dates read "Mar 27, 2025 → Mar 28, 2025" and appear once at the top, not on every line. A line shows its own date only when it differs.
+- **Health:** target rings no longer show the day of the month inside, which looked like a score.
+- **Creator:** more room between the labels, tabs and buttons in the editor.
+
 ## For Mateo to decide
 
 - Which pull request to merge, #80 or #81.
@@ -111,8 +120,8 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 
 ## Next
 
-1. Independent review of rounds 9 and 10.
-2. Another look at Creator, Health and Markets in daily use.
+1. Jarvis: answer follow-ups such as "and tomorrow?" after a calendar or agent question.
+2. Review of round 11.
 3. Full regression pass and final screenshots.
 
 ## Needs a real Mac

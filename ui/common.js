@@ -647,6 +647,8 @@ function backups() {
               () => {
                 imported.forEach((p) => {
                   p.id = uid();
+                  // Nothing has run in this copy.
+                  delete p.ran;
                   p.name = uniqueName(p.name);
                   p.tasks.forEach((t) => (t.id = uid()));
                   S.projects.push(p);
