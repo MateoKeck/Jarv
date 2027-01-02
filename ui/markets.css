@@ -260,6 +260,11 @@ body[data-scene='markets'] {
 .symbolRows {
   max-height: clamp(20.2rem, 47vh, 32rem);
   overflow: auto;
+  /* The list's height follows the window, so its bottom edge cuts a row at any height, and at
+     some heights only the top pixel of the next price shows, like a stray dot. A short fade
+     hides the sliver and says the list scrolls. 0.75rem is within a row's bottom padding. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 0.75rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 0.75rem), transparent);
 }
 /* Fixed outer columns, so every row's sparkline sits on one center line (it moved with the name width). */
 .tickerRow {

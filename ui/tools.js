@@ -405,7 +405,9 @@ function timerMenu(button) {
         initTimer(n);
         save();
       },
-      n === S.duration ? 'check' : 'timer',
+      // The current length gets the check after its label, as in every other menu.
+      'timer',
+      n === S.duration ? '✓' : '',
     ]),
     [
       'Custom…',

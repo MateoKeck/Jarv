@@ -186,7 +186,9 @@ function renderCreator() {
     '<div aria-hidden="true" class="filmStrip"><i></i><i></i><i></i></div></header>' +
     '<div class="deskBar studioTabs"><h2>Posting plan</h2><button class="mutelink" id="studioPrefs">Local storage &amp; backup</button></div>' +
     '<section class="postCalendar"></section><div class="deskBar studioTabs"><h2>Projects</h2>' +
-    '<label class="searchDraft"><input class="edit" type="search" id="draftSearch" placeholder="Search my drafts" aria-label="Search projects"></label></div>' +
+    '<label class="searchDraft">' +
+    ico('search') +
+    '<input class="edit" type="search" id="draftSearch" placeholder="Search my drafts" aria-label="Search projects"></label></div>' +
     '<section id="postDeck"></section>';
   on('#addReel', () => createDraft('reel'), root);
   on('#addPhoto', () => createDraft('photo'), root);

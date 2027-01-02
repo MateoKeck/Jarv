@@ -521,6 +521,29 @@ function stack() {
     el.hidden = !!p.zoom && p.zoom !== k;
   });
   $$('#mobileTabs button').forEach((b) => b.classList.toggle('front', b.dataset.kind === front(p)));
+  revealTab();
+}
+// A crowded window strip (narrow windows, phones) scrolls sideways: bring the tab of the window in
+// front into view, with a little of its neighbour showing. Read once per frame, after layout.
+let tabFrame = 0;
+function revealTab() {
+  if (tabFrame) return;
+  tabFrame = requestAnimationFrame(() => {
+    tabFrame = 0;
+    const strip = $('#mobileTabs'),
+      tab = $('#mobileTabs .front');
+    if (!tab || strip.scrollWidth <= strip.clientWidth) return;
+    const s = strip.getBoundingClientRect(),
+      b = tab.getBoundingClientRect(),
+      room = 24;
+    const dx =
+      b.left < s.left + room
+        ? b.left - s.left - room
+        : b.right > s.right - room
+          ? b.right - s.right + room
+          : 0;
+    if (Math.abs(dx) >= 1) strip.scrollBy({ left: dx, behavior: lessMotion() ? 'auto' : 'smooth' });
+  });
 }
 function chrome(animate = false) {
   const p = proj();
