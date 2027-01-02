@@ -56,37 +56,60 @@ function creatorStats(root) {
       )
     );
   const rows = $('#insightRows', root);
-  if (!report.rows.length)
-    return rows.append(
-      make(
-        'p',
-        { class: 'helptext' },
-        'After publishing, choose Mark posted in a project. Log the totals shown on that platform here.'
-      )
-    );
+  if (!report.rows.length) {
+    rows.classList.add('insightEmpty');
+    rows.innerHTML =
+      '<span class="emptyBadge">' +
+      ico('pulse') +
+      '</span><div><h3>No posted projects' +
+      (key ? ' on ' + Creator.brand[key] : '') +
+      '</h3><p>After publishing, choose Mark posted in a project. Log the totals shown on that platform here.</p></div>';
+    return;
+  }
   const metric = (x) => (order.value === 'rate' ? x.rate : x.counts?.[order.value]);
   const ranked = report.rows.sort((a, b) => (metric(b) ?? -1) - (metric(a) ?? -1));
   const max = metric(ranked[0]) || 1;
-  for (const row of ranked) {
+  ranked.forEach((row, place) => {
     const { p, k, counts } = row;
     const n = metric(row);
+    // Secondary counts from the same reading, in the platform's own order.
+    const detail = counts
+      ? Object.entries(Creator.totals)
+          .filter(([s]) => s !== order.value && counts[s] != null)
+          .slice(0, 4)
+          .map(([s, t]) => counts[s].toLocaleString('en-US') + ' ' + t.toLowerCase())
+          .join(' · ')
+      : '';
     const card = make(
       'button',
       { class: 'insightRow' },
-      '<span><b>' +
+      '<span class="insightRank">' +
+        (place + 1) +
+        '</span><i class="coverArt mini ' +
+        p.kind +
+        '" aria-hidden="true">' +
+        ico('creator') +
+        '</i><span><b>' +
         esc(Creator.label(p)) +
         '</b><small>' +
         Creator.brand[k] +
         (counts ? ' · As of ' + studioDay(counts.day) : ' · Add a reading') +
+        (detail ? '<br>' + detail : '') +
         '</small></span>' +
-        '<i aria-hidden="true"></i><b>' +
-        (order.value === 'rate' ? showRate(n) : count(n)) +
+        '<i class="insightBar" aria-hidden="true"></i><b>' +
+        (n == null
+          ? '<span class="novalue">No data</span>'
+          : order.value === 'rate'
+            ? showRate(n)
+            : count(n)) +
         '</b>'
     );
     card.style.setProperty('--share', (100 * (n || 0)) / max + '%');
+    const poster = projectPoster(p);
+    if (poster) $('.coverArt', card).replaceChildren(make('img', { src: poster, alt: '' }));
     card.onclick = () => metricHistory(p, k);
     rows.append(card);
-  }
+  });
 }
 function metricHistory(p, k) {
   const rows = p[k].stats;
@@ -97,7 +120,7 @@ function metricHistory(p, k) {
       '</h3>' +
       '<p class="subtext">Use the running totals for this post. The most recent date appears in Analytics. Select a reading to correct it.</p>',
     [
-      done,
+      ['Done', hideSheet],
       [
         'Open project',
         () => {
@@ -109,19 +132,44 @@ function metricHistory(p, k) {
       ['Add reading', () => editCounts(p, k), 'primary'],
     ]
   );
-  for (const item of rows.slice().reverse()) {
-    const summary = Object.entries(Creator.totals)
+  const list = rows.slice().reverse();
+  if (!list.length)
+    b.append(
+      make(
+        'p',
+        { class: 'helptext readingEmpty' },
+        'No readings yet. Add the totals ' + Creator.brand[k] + ' shows today.'
+      )
+    );
+  list.forEach((item, i) => {
+    const older = list[i + 1];
+    const nums = Object.entries(Creator.totals)
       .filter(([s]) => item[s] != null)
-      .map(([s, t]) => item[s].toLocaleString('en-US') + ' ' + t.toLowerCase())
-      .join(' · ');
+      .map(([s, t]) => '<em><b>' + item[s].toLocaleString('en-US') + '</b> ' + t.toLowerCase() + '</em>')
+      .join('');
+    const growth =
+      older && item.views != null && older.views != null
+        ? '<small class="growth">' +
+          (item.views >= older.views ? '+' : '') +
+          (item.views - older.views).toLocaleString('en-US') +
+          ' views since ' +
+          studioDay(older.day) +
+          '</small>'
+        : '';
     const card = make(
       'button',
-      { class: 'eventReading' },
-      '<b>' + studioDay(item.day) + '</b><span>' + summary + '</span>'
+      { class: 'eventReading postReading' },
+      '<b>' +
+        studioDay(item.day) +
+        (i ? '' : ' <small class="latest">Latest</small>') +
+        '</b><span class="readingNums">' +
+        nums +
+        '</span>' +
+        growth
     );
     card.onclick = () => editCounts(p, k, item);
     b.append(card);
-  }
+  });
 }
 function editCounts(p, k, old = null) {
   const c = p[k];
@@ -141,7 +189,15 @@ function editCounts(p, k, old = null) {
       '<div class="countFields">' +
       Object.entries(Creator.totals)
         .map(([key, title]) =>
-          field(title, 'm-' + key, old?.[key] ?? '', 'inputmode="numeric" maxlength="11"')
+          field(
+            title,
+            'm-' + key,
+            old?.[key] ?? '',
+            'inputmode="numeric" maxlength="11"' +
+              (!old && c.stats.at(-1)?.[key] != null
+                ? ' placeholder="Last ' + c.stats.at(-1)[key].toLocaleString('en-US') + '"'
+                : '')
+          )
         )
         .join('') +
       '</div>' +

@@ -147,72 +147,137 @@ function applyCuts(p, recipe, undo = true) {
   save();
   if (studio.post === p && S.area === 'creator' && $('#projectMedia')) reelTimeline($('#projectMedia'), p);
 }
+// Example commands, shown as one-click chips under the cut box and in Supported edits.
+const cutExamples = [
+  ['30 s trip reel · mute', 'Make a 30 second trip reel, use the middle, mute'],
+  ['15 s from the start', '15 seconds from the start, keep audio'],
+  ['Fit + reverse order', 'Fit the frame and reverse order'],
+  ['Trim clip 1', 'Trim clip 1 from 0 to 1.5'],
+];
+const sparkle =
+  '<svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.2 5.1 1.8-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.8ZM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z" fill="currentColor"/></svg>';
 function reelTimeline(host, p) {
   const r = p.reel,
     n = r.clips.length,
     linked = mediaLinks(p);
   const missing = r.clips.filter((c) => !linked.has(c.id));
+  if (!n) {
+    host.innerHTML =
+      '<section class="studioPanel reel"><header class="deskBar mediaHead"><h2>Reel editor</h2></header>' +
+      '<div class="mediaEmpty"><div class="emptyFrames" aria-hidden="true"><i></i><i></i><i></i></div>' +
+      '<div><h3>Add your clips</h3><p>Choose up to 16 recordings. Each starts with a cut of up to three seconds, framed for 9:16. Files stay on this device.</p></div>' +
+      '<button id="loadClips" class="primary">' +
+      ico('plus') +
+      'Add videos</button></div></section>';
+    on('#loadClips', () => chooseReels(p, false), host);
+    postPreview(p);
+    return;
+  }
+  const total = Reels.total(r);
   host.innerHTML =
-    '<section class="studioPanel reel"><header class="deskBar"><h2>Reel editor</h2>' +
-    '<div class="buttonrow"><button id="loadClips" class="' +
-    (n ? 'secondary' : 'primary') +
-    '">' +
-    ico('plus') +
-    'Add videos</button>' +
-    (missing.length ? '<button class="primary" id="relinkClips">Relink originals</button>' : '') +
-    '</div></header>' +
-    '<p class="subtext">' +
-    (n
-      ? '<b>9:16 · ' +
-        Reels.total(r) / 1000 +
-        ' s · ' +
-        n +
-        ' cuts</b> · Select a clip to trim, frame or reorder.'
-      : 'Choose up to 16 recordings. Each starts with a cut of up to three seconds.') +
-    ' Files stay local. Relink after reopening to preview or export.</p>' +
-    (n
-      ? '<div class="clipRail"></div><div class="deskBar reelToolbar">' +
-        '<div class="buttonrow"><select aria-label="Framing" class="select" id="reelFrame"><option value="fill">Fill vertical</option><option value="fit">Fit whole frame</option></select>' +
-        '<label><input id="reelMute" type="checkbox"> Mute</label></div>' +
-        '<div class="buttonrow"><button class="mutelink" id="undoReel">Undo edit</button>' +
-        '<button class="secondary" id="playReel">' +
-        ico('play') +
-        'Preview</button>' +
-        '<button class="primary" id="saveReel">' +
-        (mac ? 'Export MP4' : 'MP4 on Mac') +
-        '</button></div>' +
-        '</div><label class="field"><span>Describe a cut</span><input id="cutText" class="edit" maxlength="300" placeholder="Make a 30 second trip reel, use the middle, mute"></label>' +
-        '<div class="buttonrow"><button id="previewPlan" class="secondary">Review edit</button>' +
-        '<button id="collaborateReel" class="secondary">Work on cuts</button>' +
-        '<button id="reelIdeas" class="mutelink">Supported edits</button></div>'
+    '<section class="studioPanel reel"><header class="deskBar mediaHead"><div><h2>Reel editor</h2>' +
+    '<p class="mediaMeta"><span>9:16</span><span>' +
+    total / 1000 +
+    ' s</span><span>' +
+    n +
+    (n === 1 ? ' cut' : ' cuts') +
+    '</span><span>' +
+    (r.mode === 'fit' ? 'Fit' : 'Fill') +
+    '</span><span>' +
+    (r.mute ? 'Muted' : 'Sound on') +
+    '</span></p></div>' +
+    '<div class="buttonrow"><button class="mutelink" id="undoReel">' +
+    ico('reset') +
+    'Undo edit</button>' +
+    '<button class="secondary" id="playReel">' +
+    ico('play') +
+    'Preview</button>' +
+    '<button class="primary" id="saveReel">' +
+    ico('download') +
+    (mac ? 'Export MP4' : 'MP4 on Mac') +
+    '</button></div></header>' +
+    (missing.length
+      ? '<div class="mediaAlert" role="status">' +
+        ico('info') +
+        '<span><b>' +
+        (missing.length === n
+          ? 'Originals not linked'
+          : missing.length + ' of ' + n + ' cuts need their original') +
+        '</b> Relink after reopening to preview or export. Cuts and order are kept.</span>' +
+        '<button class="primary" id="relinkClips">Relink originals</button></div>'
       : '') +
+    '<div class="clipRail"></div>' +
+    '<div class="reelRuler" aria-hidden="true"></div><div class="rulerScale" aria-hidden="true"><span>0 s</span><span>' +
+    Math.round(total / 200) / 10 +
+    ' s</span><span>' +
+    total / 1000 +
+    ' s</span></div>' +
+    '<div class="reelToolbar"><label class="inlineSelect">Frame <select aria-label="Framing" class="select" id="reelFrame"><option value="fill">Fill vertical</option><option value="fit">Fit whole frame</option></select></label>' +
+    '<label class="toggleChip"><input id="reelMute" type="checkbox">' +
+    ico('mute') +
+    'Mute</label></div>' +
+    '<div class="cutCommand"><label class="cmdLabel" for="cutText">Describe a cut</label><div class="commandBox">' +
+    sparkle +
+    '<input id="cutText" class="edit" maxlength="300" placeholder="Make a 30 second trip reel, use the middle, mute">' +
+    '<button id="previewPlan" class="secondary">Review edit</button></div>' +
+    '<div class="cutHints"><span class="hintLabel">Try</span></div></div>' +
+    '<div class="deskBar reelFoot"><div class="buttonrow"><button id="collaborateReel" class="secondary">' +
+    ico('chat') +
+    'Work on cuts</button><button id="reelIdeas" class="mutelink">Supported edits</button></div>' +
+    '<p class="subtext">Files stay local. Select a clip to trim, frame or reorder.</p></div>' +
     '</section>';
-  on('#loadClips', () => chooseReels(p, false), host).disabled = n >= 16;
   on('#relinkClips', () => chooseReels(p, true), host);
-  if (!n) return;
-  const rail = $('.clipRail', host);
+  const rail = $('.clipRail', host),
+    ruler = $('.reelRuler', host);
   r.clips.forEach((c, i) => {
-    const link = linked.get(c.id);
+    const link = linked.get(c.id),
+      length = (c.end - c.start) / 1000;
+    // A 9:16 poster shows the frame as exported: cropped at its position in Fill, letterboxed in Fit.
     const button = make(
       'button',
-      { class: 'cutBtn' },
-      '<span class="poster">' +
+      {
+        class: 'cutBtn' + (link ? '' : ' missing'),
+        'aria-label':
+          'Cut ' + (i + 1) + ', ' + c.name + ', ' + length + ' seconds' + (link ? '' : ', needs relinking'),
+      },
+      '<span class="poster' +
+        (r.mode === 'fit' ? ' fit' : '') +
+        '">' +
         ico('creator') +
-        '</span><span class="cutNum">' +
+        (link ? '' : '<em>Relink</em>') +
+        '<span class="cutNum">' +
         (i + 1) +
-        '</span>' +
+        '</span><span class="cutDur">' +
+        length +
+        ' s</span></span>' +
         '<b>' +
         esc(c.name) +
         '</b><small>' +
-        (c.end - c.start) / 1000 +
-        ' s' +
-        (link ? '' : ' · Relink') +
+        c.start / 1000 +
+        '–' +
+        c.end / 1000 +
+        ' s of ' +
+        c.ms / 1000 +
         '</small>'
     );
-    if (link?.thumb) $('.poster', button).replaceChildren(make('img', { src: link.thumb, alt: '' }));
+    if (link?.thumb) {
+      const img = make('img', { src: link.thumb, alt: '' });
+      img.style.objectPosition = c.pos + '% 50%';
+      $('.poster .ico', button).replaceWith(img);
+    }
     button.onclick = () => cutDetails(p, i);
     rail.append(button);
+    const seg = make('i', { class: link ? '' : 'missing' }, '<span>' + (i + 1) + '</span>');
+    seg.style.flexGrow = String(c.end - c.start);
+    ruler.append(seg);
   });
+  const add = make(
+    'button',
+    { class: 'addClip', id: 'loadClips' },
+    ico('plus') + '<span>Add videos</span><small>' + n + ' of 16</small>'
+  );
+  rail.append(add);
+  on('#loadClips', () => chooseReels(p, false), host).disabled = n >= 16;
   const fill = $('#reelFrame', host),
     mute = $('#reelMute', host);
   fill.value = r.mode;
@@ -238,6 +303,15 @@ function reelTimeline(host, p) {
       $('#previewPlan', host).click();
     }
   };
+  // One click fills the cut box with an example. Review edit still shows every change first.
+  for (const [label, command] of cutExamples) {
+    const chip = make('button', { class: 'hintChip', title: command }, esc(label));
+    chip.onclick = () => {
+      text.value = command;
+      text.focus();
+    };
+    $('.cutHints', host).append(chip);
+  }
   on(
     '#reelIdeas',
     () => {
@@ -246,13 +320,12 @@ function reelTimeline(host, p) {
         '<p>Choose an example to edit. Samples can come from the start, middle or end. The editor works from durations and order. It cannot identify scenes, add music or retouch video.</p><div class="slotTimes"></div>',
         [done]
       );
-      for (const s of [
-        'Make a 30 second trip reel, use the middle, mute',
-        '15 seconds from the start, keep audio',
-        'Fit the frame and reverse order',
-        'Trim clip 1 from 0 to 1.5',
-      ]) {
-        const btn = make('button', { class: 'secondary' }, s);
+      for (const [, s] of cutExamples) {
+        const btn = make(
+          'button',
+          { class: 'secondary cutExample' },
+          sparkle + '<span>' + esc(s) + '</span>'
+        );
         btn.onclick = () => {
           hideSheet();
           text.value = s;
@@ -263,22 +336,41 @@ function reelTimeline(host, p) {
     },
     host
   );
+  postPreview(p);
 }
 function cutProposal(p, text) {
   const before = p.reel;
   reviewCuts(p, before, Reels.propose(before, text));
 }
+// Each cut shows where it sits in its original, so a sampled trim reads at a glance.
 function reviewCuts(p, before, { recipe, notes }, back = cancel) {
-  const summary = recipe.clips
-    .map((c, i) => i + 1 + '. ' + c.name + ' · ' + c.start / 1000 + ' → ' + c.end / 1000 + ' s')
-    .join('\n');
+  const rows = recipe.clips
+    .map(
+      (c, i) =>
+        '<li><span class="cutIdx">' +
+        (i + 1) +
+        '</span><span class="cutRow"><b class="wrapFile">' +
+        esc(c.name) +
+        '</b><small>' +
+        c.start / 1000 +
+        ' → ' +
+        c.end / 1000 +
+        ' s · ' +
+        (c.end - c.start) / 1000 +
+        ' s</small><span class="trimBar"><i style="left:' +
+        ((100 * c.start) / c.ms).toFixed(2) +
+        '%;width:' +
+        ((100 * (c.end - c.start)) / c.ms).toFixed(2) +
+        '%"></i></span></span></li>'
+    )
+    .join('');
   sheet(
     'Review ' + Reels.total(recipe) / 1000 + ' s reel',
-    '<p class="lines">' +
-      esc(notes.join('\n')) +
-      '</p><p class="helptext">Only the listed edits will apply. Check each timed sample for the moments you want.</p><p class="lines">' +
-      esc(summary) +
-      '</p>',
+    '<ul class="editNotes">' +
+      notes.map((note) => '<li>' + esc(note) + '</li>').join('') +
+      '</ul><p class="helptext">Only the listed edits will apply. Check each timed sample for the moments you want.</p><ol class="cutList">' +
+      rows +
+      '</ol>',
     [
       back,
       [
@@ -326,10 +418,13 @@ function showCutDraft(p, before, draft) {
     'Work on cuts',
     '<p>Add the moments you want by clip number. Copy the request to chat and paste the suggested list below. You choose whether to share any recordings there.</p>' +
       '<details><summary>Match clip numbers to your local files</summary><ol class="cutNames"></ol></details>' +
+      '<div class="flowStep"><span class="stepNum">1</span><div>' +
       '<label class="field"><span>Request · Check before sharing</span><textarea id="cutRequest" class="edit" maxlength="8000" rows="5"></textarea></label>' +
       '<button class="secondary" id="copyCuts">Copy request</button>' +
       '<p class="subtext" id="cutShareStatus" role="status">The generated list has only a temporary code, clip numbers and times. Anything you type is included. Keep this timeline open until you apply the cuts.</p>' +
-      '<label class="field"><span>Suggested cuts</span><textarea id="cutReply" class="edit" rows="4" maxlength="3000" placeholder="Paste the reply, including the first line"></textarea></label>',
+      '</div></div><div class="flowStep"><span class="stepNum">2</span><div>' +
+      '<label class="field"><span>Suggested cuts</span><textarea id="cutReply" class="edit" rows="4" maxlength="3000" placeholder="Paste the reply, including the first line"></textarea></label>' +
+      '</div></div>',
     [
       cancel,
       [
@@ -400,24 +495,44 @@ function cutDetails(p, i) {
     $$('.cutBtn')[i + by]?.focus();
   };
   const number = 'type="number" min="0" max="' + c.ms / 1000 + '" step="0.001" required';
+  // The stage shows the original frame with the 9:16 window that Fill mode keeps,
+  // and a bar showing which part of the original this cut uses.
   const b = sheet(
     'Cut ' + (i + 1) + ' of ' + r.clips.length,
-    '<p class="wrapFile">' +
+    '<div class="cutStage"><div class="cutFrame' +
+      (link?.thumb ? '' : ' blank') +
+      '">' +
+      (link?.thumb ? '<img alt="" src="' + esc(link.thumb) + '">' : ico('creator')) +
+      '<i class="cropWindow" aria-hidden="true"></i></div>' +
+      '<div class="cutFacts"><b class="wrapFile">' +
       esc(c.name) +
-      ' · ' +
+      '</b><span>' +
       c.ms / 1000 +
-      ' s</p>' +
+      ' s original' +
+      (link ? '' : ' · Not linked') +
+      '</span><span class="trimBar" aria-hidden="true"><i></i></span><span class="trimText" aria-live="polite"></span></div></div>' +
+      '<div class="cutPlayer"></div>' +
       '<div class="countFields">' +
       field('In · Seconds', 'cutIn', c.start / 1000, number) +
       field('Out · Seconds', 'cutOut', c.end / 1000, number) +
       '</div>' +
-      '<label class="field"><span>Horizontal crop in Fill mode · Left to right</span><input type="range" id="cropPos" min="0" max="100" value="' +
+      '<label class="field rangeField"><span>Horizontal crop in Fill mode · Left to right</span><input type="range" id="cropPos" min="0" max="100" value="' +
       c.pos +
-      '"></label>' +
-      '<div class="buttonrow"><button id="moveCutUp" class="secondary">Save &amp; move earlier</button>' +
-      '<button id="moveCutDown" class="secondary">Save &amp; move later</button></div>' +
-      '<div class="buttonrow sourceRow"><button class="mutelink" id="linkOne">Relink this original</button>' +
-      (link && mac ? '<button class="mutelink" id="viewSource">Play original</button>' : '') +
+      '"><span class="rangeEnds" aria-hidden="true"><small>Left</small><small>' +
+      (r.mode === 'fit' ? 'Fit mode shows the whole frame' : 'Center') +
+      '</small><small>Right</small></span></label>' +
+      '<div class="buttonrow"><button id="moveCutUp" class="secondary">' +
+      ico('prev') +
+      'Save &amp; move earlier</button>' +
+      '<button id="moveCutDown" class="secondary">Save &amp; move later' +
+      ico('next') +
+      '</button></div>' +
+      '<div class="buttonrow sourceRow"><button class="mutelink" id="linkOne">' +
+      ico('connection') +
+      'Relink this original</button>' +
+      (link && mac
+        ? '<button class="mutelink" id="viewSource">' + ico('play') + 'Play original</button>'
+        : '') +
       '</div>',
     [
       [
@@ -435,11 +550,40 @@ function cutDetails(p, i) {
             },
             true
           ),
+        'secondary lead danger',
       ],
       cancel,
       ['Save cut', () => move(0, b), 'primary'],
     ]
   );
+  const crop = $('#cropPos', b),
+    win = $('.cropWindow', b),
+    still = $('.cutFrame img', b),
+    bar = $('.cutFacts .trimBar i', b),
+    inField = $('#cutIn', b),
+    outField = $('#cutOut', b);
+  const frame = () => {
+    const ratio = still?.naturalWidth ? still.naturalWidth / still.naturalHeight : 16 / 9,
+      share = r.mode === 'fit' ? 1 : Math.min(1, 9 / 16 / ratio);
+    win.style.width = share * 100 + '%';
+    win.style.left = (Number(crop.value) / 100) * (1 - share) * 100 + '%';
+  };
+  const trim = () => {
+    const from = Math.round(Number(inField.value) * 1000),
+      to = Math.round(Number(outField.value) * 1000),
+      ok = inField.value !== '' && outField.value !== '' && to - from >= 100 && from >= 0 && to <= c.ms;
+    bar.style.left = clamp(from / c.ms, 0, 1) * 100 + '%';
+    bar.style.width = clamp((to - from) / c.ms, 0, 1) * 100 + '%';
+    bar.parentElement.classList.toggle('bad', !ok);
+    $('.trimText', b).textContent = ok
+      ? from / 1000 + ' → ' + to / 1000 + ' s · ' + (to - from) / 1000 + ' s cut'
+      : 'Keep at least 0.1 s between in and out, within ' + c.ms / 1000 + ' s.';
+  };
+  crop.oninput = frame;
+  if (still) still.onload = frame;
+  inField.oninput = outField.oninput = trim;
+  frame();
+  trim();
   on('#moveCutUp', () => move(-1, b), b).disabled = i === 0;
   on('#moveCutDown', () => move(1, b), b).disabled = i === r.clips.length - 1;
   on(
@@ -453,21 +597,23 @@ function cutDetails(p, i) {
   on('#viewSource', () => api('reel', { verb: 'source', handle: link.handle }), b);
   if (link && !mac) {
     const v = make('video', { src: link.url, controls: '', playsinline: '', class: 'clipSource' });
-    b.append(v);
+    const player = $('.cutPlayer', b);
+    player.append(v);
     v.onloadedmetadata = () => (v.currentTime = c.start / 1000);
     const row = make('div', { class: 'buttonrow' });
     for (const [key, txt] of [
       ['cutIn', 'Use as start'],
       ['cutOut', 'Use as end'],
     ]) {
-      const bt = make('button', { class: 'mutelink' }, txt);
+      const bt = make('button', { class: 'secondary' }, txt);
       bt.onclick = () => {
         v.pause();
         $('#' + key, b).value = Math.min(c.ms, Math.round(v.currentTime * 1000)) / 1000;
+        trim();
       };
       row.append(bt);
     }
-    b.append(row);
+    player.append(row);
     $('#sheet').addEventListener('close', () => v.pause(), { once: true });
   }
 }
@@ -488,9 +634,11 @@ async function outputReel(p, verb) {
   if (verb === 'save') {
     b = sheet(
       'Export MP4',
-      '<p>1080 × 1920 · 30 fps · ' +
+      '<div class="exportCard"><span class="emptyBadge">' +
+        ico('download') +
+        '</span><div><b>Exporting your reel</b><p>1080 × 1920 · 30 fps · ' +
         Reels.total(recipe) / 1000 +
-        ' seconds</p>' +
+        ' seconds</p></div></div><div class="busyBar" role="progressbar" aria-label="Exporting"><i></i></div>' +
         '<p class="subtext">Choose a new filename in the Mac dialog. The export continues if you dismiss this message. Keep Jarv open.</p>',
       [
         ['Cancel export', () => api('reel', { verb: 'cancel' })],
@@ -509,14 +657,24 @@ async function outputReel(p, verb) {
 function playBrowserCut(r, map) {
   const b = sheet(
     'Preview cuts',
-    '<video playsinline class="verticalPreview"></video><p class="previewTitle"></p>' +
+    '<div class="cutSegments" aria-hidden="true">' +
+      r.clips.map(() => '<i></i>').join('') +
+      '</div><video playsinline class="verticalPreview"></video><p class="previewTitle"></p>' +
       '<div class="buttonrow"><button id="pausePreview" class="secondary">Play</button>' +
       '<button id="restartCuts" class="secondary">Restart</button></div>' +
       '<p class="subtext">Approximate preview. The Mac exports an MP4 using the saved cuts.</p>',
     [done]
   );
   const v = $('video', b),
-    btn = $('#pausePreview', b);
+    btn = $('#pausePreview', b),
+    segments = $('.cutSegments', b);
+  // Fill finished cuts, and the playing cut by its progress.
+  const paint = (at, share = 0) => {
+    if (!segments) return;
+    Array.from(segments.children).forEach((el, j) =>
+      el.style.setProperty('--p', String(j < at ? 1 : j > at ? 0 : share))
+    );
+  };
   v.muted = r.mute;
   v.style.objectFit = r.mode === 'fit' ? 'contain' : 'cover';
   let index = -1,
@@ -549,6 +707,7 @@ function playBrowserCut(r, map) {
     running = false;
     v.onloadedmetadata = v.onerror = null;
     v.pause();
+    paint(i);
     if (i >= r.clips.length) {
       control('Replay');
       return;
@@ -575,6 +734,8 @@ function playBrowserCut(r, map) {
   const tick = () => {
     if (!b.isConnected || !$('#sheet').open) return clean();
     const c = r.clips[index];
+    if (running && c)
+      paint(index, Math.min(1, Math.max(0, (v.currentTime * 1000 - c.start) / (c.end - c.start))));
     if (running && c && v.readyState >= 2 && !v.seeking && (v.ended || v.currentTime * 1000 >= c.end))
       pick(index + 1);
     frame = requestAnimationFrame(tick);

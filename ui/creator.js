@@ -11,6 +11,147 @@ const planStatus = (c) =>
     : c.when
       ? (c.when <= Date.now() ? 'Due ' : 'Planned ') + postDate(c.when)
       : 'Draft';
+// One status word per platform entry: posted, due, planned or draft.
+const chipState = (c) =>
+  c.posted ? 'posted' : c.when ? (c.when <= Date.now() ? 'due' : 'planned') : 'draft';
+const stateName = { posted: 'Posted', due: 'Due', planned: 'Planned', draft: 'Draft' };
+function statusChips(p) {
+  return Creator.platforms
+    .map((k) => {
+      const state = chipState(p[k]);
+      return '<em class="chip-' + state + '">' + Creator.brand[k] + ' · ' + stateName[state] + '</em>';
+    })
+    .join('');
+}
+// "Today · 6:30 PM" and "in 15 h" for the editor, calendar and time dialog. 12-hour times only.
+function whenText(at, opts = { weekday: 'short', month: 'short', day: 'numeric' }) {
+  const d = new Date(at),
+    w = Creator.when(at),
+    year = d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' };
+  return { day: w.day || displayDay(dayKey(d), { ...opts, ...year }), time: displayTime(d), rel: w.rel };
+}
+// Phone preview: an approximate Instagram or TikTok screen built from the draft.
+const glyphs = {
+  heart: 'M12 20.2s-7.6-4.5-7.6-10A4.3 4.3 0 0 1 12 7.5a4.3 4.3 0 0 1 7.6 2.7c0 5.5-7.6 10-7.6 10Z',
+  comment: 'M20.5 11.6a8.5 8.5 0 0 1-12.7 7.4L3.5 20.3l1.3-4.2a8.5 8.5 0 1 1 15.7-4.5Z',
+  send: 'M21.2 3.2 10.4 13.9M21.2 3.2l-6.6 17.6-4.2-6.9-7.1-4.1Z',
+  save: 'M6 20.5V4.8c0-.7.6-1.3 1.3-1.3h9.4c.7 0 1.3.6 1.3 1.3v15.7L12 16.2Z',
+  share: 'M13.5 4.5 21 11.6l-7.5 7v-4.2c-5.2 0-8.5 1.5-11 5 .9-5.6 4.2-10 11-10.6Z',
+  music:
+    'M9 17.5v-12l10-2v12M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm10-2a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
+  dots: 'M5 12h.01M12 12h.01M19 12h.01',
+};
+const glyph = (id, fill = false) =>
+  '<svg aria-hidden="true" viewBox="0 0 24 24" class="glyph"><path d="' +
+  glyphs[id] +
+  '" fill="' +
+  (fill ? 'currentColor' : 'none') +
+  '" stroke="currentColor" stroke-width="' +
+  (id === 'dots' ? 3.2 : 1.9) +
+  '" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// The Instagram feed shows the first 125 characters of a caption before "more".
+// Full-screen overlays (Reels, TikTok) show less; those cuts are approximate.
+function previewCaption(text, k, feed) {
+  const chars = Array.from(text.trim());
+  if (!chars.length) return '<span class="capEmpty">Your caption appears here</span>';
+  const limit = feed ? 125 : k === 'ig' ? 55 : 80,
+    cut = chars.length > limit;
+  return (
+    esc(chars.slice(0, limit).join('')).replace(
+      /(^|\s)([#@][\p{L}\p{N}_.]+)/gu,
+      '$1<span class="tag">$2</span>'
+    ) + (cut ? '… <span class="more">more</span>' : '')
+  );
+}
+function phoneMedia(p) {
+  if (p.kind === 'photo') {
+    const cv = photoSessions.get(p)?.current;
+    if (!cv) return null;
+    const n = Math.min(1, 540 / Math.max(cv.width, cv.height));
+    const copy = photoCanvas(cv, cv.width * n, cv.height * n);
+    copy.className = 'phoneShot';
+    return { el: copy, ratio: cv.width / cv.height };
+  }
+  const clip = p.reel.clips[0],
+    link = clip && mediaLinks(p).get(clip.id);
+  if (!link?.thumb) return null;
+  const img = make('img', { src: link.thumb, alt: '', class: 'phoneShot' });
+  img.style.objectFit = p.reel.mode === 'fit' ? 'contain' : 'cover';
+  img.style.objectPosition = clip.pos + '% 50%';
+  return { el: img };
+}
+function postPreview(p) {
+  const host = $('#phonePreview');
+  if (!host || studio.post !== p) return;
+  const k = studio.channel,
+    feed = p.kind === 'photo' && k === 'ig',
+    media = phoneMedia(p);
+  const name = (S.name || 'You').trim() || 'You',
+    avatar =
+      '<span class="phoneAvatar" aria-hidden="true">' + esc(Array.from(name)[0].toUpperCase()) + '</span>';
+  const empty =
+    '<span class="phoneEmpty">' +
+    ico(p.kind === 'photo' ? 'picture' : 'creator') +
+    '<span>' +
+    (p.kind === 'photo'
+      ? 'Choose a photo to preview'
+      : p.reel.clips.length
+        ? 'Relink clip 1 to preview'
+        : 'Add videos to preview') +
+    '</span></span>';
+  const caption = '<p class="phoneCaption"></p>';
+  host.className = 'phone ' + k + (feed ? ' feed' : ' full');
+  host.setAttribute('aria-label', 'Approximate ' + Creator.brand[k] + ' preview');
+  host.innerHTML = feed
+    ? '<div class="phoneScreen"><header class="feedHead">' +
+      avatar +
+      '<b>' +
+      esc(name) +
+      '</b>' +
+      glyph('dots') +
+      '</header><div class="feedMedia"></div><div class="feedActions">' +
+      glyph('heart') +
+      glyph('comment') +
+      glyph('send') +
+      '<span class="stretch"></span>' +
+      glyph('save') +
+      '</div>' +
+      caption +
+      '</div>'
+    : '<div class="phoneScreen"><div class="fullMedia"></div><div class="phoneTop">' +
+      (k === 'ig' ? '<b>Reels</b>' : '<span>Following</span><b>For You</b>') +
+      '</div><div class="phoneRail">' +
+      (k === 'tt' ? avatar : '') +
+      glyph('heart', k === 'tt') +
+      glyph('comment', k === 'tt') +
+      (k === 'tt' ? glyph('save', true) + glyph('share', true) : glyph('send') + glyph('dots')) +
+      '</div><div class="phoneMeta"><div class="phoneWho">' +
+      avatar +
+      '<b>' +
+      esc(name) +
+      '</b>' +
+      (k === 'ig' ? '<span class="followPill">Follow</span>' : '') +
+      '</div>' +
+      caption +
+      '<small>' +
+      glyph('music') +
+      'Original audio</small></div><i class="phoneProgress"></i></div>';
+  const box = $(feed ? '.feedMedia' : '.fullMedia', host);
+  if (media) box.append(media.el);
+  else box.innerHTML = empty;
+  // The feed keeps a photo between 4:5 portrait and 1.91:1 landscape.
+  if (feed) box.style.aspectRatio = String(media ? Math.min(1.91, Math.max(0.8, media.ratio)) : 0.8);
+  previewText(p);
+}
+function previewText(p) {
+  const host = $('#phonePreview'),
+    el = host && $('.phoneCaption', host);
+  if (!el) return;
+  const k = studio.channel,
+    name = (S.name || 'You').trim() || 'You';
+  const feed = host.classList.contains('feed');
+  el.innerHTML = (feed ? '<b>' + esc(name) + '</b> ' : '') + previewCaption(p[k].caption, k, feed);
+}
 function createDraft(kind) {
   if (S.posts.length >= Creator.limit) throw Error('Back up and remove a project before adding another.');
   const p = Creator.create(kind);
@@ -86,21 +227,31 @@ function drawQueue(root) {
     displayDay(studio.day, { weekday: 'short', month: 'short', day: 'numeric' }) +
     '</h3>' +
     '<button class="mutelink" id="queueDay">Plan a post</button></header><div id="dayPosts"></div></section>';
-  const week = $('.postWeek', root);
+  const week = $('.postWeek', root),
+    today = dayKey();
   for (const d of days) {
-    const n = queue.filter((p) => p.day === d).length;
+    const items = queue.filter((p) => p.day === d),
+      n = items.length;
+    // Up to three dots per day, tinted by status (posted, due, planned).
+    const dots = items
+      .slice(0, 3)
+      .map((q) => '<i class="dot-' + chipState(q.p[q.k]) + '"></i>')
+      .join('');
     const day = make(
       'button',
       {
         'aria-current': d === studio.day ? 'date' : 'false',
-        'aria-label': studioDay(d) + ', ' + n + ' posts',
+        'aria-label':
+          studioDay(d) + (d === today ? ', today' : '') + ', ' + n + (n === 1 ? ' post' : ' posts'),
+        class: d === today ? 'isToday' : '',
       },
       '<span>' +
         displayDay(d, { weekday: 'short' }) +
         '</span><b>' +
         Number(d.slice(-2)) +
-        '</b><span aria-hidden="true">' +
-        (n ? '●' : ' ') +
+        '</b><span class="dayDots" aria-hidden="true">' +
+        dots +
+        (n > 3 ? '<small>+' + (n - 3) + '</small>' : '') +
         '</span>'
     );
     day.onclick = () => change(d);
@@ -111,35 +262,58 @@ function drawQueue(root) {
   on('[data-today]', () => change(dayKey()), root);
   on('#queueDay', () => planFromDay(studio.day), root);
   const list = $('#dayPosts', root);
-  const row = ({ p, k }) => {
+  // Time first (12-hour), then the project, platform and status.
+  const row = ({ p, k, at }, other = false) => {
+    const state = chipState(p[k]),
+      w = whenText(at);
     const r = make(
       'button',
-      { class: 'dayProject' },
-      '<small>' + Creator.brand[k] + ' · ' + planStatus(p[k]) + '</small><b>' + esc(Creator.label(p)) + '</b>'
+      {
+        class: 'dayProject is-' + state,
+        'aria-label': Creator.label(p) + ', ' + Creator.brand[k] + ', ' + planStatus(p[k]),
+      },
+      '<span class="dayTime"><b>' +
+        w.time +
+        '</b><small>' +
+        (other ? w.day : stateName[state]) +
+        '</small></span><i class="coverArt mini ' +
+        p.kind +
+        '" aria-hidden="true">' +
+        ico('creator') +
+        '</i><span class="dayWhat"><b>' +
+        esc(Creator.label(p)) +
+        '</b><small>' +
+        Creator.brand[k] +
+        ' · ' +
+        (p.kind === 'photo' ? 'Photo' : 'Reel') +
+        (other ? ' · ' + stateName[state] : '') +
+        '</small></span>'
     );
+    const poster = projectPoster(p);
+    if (poster) $('.coverArt', r).replaceChildren(make('img', { src: poster, alt: '' }));
     r.onclick = () => compose(p, k);
     list.append(r);
   };
-  shown.forEach(row);
+  shown.forEach((q) => row(q));
   if (!shown.length) {
     const next = queue.find((q) => !q.p[q.k].posted && q.at > Date.now());
     list.append(
       make(
         'p',
-        { class: 'subtext' },
+        { class: 'subtext dayEmpty' },
         next
           ? 'Nothing on this date. Next planned post'
           : 'Nothing on this date. Choose a project and set a time for each platform.'
       )
     );
-    if (next) row(next);
+    if (next) row(next, true);
   }
   const earlier = due.filter((d) => d.day !== studio.day);
   if (earlier.length) {
     const late = make(
       'button',
-      { class: 'mutelink' },
-      earlier.length + ' due on other dates · Show earliest'
+      { class: 'lateLink' },
+      ico('timer') + earlier.length + ' due on other dates · Show earliest'
     );
     late.onclick = () => change(earlier[0].day);
     list.append(late);
@@ -167,21 +341,7 @@ function drawPostDeck(root, query) {
         '</small><strong>' +
         esc(Creator.label(p)) +
         '</strong><span class="postChips">' +
-        Creator.platforms
-          .map((k) => {
-            const state = p[k].posted
-              ? 'Posted'
-              : p[k].when
-                ? p[k].when <= Date.now()
-                  ? 'Due'
-                  : 'Planned'
-                : 'Draft';
-            // One status chip per platform, tinted by state (posted, due, planned, draft).
-            return (
-              '<em class="chip-' + state.toLowerCase() + '">' + Creator.brand[k] + ' · ' + state + '</em>'
-            );
-          })
-          .join('') +
+        statusChips(p) +
         '</span></span>'
     );
     card.onclick = () => compose(p);
@@ -247,25 +407,69 @@ function planFromDay(day) {
       ],
     ]
   );
-  for (const p of S.posts) $('#queueItem', b).append(make('option', { value: p.id }, esc(Creator.label(p))));
+  for (const p of S.posts)
+    $('#queueItem', b).append(
+      make('option', { value: p.id }, (p.kind === 'photo' ? 'Photo · ' : 'Reel · ') + esc(Creator.label(p)))
+    );
 }
 function postEditor(root, p) {
   const k = studio.channel,
-    c = p[k];
+    c = p[k],
+    state = chipState(c),
+    at = c.posted || c.when,
+    w = at ? whenText(at) : null,
+    last = c.stats.at(-1);
+  // The next step for this platform is the one primary action.
+  const lead = { draft: 'setPostPlan', planned: 'postHandoff', due: 'markPost', posted: 'logMetrics' }[state];
+  const btn = (id, label, icon = '') =>
+    '<button class="' +
+    (id === lead ? 'primary' : 'secondary') +
+    '" id="' +
+    id +
+    '">' +
+    (icon ? ico(icon) : '') +
+    label +
+    '</button>';
+  const readings = last
+    ? '<div class="miniStats" aria-label="Latest reading">' +
+      Object.entries(Creator.totals)
+        .filter(([key]) => last[key] != null)
+        .map(([key, title]) => '<span><b>' + last[key].toLocaleString('en-US') + '</b>' + title + '</span>')
+        .join('') +
+      '</div><p class="subtext">As of ' +
+      studioDay(last.day) +
+      ' · ' +
+      c.stats.length +
+      (c.stats.length === 1 ? ' reading' : ' readings') +
+      '</p>'
+    : '';
   root.innerHTML =
     '<header class="deskBar studioTools"><button class="mutelink" id="postBack">' +
     ico('prev') +
     'Creator Studio</button>' +
-    '<div class="buttonrow"><button class="secondary" id="copyPostBrief">Copy draft brief</button><button class="secondary" id="removePost">Delete</button></div></header>' +
+    '<div class="buttonrow"><button class="secondary" id="copyPostBrief">' +
+    ico('copy') +
+    'Copy draft brief</button><button class="secondary danger" id="removePost">' +
+    ico('trash') +
+    'Delete</button></div></header>' +
+    '<div class="editorHead"><p class="editorMeta"><span class="kindTag">' +
+    (p.kind === 'reel' ? 'Reel' : 'Photo') +
+    '</span><span class="postChips">' +
+    statusChips(p) +
+    '</span></p>' +
     '<input class="postTitle" aria-label="Project title" id="postTitle" maxlength="140" placeholder="Name your ' +
     p.kind +
-    '">' +
-    '<div id="projectMedia"></div><div class="composeGrid"><section class="studioPanel postBody"><h2>The idea</h2>' +
-    '<label class="field"><span>Story, shots or edit notes</span><textarea class="edit" id="storyText" rows="6" maxlength="3000" placeholder="A moment to open with, the story behind it, how it ends…"></textarea></label>' +
-    '<button class="mutelink" id="filmTime">Find time to ' +
+    '"></div>' +
+    '<div class="editorGrid"><div class="editorMain"><div id="projectMedia"></div>' +
+    '<section class="studioPanel postBody"><header class="panelHead"><h2>The idea</h2>' +
+    '<button class="mutelink" id="filmTime">' +
+    ico('calendar') +
+    'Find time to ' +
     (p.kind === 'reel' ? 'film' : 'shoot') +
-    '</button></section>' +
-    '<section class="studioPanel"><div class="platformTabs" role="group" aria-label="Change platform">' +
+    '</button></header>' +
+    '<label class="field"><span>Story, shots or edit notes</span><textarea class="edit" id="storyText" rows="5" maxlength="3000" placeholder="A moment to open with, the story behind it, how it ends…"></textarea></label>' +
+    '</section></div>' +
+    '<aside class="editorSide"><section class="studioPanel postPanel"><div class="platformTabs" role="group" aria-label="Change platform">' +
     Creator.platforms
       .map(
         (service) =>
@@ -273,31 +477,80 @@ function postEditor(root, p) {
           (service === k) +
           '" data-platform="' +
           service +
+          '" title="' +
+          Creator.brand[service] +
+          ' · ' +
+          stateName[chipState(p[service])] +
           '">' +
           Creator.brand[service] +
-          '</button>'
+          '<i class="tabDot dot-' +
+          chipState(p[service]) +
+          '" aria-hidden="true"></i></button>'
       )
       .join('') +
     '</div>' +
-    '<label class="field"><span>' +
+    '<figure class="previewWrap"><div id="phonePreview" class="phone"></div><figcaption>Approximate preview</figcaption></figure>' +
+    '<label class="field captionField"><span>' +
     Creator.brand[k] +
-    ' caption</span><textarea class="edit" rows="6" maxlength="3500" id="postCaption" placeholder="In your own words…"></textarea></label>' +
-    '<div class="deskBar"><div class="buttonrow"><button class="secondary" id="draftCaption">Work on caption</button><button class="mutelink" id="copyCaption">Copy caption</button></div><span id="capLength"></span></div>' +
-    '<div class="planInfo"><strong>' +
-    planStatus(c) +
-    '</strong><div class="buttonrow">' +
+    ' caption</span><textarea class="edit" rows="5" maxlength="3500" id="postCaption" placeholder="In your own words…"></textarea></label>' +
+    '<div class="captionTools"><div class="buttonrow"><button class="secondary" id="draftCaption">' +
+    ico('pencil') +
+    'Work on caption</button><button class="mutelink" id="copyCaption">' +
+    ico('copy') +
+    'Copy caption</button></div><span id="capLength"></span></div>' +
+    '<div class="planInfo is-' +
+    state +
+    '"><div class="planHead"><span class="planBadge" aria-hidden="true">' +
+    ico(state === 'posted' ? 'check' : state === 'draft' ? 'pencil' : 'calendar') +
+    '</span><div class="planText"><small><em class="chip-' +
+    state +
+    '">' +
+    (state === 'due' ? 'Due now' : stateName[state]) +
+    '</em>' +
+    Creator.brand[k] +
+    '</small><strong>' +
+    (w ? w.day + ' · ' + w.time : 'No time yet') +
+    '</strong><span>' +
+    (w
+      ? state === 'due'
+        ? 'Planned ' + w.rel + '. Publish, then mark it posted.'
+        : state === 'posted'
+          ? 'Posted ' + w.rel
+          : w.rel
+      : 'Plan a time and Jarv reminds you.') +
+    '</span></div></div>' +
+    (state === 'posted'
+      ? readings ||
+        '<p class="subtext">No readings yet. Log the totals ' + Creator.brand[k] + ' shows for this post.</p>'
+      : '') +
+    '<div class="buttonrow">' +
     (c.posted
-      ? '<button class="primary" id="logMetrics">Log analytics</button><button class="secondary" id="unpost">Undo posted</button>'
-      : '<button class="primary" id="setPostPlan">' +
-        (c.when ? 'Change plan' : 'Plan time') +
-        '</button><button class="secondary" id="markPost">Mark posted</button>') +
-    '<button class="secondary" id="postHandoff">Publishing &amp; reminders</button></div></div><p class="subtext">Planning sets a reminder. Publish in ' +
-    Creator.brand[k] +
-    ' yourself, then mark it here.</p></section></div>' +
-    '<p class="subtext">Text saves on this device. To collaborate, copy the brief and choose where to paste it.</p>';
+      ? [
+          ['logMetrics', 'Log analytics', 'plus'],
+          ['postHandoff', 'Publishing &amp; reminders'],
+        ]
+      : [
+          ['setPostPlan', c.when ? 'Change plan' : 'Plan time', 'calendar'],
+          ['markPost', 'Mark posted', 'check'],
+          ['postHandoff', 'Publishing &amp; reminders'],
+        ]
+    )
+      .sort((x, y) => (y[0] === lead) - (x[0] === lead))
+      .map((b) => btn(...b))
+      .join('') +
+    (c.posted ? '<button class="mutelink undoPosted" id="unpost">Undo posted</button>' : '') +
+    '</div></div>' +
+    (c.posted
+      ? ''
+      : '<p class="subtext">Planning sets a reminder. Publish in ' +
+        Creator.brand[k] +
+        ' yourself, then mark it here.</p>') +
+    '</section></aside></div>' +
+    '<p class="subtext editorFoot">Text saves on this device. To collaborate, copy the brief and choose where to paste it.</p>';
   on('#postBack', () => compose(), root);
   if (p.kind === 'reel') reelTimeline($('#projectMedia', root), p);
   else drawPhoto($('#projectMedia', root), p);
+  postPreview(p);
   on(
     '#removePost',
     () =>
@@ -318,7 +571,16 @@ function postEditor(root, p) {
       ),
     root
   );
-  const count = () => setText('#capLength', Array.from(c.caption).length + ' characters');
+  // Instagram allows 2,200 characters per caption. TikTok shows a plain count.
+  const count = () => {
+    const n = Array.from(c.caption).length,
+      el = $('#capLength', root);
+    el.textContent =
+      k === 'ig' ? n.toLocaleString('en-US') + ' / 2,200' : n.toLocaleString('en-US') + ' characters';
+    el.classList.toggle('over', k === 'ig' && n > 2200);
+    el.title = k === 'ig' && n > 2200 ? 'Over Instagram’s 2,200-character limit' : '';
+    previewText(p);
+  };
   function bind(id, obj, name) {
     const input = $(id, root);
     input.value = obj[name];
@@ -487,11 +749,14 @@ function postTime(p, k, posted = false, day = null) {
   const verb = posted ? 'Record posting' : 'Plan time';
   const b = sheet(
     verb + ' · ' + Creator.brand[k],
-    '<p>' +
+    '<p class="sheetLead">' +
       esc(Creator.label(p)) +
       '</p>' +
+      '<div class="quickTimes" role="group" aria-label="Quick picks"></div>' +
+      '<div class="whenFields">' +
       field('Day', 'postDay', chosen, 'type="date"') +
       field('Local time', 'postClock', base ? localBlock(base).time : '', 'type="time"') +
+      '</div><p class="whenLine" aria-live="polite"></p>' +
       '<p class="subtext">' +
       esc(Intl.DateTimeFormat().resolvedOptions().timeZone) +
       ' · ' +
@@ -500,7 +765,6 @@ function postTime(p, k, posted = false, day = null) {
         : 'This plan stays on your device. You publish in ' + Creator.brand[k] + '.') +
       '</p>',
     [
-      cancel,
       ...(!posted && c.when
         ? [
             [
@@ -510,9 +774,11 @@ function postTime(p, k, posted = false, day = null) {
                 hideSheet();
                 savedPost();
               },
+              'secondary lead',
             ],
           ]
         : []),
+      cancel,
       [
         posted ? 'Mark posted' : 'Save plan',
         () => {
@@ -528,6 +794,78 @@ function postTime(p, k, posted = false, day = null) {
       ],
     ]
   );
+  // A readable summary of the chosen time (12-hour) and a few one-click picks.
+  const dayIn = $('#postDay', b),
+    clock = $('#postClock', b),
+    line = $('.whenLine', b),
+    picks = $('.quickTimes', b);
+  const show = () => {
+    let at = NaN;
+    try {
+      at = Creator.time(dayIn.value, clock.value);
+    } catch {}
+    for (const chip of $$('button', picks))
+      chip.setAttribute(
+        'aria-pressed',
+        String(chip.dataset.day === dayIn.value && chip.dataset.time === clock.value)
+      );
+    if (!Number.isFinite(at)) {
+      line.className = 'whenLine';
+      line.textContent = 'Choose a day and a time.';
+      return;
+    }
+    const wrong = posted ? at > Date.now() : at <= Date.now(),
+      w = whenText(at, { weekday: 'long', month: 'long', day: 'numeric' });
+    line.className = 'whenLine' + (wrong ? ' warn' : '');
+    line.textContent =
+      w.day + ' at ' + w.time + ' · ' + (wrong ? (posted ? 'Still ahead' : 'Already passed') : w.rel);
+  };
+  const slot = (key, time) => {
+    try {
+      return Creator.time(key, time);
+    } catch {
+      return NaN;
+    }
+  };
+  const options = [];
+  if (posted) {
+    const ago = new Date(Date.now() - 3600e3);
+    options.push(
+      ['Just now', dayKey(now), localBlock(now).time],
+      ['1 hour ago', dayKey(ago), localBlock(ago).time]
+    );
+    const y = shiftDay(dayKey(), -1);
+    options.push(['Yesterday ' + displayTime(new Date(slot(y, '18:00'))), y, '18:00']);
+  } else {
+    const start = day || dayKey(),
+      soon = Date.now() + 10 * 60000;
+    for (const [by, time] of [
+      [0, '12:00'],
+      [0, '18:00'],
+      [0, '20:00'],
+      [1, '09:00'],
+      [1, '12:00'],
+      [1, '18:00'],
+      [2, '12:00'],
+    ]) {
+      const key = shiftDay(start, by),
+        at = slot(key, time);
+      if (!(at > soon) || options.length >= 4) continue;
+      const w = whenText(at, { weekday: 'short' });
+      options.push([w.day + ' ' + w.time, key, time]);
+    }
+  }
+  for (const [label, key, time] of options) {
+    const chip = make('button', { type: 'button', 'data-day': key, 'data-time': time }, esc(label));
+    chip.onclick = () => {
+      dayIn.value = key;
+      clock.value = time;
+      show();
+    };
+    picks.append(chip);
+  }
+  dayIn.oninput = clock.oninput = dayIn.onchange = clock.onchange = show;
+  show();
 }
 function studioSettings() {
   sheet(
@@ -598,13 +936,20 @@ function postHandoff(p, k) {
     service = k === 'ig' ? 'Meta Business Suite' : 'TikTok Studio';
   const b = sheet(
     Creator.brand[k] + ' · Publishing',
-    '<div class="island"><h3>Finish in ' +
+    '<div class="island handoffStep"><h3><span class="stepNum">1</span>Finish in ' +
       service +
       '</h3>' +
+      '<blockquote class="capQuote">' +
+      (c.caption.trim()
+        ? esc(c.caption.trim())
+        : '<span class="capEmpty">No ' + Creator.brand[k] + ' caption yet</span>') +
+      '</blockquote>' +
       '<p class="helptext">Copy your caption, then open ' +
       service +
       ' and choose the finished media there. Check your profile, time zone and the options available to your account. Opening the site sends no drafts or files.</p>' +
-      '<div class="buttonrow"><button id="copyToPost" class="secondary">Copy caption</button>' +
+      '<div class="buttonrow"><button id="copyToPost" class="secondary">' +
+      ico('copy') +
+      'Copy caption</button>' +
       (mac
         ? '<button id="goService" class="primary">Open ' + service + '</button>'
         : '<a class="cta" target="_blank" rel="noopener noreferrer" href="' +
@@ -612,7 +957,7 @@ function postHandoff(p, k) {
           '">Open ' +
           service +
           '</a>') +
-      '</div></div><div class="island"><h3>' +
+      '</div></div><div class="island handoffStep"><h3><span class="stepNum">2</span>' +
       planStatus(c) +
       '</h3><p class="helptext">' +
       (mac && alertsOn

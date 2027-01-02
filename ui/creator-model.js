@@ -167,7 +167,32 @@ function makeCreator({ uid, validId, validText, dayKey, localTimeExists, Reels }
       '',
     ].join('\r\n');
   }
+  // Presentation only: a day word and a short distance for a planned or posted time,
+  // such as { day: 'Tomorrow', rel: 'in 14 h' } or { day: '', rel: '3 days ago' }.
+  function when(at, now = Date.now()) {
+    const key = (ms, by = 0) => {
+      const d = new Date(ms);
+      d.setDate(d.getDate() + by);
+      return dayKey(d);
+    };
+    const day = key(at);
+    const word = { [key(now)]: 'Today', [key(now, 1)]: 'Tomorrow', [key(now, -1)]: 'Yesterday' }[day] || '';
+    const gap = Math.abs(at - now),
+      min = Math.round(gap / 60000),
+      hours = Math.round(gap / 3600000),
+      days = Math.round(gap / 86400000);
+    const size =
+      min < 1
+        ? ''
+        : min < 60
+          ? min + ' min'
+          : hours < 24
+            ? hours + ' h'
+            : days + (days === 1 ? ' day' : ' days');
+    return { day: word, rel: !size ? 'now' : at > now ? 'in ' + size : size + ' ago' };
+  }
   return {
+    when,
     platforms,
     brand,
     label,

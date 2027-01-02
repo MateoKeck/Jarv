@@ -107,6 +107,10 @@ function setImage(p, cv, original = false) {
   a.thumb = thumb;
   if (studio.post === p && S.area === 'creator') drawPhoto($('#projectMedia'), p);
 }
+// Redraw the open editor so the Unsaved edits label and Save PNG emphasis clear.
+function showSaved(p) {
+  if (studio.post === p && S.area === 'creator') drawPhoto($('#projectMedia'), p);
+}
 function currentPhoto(p, session, revision) {
   return S.posts.includes(p) && photoSessions.get(p) === session && session?.revision === revision;
 }
@@ -191,10 +195,10 @@ function reviewPhoto(p, cv, details) {
     proposal = a.proposed;
   const b = sheet(
     'Review photo edit',
-    '<p>' +
+    '<p class="sheetLead">' +
       esc(details) +
-      '</p><div class="comparePhoto"></div>' +
-      '<button class="mutelink" id="togglePhoto">See before</button>',
+      '</p><div class="comparePhoto" data-state="Edit"></div>' +
+      '<button class="secondary" id="togglePhoto">See before</button>',
     [
       cancel,
       [
@@ -217,6 +221,7 @@ function reviewPhoto(p, cv, details) {
     (button) => {
       before = !before;
       view.replaceChildren(before ? photoCanvas(current) : cv);
+      view.dataset.state = before ? 'Before' : 'Edit';
       button.textContent = before ? 'See edit' : 'See before';
     },
     b
@@ -229,7 +234,10 @@ async function writePhoto(p) {
   const canMarkSaved = () => currentPhoto(p, a, revision) && !a.busy && !a.proposed;
   if (mac) {
     if ((await api('photoSave', { png: photoData(current) })) !== true) return;
-    if (canMarkSaved()) a.dirty = false;
+    if (canMarkSaved()) {
+      a.dirty = false;
+      showSaved(p);
+    }
     toast('PNG saved.');
     return;
   }
@@ -257,7 +265,10 @@ async function writePhoto(p) {
         [
           'I saved the file',
           () => {
-            if (canMarkSaved()) a.dirty = false;
+            if (canMarkSaved()) {
+              a.dirty = false;
+              showSaved(p);
+            }
             hideSheet();
           },
           'primary',
@@ -267,38 +278,85 @@ async function writePhoto(p) {
   } else toast('Download requested. Check your downloads before closing.', 5500);
 }
 
+// One-click looks and crops. Each opens the same review as a typed command.
+const photoLooks = [
+  ['Warmer', 'warmer'],
+  ['Cooler', 'cooler'],
+  ['Brighter', 'brighter'],
+  ['Darker', 'darker'],
+  ['Black & white', 'black and white'],
+];
+const photoCrops = [
+  ['4:5 feed', '4:5'],
+  ['9:16 reel', '9:16'],
+  ['1:1 square', '1:1'],
+];
 function drawPhoto(host, p) {
   const a = photoSessions.get(p);
-  const file = p.photo ? ' · ' + esc(p.photo) : '';
   const oldScroll = $('.canvasFrame', host);
   const scroll = a?.zoom ? [oldScroll?.scrollLeft || 0, oldScroll?.scrollTop || 0] : [0, 0];
+  if (!a) {
+    host.innerHTML =
+      '<section class="studioPanel photoEditor"><header class="deskBar mediaHead"><h2>Photo editor</h2></header>' +
+      '<div class="mediaEmpty"><div class="emptyFrames photo" aria-hidden="true"><i></i><i></i><i></i></div>' +
+      '<div><h3>Choose a photo</h3><p>Crop for the feed or a reel, warm it up, heal small spots or ask for an AI edit. Working copies stay on this device, up to 2048 pixels on the longest edge.' +
+      (p.photo ? ' Last used: <span class="wrapFile">' + esc(p.photo) + '</span>.' : '') +
+      '</p></div><button id="photoChoose" class="primary">' +
+      ico('picture') +
+      'Choose photo</button></div></section>';
+    on('#photoChoose', () => choosePhoto(p), host);
+    postPreview(p);
+    return;
+  }
   host.innerHTML =
-    '<section class="studioPanel photoEditor"><header class="deskBar"><h2>Photo editor</h2>' +
-    '<div class="buttonrow"><button id="photoChoose" class="' +
-    (a ? 'secondary' : 'primary') +
-    '">' +
-    (a ? 'Replace photo' : 'Choose photo') +
-    '</button>' +
-    (a ? '<button class="primary" id="photoWrite">Save PNG</button>' : '') +
-    '</div></header>' +
-    '<p class="subtext wrapFile">On this device · Export to keep your image edits. Working copies are limited to 2048 pixels on the longest edge.' +
-    file +
-    '</p>' +
-    (a
-      ? '<div class="photoGrid"><div class="canvasFrame"></div><div class="photoControls">' +
-        '<div class="deskBar"><label>Zoom <select id="photoZoom" class="select"><option value="0">Fit</option><option value="1">100%</option><option value="2">200%</option></select></label>' +
-        '<button class="mutelink" id="photoUndo">Undo last edit</button></div>' +
-        '<label class="field"><span>Describe an edit</span><textarea class="edit" rows="3" id="photoAsk" maxlength="600" placeholder="Make it warmer and crop to 4:5"></textarea></label>' +
-        '<p class="subtext">Local commands include warmer, cooler, brighter, darker, black and white, and centered 1:1, 4:5 or 9:16 crops.</p>' +
-        '<div class="buttonrow"><button class="secondary" id="lookPrompt">Preview local edit</button><button class="secondary" id="promptPhoto">AI edit options</button></div>' +
-        '<div class="deskBar"><label><input type="checkbox" id="healSwitch"> Heal a spot</label>' +
-        '<label class="brushRange">Size <input id="brush" type="range" min="0.2" max="8" step="0.1"></label></div>' +
-        '<p class="subtext" id="brushTip"></p>' +
-        '<button id="photoClose" class="mutelink">Close photo</button></div></div>'
-      : '') +
+    '<section class="studioPanel photoEditor"><header class="deskBar mediaHead"><div><h2>Photo editor</h2>' +
+    '<p class="mediaMeta"><span class="wrapFile">' +
+    esc(p.photo || 'Photo') +
+    '</span><span>' +
+    a.current.width +
+    ' × ' +
+    a.current.height +
+    '</span>' +
+    (a.dirty ? '<span class="unsaved">Unsaved edits</span>' : '') +
+    '</p></div>' +
+    '<div class="buttonrow"><button id="photoChoose" class="secondary">Replace photo</button>' +
+    '<button class="' +
+    (a.dirty ? 'primary' : 'secondary') +
+    '" id="photoWrite">' +
+    ico('download') +
+    'Save PNG</button></div></header>' +
+    '<div class="photoGrid"><div class="photoStage"><div class="canvasFrame"></div>' +
+    '<div class="stageBar"><div class="zoomSeg" role="group" aria-label="Zoom">' +
+    [
+      ['0', 'Fit'],
+      ['1', '100%'],
+      ['2', '200%'],
+    ]
+      .map(([z, label]) => '<button data-zoom="' + z + '">' + label + '</button>')
+      .join('') +
+    '</div><p class="subtext" id="brushTip"></p></div></div>' +
+    '<div class="photoControls">' +
+    '<section class="toolGroup"><h3>Quick looks</h3><div class="lookChips" data-set="looks"></div>' +
+    '<h3>Crop for</h3><div class="lookChips" data-set="crops"></div></section>' +
+    '<section class="toolGroup"><label class="field"><span>Describe an edit</span><textarea class="edit" rows="2" id="photoAsk" maxlength="600" placeholder="Make it warmer and crop to 4:5"></textarea></label>' +
+    '<div class="buttonrow"><button class="secondary" id="lookPrompt">Preview local edit</button>' +
+    '<button class="mutelink" id="photoUndo">' +
+    ico('reset') +
+    'Undo last edit</button></div>' +
+    '<p class="subtext">Local commands include warmer, cooler, brighter, darker, black and white, and centered 1:1, 4:5 or 9:16 crops.</p></section>' +
+    '<section class="toolGroup toolRow"><label class="toggleChip"><input type="checkbox" id="healSwitch">' +
+    ico('pencil') +
+    'Heal a spot</label><label class="brushRange">Size <input id="brush" type="range" min="0.2" max="8" step="0.1"></label></section>' +
+    '<section class="toolGroup aiGroup"><div><h3>AI edit</h3><p class="subtext">' +
+    (mac
+      ? 'Remove people or objects with your own OpenAI key. You review each paid request first.'
+      : 'Copy instructions to a chat, or use masked edits in the Mac app.') +
+    '</p></div><button class="secondary" id="promptPhoto">AI edit options</button></section>' +
+    '<button id="photoClose" class="mutelink">Close photo</button></div></div>' +
+    '<p class="subtext">On this device · Export to keep your image edits. Working copies are limited to 2048 pixels on the longest edge.</p>' +
     '</section>';
   on('#photoChoose', () => choosePhoto(p), host);
-  if (!a) return;
+  postPreview(p);
   const box = $('.canvasFrame', host),
     cv = a.current;
   cv.className = 'livePhoto';
@@ -307,24 +365,26 @@ function drawPhoto(host, p) {
   on('#promptPhoto', () => photoPromptOptions(p, a), host);
   const heal = $('#healSwitch', host),
     brush = $('#brush', host),
-    zoom = $('#photoZoom', host);
+    zooms = $$('[data-zoom]', host);
   const radius = () => Math.max(1, Math.round((Math.min(cv.width, cv.height) * a.size) / 100));
   const update = () => {
     cv.style.cursor = a.heal ? 'crosshair' : 'default';
     cv.style.width = a.zoom ? cv.width * a.zoom + 'px' : 'auto';
     cv.classList.toggle('fitPhoto', !a.zoom);
+    box.classList.toggle('healing', a.heal);
     brush.disabled = !a.heal;
+    for (const z of zooms) z.setAttribute('aria-pressed', String(Number(z.dataset.zoom) === a.zoom));
     $('#brushTip', host).textContent = a.heal
       ? 'Tap the spot to replace a ' + 2 * radius() + ' px patch with nearby texture. Zoom in for detail.'
-      : cv.width + ' × ' + cv.height + ' · Enable spot healing for small marks.';
+      : 'Turn on Heal a spot to cover small marks.';
   };
-  zoom.value = String(a.zoom);
   heal.checked = a.heal;
   brush.value = String(a.size);
-  zoom.onchange = () => {
-    a.zoom = Number(zoom.value);
-    update();
-  };
+  for (const z of zooms)
+    z.onclick = () => {
+      a.zoom = Number(z.dataset.zoom);
+      update();
+    };
   heal.onchange = () => {
     a.heal = heal.checked;
     update();
@@ -336,6 +396,20 @@ function drawPhoto(host, p) {
   update();
   box.scrollLeft = scroll[0];
   box.scrollTop = scroll[1];
+  const preview = (command) => {
+    const look = photoLook(command);
+    if (!look) throw Error('Try a color or crop command, or enable spot healing to cover a small mark.');
+    reviewPhoto(p, applyLook(a.current, look), 'Only these changes will apply · ' + look.ops.join(' · '));
+  };
+  for (const [set, list] of [
+    ['looks', photoLooks],
+    ['crops', photoCrops],
+  ])
+    for (const [label, command] of list) {
+      const chip = make('button', { class: 'hintChip' }, label);
+      chip.onclick = () => attempt(() => preview(command));
+      $('[data-set="' + set + '"]', host).append(chip);
+    }
   cv.onclick = (e) =>
     attempt(() => {
       if (!a.heal) return;
@@ -361,9 +435,7 @@ function drawPhoto(host, p) {
         toast('Tap the mark on the photo.');
         return;
       }
-      const look = photoLook(a.prompt);
-      if (!look) throw Error('Try a color or crop command, or enable spot healing to cover a small mark.');
-      reviewPhoto(p, applyLook(a.current, look), 'Only these changes will apply · ' + look.ops.join(' · '));
+      preview(a.prompt);
     },
     host
   );

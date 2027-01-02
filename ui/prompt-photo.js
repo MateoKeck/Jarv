@@ -88,14 +88,20 @@ function showImageJob(root, p, a) {
   cv.classList.add('fitPhoto');
   $('#photoWrite', root).disabled = true;
   $('#photoChoose', root).disabled = true;
+  for (const zoom of $$('.stageBar button', root)) zoom.disabled = true;
+  $('.canvasFrame', root).classList.toggle('working', !!a.busy);
   const controls = $('.photoControls', root);
   if (a.busy) {
     controls.innerHTML =
-      '<p role="status">Waiting for the photo edit. Keep Jarv open. You can return to this project while it processes.</p>';
+      '<div class="jobCard" role="status"><span class="spinner" aria-hidden="true"></span><div><b>Editing with AI</b>' +
+      '<p>Waiting for the photo edit. Keep Jarv open. You can return to this project while it processes.</p></div></div>';
   } else {
     controls.innerHTML =
-      '<p>Review this result before saving a copy. It stays in memory until you keep or discard it.</p>' +
-      '<button class="primary" id="seeResult">Review AI edit</button><button class="mutelink" id="rejectImage">Discard result</button>';
+      '<div class="jobCard ready"><span class="emptyBadge">' +
+      ico('check') +
+      '</span><div><b>AI result ready</b>' +
+      '<p>Review this result before saving a copy. It stays in memory until you keep or discard it.</p></div></div>' +
+      '<div class="buttonrow"><button class="primary" id="seeResult">Review AI edit</button><button class="mutelink" id="rejectImage">Discard result</button></div>';
     on('#seeResult', () => reviewPhoto(p, a.proposed.canvas, a.proposed.details), root);
     on(
       '#rejectImage',
