@@ -766,7 +766,30 @@ function bindInspector(box, p, k) {
   };
   on('.floorMic', () => captureToggle('station', area), box);
   on('.floorSaved', (btn) => savedMenu(btn, p, k, area), box);
-  on('.pressReturn', () => floorReturn(p, k), box);
+  // Press Return sends one Return per deliberate press. A key press acts on release and never
+  // repeats, a modified Return (⌘, Ctrl, ⌥) does nothing here, and afterwards focus goes back to
+  // the instruction box, so a stray Space or Return types into the draft instead of sending again.
+  const ret = $('.pressReturn', box);
+  let armed = false;
+  ret.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (!e.repeat) armed = !e.metaKey && !e.ctrlKey && !e.altKey && !imeEnter(e);
+  });
+  ret.addEventListener('keyup', (e) => {
+    if (e.key !== 'Enter' || !armed) return;
+    armed = false;
+    ret.click();
+  });
+  ret.addEventListener('blur', () => (armed = false));
+  on(
+    '.pressReturn',
+    () => {
+      area.focus({ preventScroll: true });
+      return floorReturn(p, k);
+    },
+    box
+  );
   on(
     '.floorGo',
     () => {
@@ -887,6 +910,9 @@ function floorPaste(p, k, area) {
 async function floorReturn(p, k) {
   const s = session(p, k);
   if (!s?.live) throw Error('This terminal has ended.');
+  // A double click is one press: a second Return within 0.7 s of the last is dropped.
+  if (Date.now() - (s.returned || 0) < 700) return;
+  s.returned = Date.now();
   const pasted = s.pasted;
   await api('input', { id: s.id, text: '\r' });
   // A paste made while Return was on its way still waits for its own Return.
