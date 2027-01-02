@@ -271,6 +271,8 @@ function sheet(title, html, buttons = []) {
   closeMenu();
   stopCapture();
   const box = $('#sheet');
+  box.className = '';
+  box.onclick = null;
   box.innerHTML =
     '<header class="sheetTitle"><h2 id="sheetTitle">' +
     esc(title) +
@@ -515,25 +517,31 @@ function backups() {
           '<p class="subtext">One file for all five apps and settings, including health records. Save photos separately and keep the original clips.</p>' +
           '<div class="buttonrow"><button class="primary" id="outBrowser">Export all</button>' +
           '<button class="secondary" id="inBrowser">Restore all…</button></div></section>') +
+      '<div>' +
       [
-        ['projects', 'Coding Station'],
-        ['planner', 'Jarvis planner & memory'],
-        ['records', 'Health records'],
+        ['projects', 'Coding Station', 'Tasks, notes and prompts', 'shell'],
+        ['planner', 'Jarvis', 'Planner, journal, memory', 'atom'],
+        ['records', 'Health', 'Daily summaries and targets', 'pulse'],
       ]
         .map(
-          ([k, label]) =>
-            '<div class="splitrow"><b>' +
-            label +
-            '</b><div class="buttonrow">' +
-            iconbtn('download', 'Export ' + label, 'out-' + k) +
-            iconbtn('upload', 'Import ' + label, 'in-' + k) +
-            '</div></div>'
+          ([k, label, what, sym]) =>
+            '<div class="provider">' + ico(sym) + '<div><b>' + label + '</b><small>' + what + '</small></div>' +
+            '<button class="secondary in-' + k + '" aria-label="Import ' + label + '">Import</button>' +
+            '<button class="secondary out-' + k + '" aria-label="Export ' + label + '">Export</button></div>'
         )
         .join('') +
-      '<div class="buttonrow"><button class="secondary" id="tapeBackup">Market backups</button><button class="secondary" id="studioBackup">Creator backups</button></div>' +
-      '<button class="secondary" id="mdSave">' +
-      ico('notes') +
-      'Export memory to Markdown</button>',
+      [
+        ['tapeBackup', 'Market Desk', 'Watchlist, readings, call prep', 'market', 'Manage'],
+        ['studioBackup', 'Creator Studio', 'Projects, plans, analytics', 'creator', 'Manage'],
+        ['mdSave', 'Memory as Markdown', 'For Obsidian or any text editor', 'notes', 'Export'],
+      ]
+        .map(
+          ([id, label, what, sym, act]) =>
+            '<div class="provider">' + ico(sym) + '<div><b>' + label + '</b><small>' + what + '</small></div>' +
+            '<button class="secondary" id="' + id + '" aria-label="' + act + ' ' + label + '">' + act + '</button></div>'
+        )
+        .join('') +
+      '</div>',
     [done]
   );
   on('#tapeBackup', marketSources, b);

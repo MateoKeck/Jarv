@@ -1029,15 +1029,16 @@ function memoryPage(root) {
   root.innerHTML =
     '<header class="dashTitle"><div><h1>Memory &amp; routines</h1></div><div class="buttonrow"><button id="mdOut" class="secondary">' +
     ico('download') +
-    'Markdown</button>' +
+    'Export</button>' +
     '<button id="addMemory" class="primary">' +
     ico('plus') +
-    'Memory</button></div></header>' +
+    'New memory</button></div></header>' +
     '<p class="helptext">Private notes and reusable requests. Only what you explicitly save appears here.</p>' +
     '<input id="msearch" type="search" class="edit" placeholder="Find a memory or routine" aria-label="Filter memories and routines">' +
     '<div class="memoColumns"></div>';
   on('#mdOut', exportMemory);
   on('#addMemory', () => saveMemory(null));
+  $('#msearch').hidden = $('#mdOut').hidden = !S.plan.memory.length && !S.plan.routines.length;
   const redraw = () => {
     const cols = $('.memoColumns');
     cols.replaceChildren();

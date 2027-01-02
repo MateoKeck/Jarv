@@ -278,7 +278,7 @@ function pullView(p, host) {
           : 'GitHub access is available in the Mac app. The web preview has no account access.') +
         '</p>'
     );
-    root.append(empty);
+    root.replaceChildren(empty);
     button(empty, mac ? 'Link repository' : 'Set up on Mac', () => linkGitHub(p), true);
     return;
   }

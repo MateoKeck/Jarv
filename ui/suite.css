@@ -156,10 +156,13 @@ body:not([data-scene='station']) .moonlit {
   align-items: center;
   gap: 0.87rem;
   border-bottom: 1px solid var(--line);
-  padding: 0.78rem 0;
+  padding: 0.6rem 0;
 }
 .provider:first-child {
   padding-top: 0.28rem;
+}
+.provider:last-child {
+  border-bottom: 0;
 }
 .provider div {
   flex: 1;
@@ -171,11 +174,19 @@ body:not([data-scene='station']) .moonlit {
   margin-top: 0.21rem;
 }
 .provider b {
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .provider button {
-  font-size: 0.86rem;
-  padding: 0.38rem 0.72rem;
+  min-width: 5.5rem;
+  min-height: var(--ctl-sm);
+  padding: 0 0.7rem;
+  font-size: var(--fs-sm);
+}
+.provider button + button {
+  margin-left: -0.4rem;
+}
+.provider .on {
+  color: var(--mint);
 }
 .activity-grid {
   display: grid;
@@ -671,6 +682,10 @@ h3 + .text-small {
   font-size: var(--fs-md);
   text-wrap: balance;
 }
+.cardplace > .emptyState,
+.toolarea > .emptyState {
+  min-height: 100%;
+}
 .emptyState button {
   margin-top: 0.5rem;
 }
@@ -816,6 +831,9 @@ h3 + .text-small {
   letter-spacing: -0.055em;
   font-variant-numeric: tabular-nums;
 }
+.snapshot .nil {
+  line-height: 2.55rem;
+}
 .duecard {
   grid-area: tasks;
 }
@@ -906,7 +924,7 @@ h3 + .text-small {
   padding: 0.57rem 0;
 }
 .weekdash :is(.duecard, .habitscard, .goalscard) .cardplace {
-  min-height: 12.4rem;
+  min-height: 9rem;
   max-height: 19rem;
   overflow: auto;
 }

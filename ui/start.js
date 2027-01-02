@@ -250,22 +250,37 @@ function palette() {
   ];
   const body = sheet(
     'Find in Jarv',
-    '<input autofocus id="find" type="search" class="edit" aria-label="Find commands" placeholder="Search apps, projects, tasks, and prompts…"><div id="paletteList"></div>'
+    '<input autofocus id="find" type="search" class="edit" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-label="Find commands" placeholder="Search apps, projects, tasks, and prompts…"><div id="paletteList" role="listbox" aria-label="Results"></div>'
   );
+  $('#sheet').classList.add('palette');
+  // The close button is hidden here, so a click outside closes it too.
+  $('#sheet').onclick = (e) => e.target === $('#sheet') && hideSheet();
   const field = $('#find', body),
     list = $('#paletteList', body);
+  const rank = (text) => {
+    const q = field.value.trim().toLowerCase(),
+      t = text.toLowerCase();
+    return t.startsWith(q) ? 0 : t.includes(' ' + q) ? 1 : 2;
+  };
   let i = 0;
   const highlightChoice = () => {
-    $$('button', list).forEach((x, index) => x.classList.toggle('cur', index === i));
+    $$('button', list).forEach((x, index) => {
+      x.classList.toggle('cur', index === i);
+      x.setAttribute('aria-selected', String(index === i));
+    });
+    field.setAttribute('aria-activedescendant', $('.cur', list)?.id || '');
     list.children[i]?.scrollIntoView({ block: 'nearest' });
   };
   const draw = () => {
     list.replaceChildren();
     i = 0;
-    for (const [text, fn, icon, cat] of rows.filter((r) => matchesQuery(r[0], field.value)).slice(0, 55)) {
+    for (const [text, fn, icon, cat] of rows
+      .filter((r) => matchesQuery(r[0], field.value))
+      .sort((a, b) => rank(a[0]) - rank(b[0]))
+      .slice(0, 55)) {
       const b = make(
         'button',
-        { class: 'mitem' },
+        { class: 'mitem', role: 'option', id: 'hit' + list.childElementCount, tabindex: -1 },
         (typeof icon === 'number' ? chip(icon) : ico(icon)) +
           '<span class="trunc">' +
           esc(text) +
@@ -279,14 +294,15 @@ function palette() {
       };
       list.append(b);
     }
-    if (!list.childElementCount) list.textContent = 'No results';
+    if (!list.childElementCount)
+      list.innerHTML = '<div class="emptyState">' + ico('search') + '<h3>No results</h3><p>Try an app, a workspace or a task title.</p></div>';
     highlightChoice();
   };
   field.oninput = draw;
   field.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
-      list.children[i]?.click();
+      $$('button', list)[i]?.click();
     }
     if (/Arrow(Down|Up)/.test(e.key) && list.children.length) {
       e.preventDefault();

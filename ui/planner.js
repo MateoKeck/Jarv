@@ -49,7 +49,9 @@ function taskRow(list, t, p, opts = {}) {
   );
   const due =
     t.due || (p && opts.cross)
-      ? [opts.cross && p ? p.name : '', t.due ? taskWhen(t) : ''].filter(Boolean).join('   ·   ')
+      ? [opts.cross && p ? p.name : '', t.due ? (!t.done && t.due < dayKey() ? 'Overdue · ' : '') + taskWhen(t) : '']
+          .filter(Boolean)
+          .join(' · ')
       : '';
   const btn = $('.checktext', row);
   $('input', row).dataset.focus = t.id;
@@ -118,14 +120,14 @@ function taskDialog(existing = null, project = null, seed = {}, after = () => {}
       field('Due date', 'due', t.due, 'type="date"') +
       field('Local time', 'dueTime', t.time, 'type="time"') +
       '</div>' +
-      (t.assumed ? '<p class="subtext">You didn’t say am or pm. Check the time before saving.</p>' : '') +
+      (t.assumed ? '<div class="splitrow assumed"><span class="warn">You didn’t say am or pm.</span><button class="secondary" id="flipTime"></button></div>' : '') +
       field(
         'Length in minutes (optional)',
         'taskLength',
         t.minutes || '',
         'type="number" min="1" max="480" step="1" placeholder="Reminder only"'
       ) +
-      '<label class="field"><span>List</span><select id="taskProject" class="select"><option value="">Personal</option>' +
+      '<div class="grid2"><label class="field"><span>List</span><select id="taskProject" class="select"><option value="">Personal</option>' +
       S.projects
         .map(
           (p) =>
@@ -152,7 +154,7 @@ function taskDialog(existing = null, project = null, seed = {}, after = () => {}
             '</option>'
         )
         .join('') +
-      '</select></label>' +
+      '</select></label></div>' +
       '<p class="subtext">' +
       (alertsOn ? 'Mac notifications are on for timed tasks.' : 'Timed tasks alert while Jarv is open.') +
       ' This saves a Jarv task. Your calendar stays unchanged.</p>',
@@ -197,6 +199,21 @@ function taskDialog(existing = null, project = null, seed = {}, after = () => {}
       ],
     ]
   );
+  const flip = $('#flipTime', body);
+  if (flip) {
+    const input = $('#dueTime', body);
+    const other = () => two((+input.value.slice(0, 2) + 12) % 24) + input.value.slice(2);
+    const label = () => {
+      flip.hidden = !input.value;
+      if (input.value) flip.textContent = 'Use ' + displayTime(new Date('2000-01-01T' + other()));
+    };
+    flip.onclick = () => {
+      input.value = other();
+      label();
+    };
+    input.addEventListener('input', label);
+    label();
+  }
   enterSubmit($('#taskTitle', body));
 }
 function goalDialog(type, item = null, initial = '') {
@@ -421,12 +438,13 @@ function dashboardCard(label, icon, cls, plusLabel) {
   return el;
 }
 function emptyLine(parent, msg, action, text) {
-  parent.append(make('p', { class: 'helptext empty' }, esc(msg)));
+  const box = make('div', { class: 'emptyState' }, '<p>' + esc(msg) + '</p>');
   if (action) {
     const button = make('button', { class: 'secondary' }, ico('plus') + esc(text));
     button.onclick = action;
-    parent.append(button);
+    box.append(button);
   }
+  parent.append(box);
 }
 function renderPlanner(root) {
   const active = document.activeElement;
@@ -439,11 +457,7 @@ function renderPlanner(root) {
   const stats = rollup(plan, pairs, days);
   root.innerHTML =
     '<header class="dashTitle"><div><h1>Weekly planner</h1></div><div class="buttonrow">' +
-    '<button id="exampleWeek" class="' +
-    (sample ? 'example' : 'secondary') +
-    '">' +
-    (sample ? 'Example week · Use mine' : 'Example week') +
-    '</button>' +
+    (sample ? '<button id="exampleWeek" class="example">Example week · Use mine</button>' : '') +
     '<button class="secondary" id="review">' +
     ico('receipt') +
     'Report</button>' +
@@ -488,13 +502,13 @@ function renderPlanner(root) {
     summary = $('.snapshot', root);
   const numbers = [
     ['Completed tasks', stats.tasks, 'tasks'],
-    ['Habit check-ins', stats.marks + ' / ' + stats.slots, 'reset'],
+    ['Habit check-ins', stats.slots ? stats.marks + ' / ' + stats.slots : 'None due', 'reset'],
     ['Journal entries', stats.journals, 'notes'],
     ['Average energy', stats.energy === '—' ? 'Not rated' : stats.energy + ' / 5', 'bolt'],
   ];
   summary.innerHTML = numbers
     .map(
-      ([lbl, value, sym]) => '<div><span>' + ico(sym) + esc(lbl) + '</span><b>' + esc(value) + '</b></div>'
+      ([lbl, value, sym]) => '<div><span>' + ico(sym) + esc(lbl) + '</span><b' + (/^N/.test(value) ? ' class="nil"' : '') + '>' + esc(value) + '</b></div>'
     )
     .join('');
   const map = dashboardCard('Recent activity', 'grid', 'heatcard');
@@ -542,6 +556,8 @@ function renderPlanner(root) {
 }
 
 function habitGrid(area, plan, days) {
+  if (!plan.habits.length)
+    return emptyLine(area, 'Pick one thing to do every day. You can fill in missed days later.', () => goalDialog('habit'), 'New habit');
   const grid = make('div', { class: 'habitgrid' });
   grid.append(make('span', { class: 'subtext' }, 'Daily'));
   for (const d of days)
@@ -573,13 +589,6 @@ function habitGrid(area, plan, days) {
       grid.append(b);
     }
   }
-  if (!plan.habits.length)
-    emptyLine(
-      area,
-      'Track a daily habit. Tap any past day to fill in a missed entry.',
-      () => goalDialog('habit'),
-      'New habit'
-    );
 }
 function goalList(area, plan, pairs) {
   for (const g of plan.goals) {

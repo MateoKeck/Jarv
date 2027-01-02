@@ -385,23 +385,26 @@ async function agentSettings() {
   binaries = await api('catalog');
   const body = sheet(
     'Coding tools',
-    '<p>Jarv runs the command installed on your Mac. Sign in through each tool. Your provider’s usage limits and charges still apply.</p>' +
+    '<p>Jarv runs the command installed on your Mac. Sign in through each tool. Your provider’s usage limits and charges still apply.</p><div>' +
       namedCLIs
         .map(
           (k) =>
-            '<div class="island"><h3>' +
+            '<div class="provider">' +
             ico(k) +
-            ' ' +
+            '<div><b>' +
             names[k] +
-            '</h3><code>' +
-            esc(binaries[k] || 'No executable found') +
-            '</code><div class="buttonrow"><button class="secondary" id="locate-' +
+            '</b><small>' +
+            (binaries[k] ? '<code>' + esc(binaries[k]) + '</code>' : '<span class="warn">Not found on this Mac</span>') +
+            '</small></div><button class="secondary" id="docs-' +
             k +
-            '">Locate CLI</button><button class="secondary" id="docs-' +
+            '">Guide</button><button class="secondary" id="locate-' +
             k +
-            '">Official guide</button></div></div>'
+            '">' +
+            (binaries[k] ? 'Change' : 'Locate') +
+            '</button></div>'
         )
         .join('') +
+      '</div>' +
       '<p class="subtext">Select only a trusted command. Use Shell and Second shell for other CLI agents.</p>',
     [['Refresh', agentSettings], done]
   );
@@ -443,18 +446,13 @@ async function launchDialog(p, keys, draft = '', assignment = null, stay = false
   const caption = start.map((k) => names[k]).join(' and ');
   const b = sheet(
     'Start ' + caption + '?',
-    '<div class="island">' +
-      ico('folder') +
-      ' <code>' +
+    '<dl class="island launchFacts"><dt>Folder</dt><dd>' +
       esc(projectFolder) +
-      '</code>' +
+      '</dd>' +
       start
-        .map(
-          (k) =>
-            '<p class="subtext"><code>' + esc(agents.includes(k) ? commands[k] : '/bin/zsh') + '</code></p>'
-        )
+        .map((k) => '<dt>' + names[k] + '</dt><dd>' + esc(agents.includes(k) ? commands[k] : '/bin/zsh') + '</dd>')
         .join('') +
-      '</div>' +
+      '</dl>' +
       (shell
         ? '<p>The shell can run commands as your Mac user. Only run commands and open folders you trust.</p>'
         : role) +
@@ -779,7 +777,7 @@ function activeBrief() {
 function sessionView(el) {
   const all = [...sessionMap.values()];
   el.innerHTML =
-    '<div class="toolarea"><h2>All sessions</h2>' +
+    '<div class="toolarea">' +
     (all.length
       ? '<p class="helptext">Activity reflects terminal output. Open a session to check its progress or pending approvals.</p>'
       : '<div class="emptyState">' +
