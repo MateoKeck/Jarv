@@ -813,17 +813,36 @@ function attentionTick() {
   );
   floorNeeds = new Map(floorQueue.map((v) => [v.key, v]));
   // Exits already have their own toast. Announce new output and forgotten pastes once per
-  // unseen stretch, and wait rather than cover a toast that appeared in the last 3 seconds.
-  const tag = (v) => v.need + '@' + (sessionMap.get(v.key)?.seen || 0);
-  const fresh = floorQueue.find(
-    (v) => (v.need === 'unread' || v.need === 'pasted') && floorAnnounced.get(v.key) !== tag(v)
+  // unseen stretch, only while Mateo is here (the welcome note covers his time away), and
+  // wait rather than cover a toast that appeared in the last 3 seconds.
+  const fresh = floorQueue.filter(
+    (v) => (v.need === 'unread' || v.need === 'pasted') && floorAnnounced.get(v.key) !== floorTag(v)
   );
-  if (!fresh || now - toastAt < 3000) return;
-  // Record only the desk announced now; another one gets its own toast on a later tick.
-  floorAnnounced.set(fresh.key, tag(fresh));
-  const { p, k } = floorDesk(fresh.key);
-  const what = fresh.need === 'pasted' ? 'has pasted text with no Return yet' : 'went quiet with new output';
-  if (p) toast(names[k] + ' in ' + p.name + ' ' + what + '. Press ⌥5 to jump there.', 6000);
+  // While an absence is being settled (awayFrom, welcomeDue), the welcome note speaks first.
+  if (!fresh.length || awayFrom || welcomeDue || !mateoHere(now) || now - toastAt < 3000) return;
+  // One toast for the batch: the first desk and how many more joined it.
+  for (const v of fresh) floorAnnounced.set(v.key, floorTag(v));
+  const { p, k } = floorDesk(fresh[0].key);
+  const what =
+    fresh[0].need === 'pasted' ? 'has pasted text with no Return yet' : 'went quiet with new output';
+  const more = fresh.length - 1;
+  if (p)
+    toast(
+      names[k] +
+        ' in ' +
+        p.name +
+        ' ' +
+        what +
+        (more ? ', and ' + more + ' more need' + (more === 1 ? 's' : '') + ' you' : '') +
+        '. Press ⌥5 to jump there.',
+      6000
+    );
+}
+// A desk is announced again only after Mateo has looked at it.
+const floorTag = (v) => v.need + '@' + (sessionMap.get(v.key)?.seen || 0);
+// The welcome note already told him about everything in the queue.
+function floorMarkAnnounced() {
+  for (const v of floorQueue) floorAnnounced.set(v.key, floorTag(v));
 }
 // Opens the floor on the most urgent desk. Repeating cycles through the queue.
 function floorNext() {

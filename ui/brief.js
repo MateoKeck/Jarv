@@ -51,7 +51,15 @@ function collectBrief() {
     sources = [];
   const add = (key, tier, icon, title, why, put, run) =>
     facts.push({ key, tier, icon, title, why, put, run });
-  const report = (icon, label, detail, action) => sources.push({ icon, label, detail, action });
+  // state is on, off or error. Sources that don't say are off when they report Unavailable or Hidden.
+  const report = (icon, label, detail, action, state) =>
+    sources.push({
+      icon,
+      label,
+      detail,
+      action,
+      state: state || (/^(Unavailable|Hidden)\b/.test(detail) ? 'off' : 'on'),
+    });
   const due = tasks.filter(([t]) => t.due && t.due <= today);
   report('tasks', 'Planner', due.length + ' due or overdue · ' + tasks.length + ' open', goPlanner);
   for (const [t, p] of tasks) {
@@ -171,7 +179,14 @@ function collectBrief() {
       ]
         .filter(Boolean)
         .join(' · ');
-  report('pulls', 'GitHub', github, repoOptions);
+  // Linked repositories that all failed to load are not a working source.
+  report(
+    'pulls',
+    'GitHub',
+    github,
+    repoOptions,
+    projects.length && unavailable >= projects.length ? 'error' : ''
+  );
   briefAgents(add, report);
 
   let movement = 'Hidden · Show exercise progress';
@@ -189,7 +204,13 @@ function collectBrief() {
         suggestTime('Workout', 30)
       );
   }
-  report('pulse', 'Health', movement, briefHealthOptions);
+  report(
+    'pulse',
+    'Health',
+    movement,
+    briefHealthOptions,
+    S.briefHealth && !S.health[today]?.minutes ? 'off' : ''
+  );
   const reminders = Creator.briefPlans(S.posts, today);
   if (reminders.length) {
     report('creator', 'Creator Studio', reminders.length + ' due today or earlier', () => {
@@ -342,8 +363,8 @@ function drawBrief() {
     drawBrief();
     attempt(() => checkBrief());
   };
-  // Display only: a source is "off" when it reports Unavailable or Hidden.
-  const offline = ({ detail }) => /^(Unavailable|Hidden)\b/.test(detail);
+  // Display only: only a working source gets the live dot and counts as connected.
+  const offline = ({ state }) => state !== 'on';
   const live = sources.filter((x) => !offline(x)).length;
   const summary =
     (ranked.length

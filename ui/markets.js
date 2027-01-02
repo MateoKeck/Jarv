@@ -19,6 +19,14 @@ function moveClass(n) {
 }
 // Display only: empty readings render as a calm caption instead of a bold dash.
 const noQuote = (text = 'No data') => '<span class="novalue">' + text + '</span>';
+// Why a change is missing: a single reading, too few readings for the chosen span, or a
+// spread whose two yields have no earlier date in common.
+function noChange(tape, s) {
+  if (s === 'spread') return 'Change unavailable';
+  return (tape[s]?.points.length || 0) <= 1
+    ? 'First reading'
+    : 'Change needs ' + (marketHorizon + 1) + ' readings';
+}
 function marketValue(s, n) {
   if (!Number.isFinite(n)) return '—';
   if (s === 'spread') return signedMove(n, 'bp');
@@ -127,7 +135,7 @@ function renderMarkets() {
                 '">' +
                 signedMove(m.delta, rate ? 'bp' : '%') +
                 '</span> · '
-              : 'First reading · ') + marketDay(m.end)
+              : noChange(tape, s) + ' · ') + marketDay(m.end)
           : s === 'spread'
             ? 'Needs US2Y and US10Y on one date'
             : s +
@@ -188,16 +196,19 @@ function watchPage(root, state) {
     );
     drawInstrument(chart, tape, s);
   };
-  // The name reads better than a repeated date. A date appears only when a row lags the newest reading.
-  const newest = shown
-    .map((s) => tape[s]?.points.at(-1)?.[0])
-    .filter(Boolean)
-    .sort()
-    .at(-1);
+  // The name reads better than a repeated date. A date appears only when a row lags the newest
+  // reading of its own kind.
+  // Compare within a kind: crypto trades on weekends, stocks and yields don't.
+  const newest = {};
+  for (const s of shown) {
+    const day = tape[s]?.points.at(-1)?.[0],
+      k = Market.kind(s);
+    if (day && !(newest[k] >= day)) newest[k] = day;
+  }
   for (const s of shown) {
     const m = Market.move(tape, s, marketHorizon),
       series = tape[s]?.points || [];
-    const stale = m && m.end < newest;
+    const stale = m && m.end < newest[Market.kind(s)];
     const row = make(
       'button',
       { class: 'tickerRow' + (m ? '' : ' empty'), 'data-symbol': s },
@@ -219,7 +230,7 @@ function watchPage(root, state) {
             '</b><small class="' +
             moveClass(m.delta) +
             '">' +
-            (Number.isFinite(m.delta) ? signedMove(m.delta, '%') : 'First reading') +
+            (Number.isFinite(m.delta) ? signedMove(m.delta, '%') : noChange(tape, s)) +
             '</small></span>'
           : '<span>' + noQuote() + '</span>')
     );
@@ -455,7 +466,7 @@ function curvePage(root, state) {
             '</span><span class="' +
             moveClass(m.delta) +
             '">' +
-            (Number.isFinite(m.delta) ? signedMove(m.delta, 'bp') : 'First reading') +
+            (Number.isFinite(m.delta) ? signedMove(m.delta, 'bp') : noChange(tape, s)) +
             '</span>'
           : '<span class="termEmpty">' + noQuote(m ? 'Not on ' + marketDay(latest) : 'No data') + '</span>')
     );

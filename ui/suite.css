@@ -507,12 +507,6 @@ h3 + .text-small {
   display: block;
   max-width: 100%;
 }
-.hudrow [data-status] {
-  font-size: 0.75rem;
-  text-align: right;
-  max-width: 4rem;
-  white-space: normal;
-}
 /* Agent state as a quiet pill (Idle, Preview, live status). The focus timer keeps its mono digits. */
 .hudrow:not(.twoLine) > small:last-child:not(.mono) {
   font-size: var(--t-xs);

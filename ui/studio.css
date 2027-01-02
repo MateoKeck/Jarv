@@ -2411,14 +2411,12 @@ select option {
   font: inherit;
   letter-spacing: 0.06em;
 }
-.hudrow [data-desk] {
-  max-width: 6.5rem;
-  font-size: 0.75rem;
-  text-align: right;
-  white-space: normal;
-  color: var(--soft);
+/* The desk labels use the HUD's status pill (suite.css); a desk that needs you tints it amber. */
+.hudrow.need:not(.twoLine) > small[data-desk]:last-child:not(.mono) {
+  color: var(--warn);
+  background: rgb(242 207 134 / 0.12);
+  box-shadow: inset 0 0 0 1px rgb(242 207 134 / 0.3);
 }
-.hudrow.need [data-desk],
 .activity-tile [data-status].need {
   color: var(--warn);
 }

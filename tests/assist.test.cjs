@@ -48,7 +48,7 @@ const night = [
   ['day:codex', { live: false, started: now - 900000, stopped: now - 60000, exit: 0, seen: now - 1000 }],
 ];
 
-test('roster: the queue comes first in queue order, then working, quiet and ended', () => {
+test('roster: the queue comes first in queue order, then the rest by start time', () => {
   const rows = Floor.roster(night, now);
   assert.deepEqual(
     rows.map((r) => [r.key, r.need || r.state]),
@@ -56,8 +56,8 @@ test('roster: the queue comes first in queue order, then working, quiet and ende
       ['sales:coderabbit', 'failed'],
       ['jarv:codex', 'unread'],
       ['day:claude', 'working'],
-      ['jarv:claude', 'quiet'],
       ['day:codex', 'ended'],
+      ['jarv:claude', 'quiet'],
     ]
   );
   const codex = rows[1];
@@ -89,6 +89,22 @@ test('roster: order among sessions that need nothing is stable while output come
   const later = Floor.roster([a, b], now + 10000).map((r) => r.key);
   assert.deepEqual(first, ['p:codex', 'p:claude']);
   assert.deepEqual(later, first);
+});
+
+test('roster: an agent switching between working and quiet never reorders the list', () => {
+  const at = (last) => ({ live: true, started: 0, burst: last - 1000, last, seen: now });
+  const a = (last) => ['p:claude', { ...at(last), started: now - 50000 }],
+    b = (last) => ['p:codex', { ...at(last), started: now - 90000 }];
+  const order = (rows) => rows.map((r) => r.key + '/' + r.state);
+  // Claude working and Codex quiet, then the other way round.
+  assert.deepEqual(order(Floor.roster([a(now - 100), b(now - 20000)], now)), [
+    'p:codex/quiet',
+    'p:claude/working',
+  ]);
+  assert.deepEqual(order(Floor.roster([a(now - 20000), b(now - 100)], now)), [
+    'p:codex/working',
+    'p:claude/quiet',
+  ]);
 });
 
 test('needCounts: totals per workspace for the sidebar', () => {
@@ -190,4 +206,24 @@ test('catch-up phrasings route to the agent roster without stealing other comman
   assert.equal(m.parseCommand("what's next").kind, 'brief');
   assert.equal(m.parseCommand('what happened to NVIDIA').kind, 'ask');
   assert.equal(m.parseCommand('catch me up on the news').kind, 'ask');
+});
+
+test('catch-up times older than 20 hours carry their day', () => {
+  const clock = (t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const row = {
+    key: 'a:codex',
+    need: 'unread',
+    label: 'New output · quiet 30h',
+    state: 'quiet',
+    at: now - 30 * 3600000,
+    ran: 0,
+  };
+  assert.match(
+    Floor.statusLine(row, clock, now),
+    /^New output · quiet since (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/
+  );
+  assert.match(
+    Floor.statusLine({ ...row, at: now - 2 * 3600000 }, clock, now),
+    /^New output · quiet since \d/
+  );
 });

@@ -4,11 +4,19 @@
 // session timing only. It never pastes, never sends a key and never shows terminal text.
 let needSig = '',
   tileSig = '',
-  // Presence: the last tick Jarv was in front, and when Mateo left (0 while he is here).
-  hereAt = Date.now(),
+  // Presence: Mateo's last keyboard, mouse or trackpad input in Jarv, and when he left
+  // (0 while he is here).
+  lastInputAt = Date.now(),
   awayFrom = 0,
   welcomeDue = null;
 const awayNote = 300000;
+for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel'])
+  document.addEventListener(type, () => (lastInputAt = Date.now()), { capture: true, passive: true });
+// Here means Jarv is in front and he used it in the last five minutes. Another app, a walk
+// away with Jarv in front, and a sleeping Mac all count as away.
+function mateoHere(now = Date.now()) {
+  return !document.hidden && document.hasFocus() && now - lastInputAt < awayNote;
+}
 
 function agentRoster(now = Date.now()) {
   return Floor.roster(
@@ -60,6 +68,8 @@ function paintNeeds(force = false) {
   if (S.area === 'jarvis' && $('#deck .agentTile')) paintTile(now);
 }
 // Counts in the sidebar are patched in place, so nav() never rebuilds on a tick.
+// Tooltips keep no running age ("Pasted 1m ago"), because they only change with the queue.
+const needTip = (need) => need.label.replace(/ \d+[smhd]( \d+m)? ago/, '').replace(/ · quiet .*$/, '');
 function paintSidebar({ total, by }) {
   for (const el of $$('#workspaces [data-need], #tools [data-need]')) {
     const n = el.dataset.need === 'floor' ? total : by[el.dataset.need] || 0;
@@ -71,7 +81,8 @@ function paintSidebar({ total, by }) {
     const need = floorNeeds.get(b.dataset.desk);
     b.classList.toggle('need', !!need);
     b.dataset.tip ??= b.title;
-    b.title = b.dataset.tip + (need ? ' · ' + need.label : '');
+    const tip = b.dataset.tip + (need ? ' · ' + needTip(need) : '');
+    if (b.title !== tip) b.title = tip;
   }
 }
 function paintTile(now) {
@@ -79,8 +90,10 @@ function paintTile(now) {
   if (tileKey(rows) !== tileSig) return drawAgentTile(rows);
   for (const r of rows.slice(0, 3)) {
     const el = $('#deck [data-desk="' + r.key + '"]');
-    if (el && el.textContent !== r.short) el.textContent = r.short;
-    if (el) el.parentElement.title = deskName(r.key) + ' · ' + r.label;
+    if (!el) continue;
+    if (el.textContent !== r.short) el.textContent = r.short;
+    const tip = deskName(r.key) + ' · ' + r.label;
+    if (el.parentElement.title !== tip) el.parentElement.title = tip;
   }
 }
 const tileKey = (rows) =>
@@ -149,6 +162,9 @@ function drawAgentTile(rows = agentRoster()) {
               '</small></button>'
           )
           .join(''));
+  // Header buttons keep keyboard focus through a redraw too.
+  $('.agentsFloor', tile).dataset.keep = 'floor';
+  $('.agentsAll', tile).dataset.keep = 'all';
   on('.hudNeed', floorNext, tile);
   on('.agentsAll', () => reveal('activity'), tile);
   on('.agentsFloor', () => reveal('floor'), tile);
@@ -196,15 +212,15 @@ function briefAgents(add, report) {
 
 // After five minutes away, one note about what needs Mateo that happened while he was gone.
 // Whatever he left waiting he already knew about. Windows in view are seen on this tick.
+// He counts as back only once he uses Jarv again, so a passing glance can't use up the note.
 function presence(now) {
-  const here = !document.hidden && document.hasFocus();
-  if (!here) {
-    if (!awayFrom) awayFrom = hereAt;
+  if (!mateoHere(now)) {
+    // He left at his last input in Jarv.
+    if (!awayFrom) awayFrom = lastInputAt;
     return;
   }
   if (awayFrom && now - awayFrom >= awayNote) welcomeDue = { since: awayFrom, until: now + 10000 };
   awayFrom = 0;
-  hereAt = now;
   if (!welcomeDue) return;
   if (now > welcomeDue.until) return void (welcomeDue = null);
   // Let a toast that just appeared finish its first seconds; try again next tick.
@@ -213,6 +229,7 @@ function presence(now) {
     n = fresh.length;
   welcomeDue = null;
   if (!mac || !n) return;
+  floorMarkAnnounced();
   toast(
     'While you were away, ' +
       deskName(fresh[0].key) +

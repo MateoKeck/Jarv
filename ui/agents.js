@@ -665,7 +665,12 @@ async function spawnTerminal(p, k, writer, prompt) {
       return write(text);
     });
     term.onBinary((text) => write(text, true));
-    term.attachCustomKeyEventHandler((e) => !(e.metaKey && ['k', 'b', 'j'].includes(e.key.toLowerCase())));
+    term.attachCustomKeyEventHandler(
+      (e) =>
+        !(e.metaKey && ['k', 'b', 'j'].includes(e.key.toLowerCase())) &&
+        // Auto-repeats of a Return pressed outside this terminal never reach the agent.
+        !(e.key === 'Enter' && e.repeat && enterFrom !== term.textarea)
+    );
     await api('start', { project: p.id, kind: k, id, rows: term.rows, cols: term.cols, writer, prompt });
     term.onResize(({ cols, rows }) => {
       if (s.live) api('resize', { id, cols, rows }).catch(() => {});

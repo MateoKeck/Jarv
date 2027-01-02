@@ -80,6 +80,16 @@ async function attempt(action) {
   }
 }
 let toastAt = 0;
+// Where the current Return press started. When a press in the shared bar, a launcher or a dialog
+// moves focus into a terminal, holding the key must not keep typing Return into that agent.
+let enterFrom = null;
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.key === 'Enter' && !e.repeat) enterFrom = e.target;
+  },
+  true
+);
 function toast(msg, ms = 3100) {
   toastAt = Date.now();
   const el = $('#announcement');

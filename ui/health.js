@@ -241,7 +241,11 @@ function renderHealth() {
     const foot = has
       ? esc(row[k].source)
       : last
-        ? 'Last ' + measurement(k, last.value) + (unit(k) ? ' ' + unit(k) : '') + ' · ' + displayDay(last.day)
+        ? 'Last ' +
+          measurement(k, last.value) +
+          (k === 'workouts' ? (last.value === 1 ? ' session' : ' sessions') : unit(k) ? ' ' + unit(k) : '') +
+          ' · ' +
+          displayDay(last.day)
         : 'No readings in 14 days';
     const b = make(
       'button',
