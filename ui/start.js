@@ -125,6 +125,7 @@ function help() {
     ['Focus Codex', '⌥ 2'],
     ['All sessions', '⌥ 3'],
     ['Agent floor', '⌥ 4'],
+    ['Next agent to check', '⌥ 5'],
     ['New line in shared prompt', 'Shift Return'],
     ['Restore wallpaper view', 'Esc'],
   ];
@@ -424,13 +425,17 @@ function register() {
           return;
         }
       }
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-4]$/.test(e.code)) {
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-5]$/.test(e.code)) {
         e.preventDefault();
         e.stopPropagation();
         const key = Number(e.code.slice(-1));
+        if (key === 5) return jumpNext();
         if (S.area !== 'station') goArea('station');
         if (key === 0) arrange('split');
-        else reveal(['claude', 'codex', 'activity', 'floor'][key - 1]);
+        else {
+          reveal(['claude', 'codex', 'activity', 'floor'][key - 1]);
+          if (key === 4) floorFocus();
+        }
       }
     },
     true

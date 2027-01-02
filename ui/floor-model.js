@@ -6,13 +6,12 @@ function makeFloor() {
   const always = ['claude', 'codex'];
   // Matches the "Output now" window in All sessions.
   const quietAfter = 2700;
-  const checkAfter = 60000;
-  const spacing = 210;
-  const rowDepth = 300;
-  const margin = 80;
-  const aisle = 170;
-  const front = 150;
-  const back = 100;
+  const spacing = 214;
+  const rowDepth = 368;
+  const margin = 48;
+  const aisle = 96;
+  const front = 96;
+  const back = 30;
 
   function since(ms) {
     const s = Math.max(0, Math.floor(ms / 1000));
@@ -27,7 +26,8 @@ function makeFloor() {
     if (!s.live) {
       const code = Number.isInteger(s.exit) ? s.exit : null;
       return {
-        state: code !== null && code !== 0 ? 'failed' : 'ended',
+        // A session you stopped ended as asked, whatever code the signal left.
+        state: code !== null && code !== 0 && !s.stopAsked ? 'failed' : 'ended',
         label: code === null ? 'Ended' : 'Ended · exit ' + code,
         short: code === null ? 'Ended' : 'Exit ' + code,
       };
@@ -36,13 +36,7 @@ function makeFloor() {
     const quiet = Math.max(0, now - s.last);
     if (quiet < quietAfter) return { state: 'working', label: 'Working · output now', short: 'Working' };
     const time = since(quiet);
-    if (quiet < checkAfter) return { state: 'quiet', label: 'Quiet · ' + time, short: 'Quiet · ' + time };
-    return {
-      state: 'quiet',
-      check: true,
-      label: 'Quiet ' + time + ' · check terminal',
-      short: 'Check · ' + time,
-    };
+    return { state: 'quiet', label: 'Quiet · ' + time, short: 'Quiet · ' + time };
   }
 
   function mode(k, s) {
@@ -51,10 +45,101 @@ function makeFloor() {
     return s.writer ? 'Editor' : 'Review';
   }
 
+  // Attention: an agent needs a look when something new happened that nobody saw.
+  // A turn is a timestamp, so each turn raises at most one flag.
+  const settleAfter = 12000, silentAfter = 60000, longRun = 8000;
+  const rank = { failed: 0, quiet: 1, silent: 2, done: 3 };
+
+  // Terminal input that ends a turn. Pasted text and Option-Return are newlines.
+  function submits(data) {
+    return String(data)
+      .replace(/\x1b\[200~[\s\S]*?\x1b\[201~/g, '')
+      .replace(/\x1b\r/g, '')
+      .includes('\r');
+  }
+  // Focus, mouse and device reports that xterm answers on its own.
+  function typed(data) {
+    return String(data).replace(/\x1b\[(?:[IO]|<[\d;]+[mM]|[?>]?[\d;]*[cnR])/g, '') !== '';
+  }
+
+  // What happened to one session, and which turn it belongs to. Timing and exit codes only.
+  function event(s, now) {
+    const agent = s.k === 'claude' || s.k === 'codex';
+    if (!s.live) {
+      if (s.stopAsked || (s.touched && s.stopped - s.touched < 3000)) return null;
+      if (s.exit) return { reason: 'failed', turn: s.stopped, code: s.exit };
+      return s.k === 'coderabbit' ? { reason: 'done', turn: s.stopped, code: 0 } : null;
+    }
+    if (s.k === 'coderabbit') return null;
+    const asked = s.asked || 0;
+    if (!s.last) return agent && now - s.started >= silentAfter ? { reason: 'silent', turn: s.started - 0.5 } : null;
+    if (agent && asked >= s.last) return now - asked >= silentAfter ? { reason: 'silent', turn: asked - 0.5 } : null;
+    if (now - s.last < settleAfter) return null;
+    const from = Math.max(s.burst || s.last, s.touched || 0, s.resized || 0);
+    const turn = Math.max(agent ? asked : 0, s.last - from >= longRun ? s.burst : 0);
+    return turn ? { reason: 'quiet', turn } : null;
+  }
+
+  // prev and the result are plain data: { [key]: { id, turn, flag } }.
+  function attend(prev, rows, { now = Date.now(), viewing = '', dwelled = false } = {}) {
+    const next = {}, raised = [], cleared = [];
+    for (const s of rows) {
+      const old = prev[s.key]?.id === s.id ? prev[s.key] : { id: s.id, turn: 0, flag: null };
+      let { turn, flag } = old;
+      const from = Math.max(s.burst || 0, s.touched || 0, s.resized || 0);
+      if (flag && ((s.touched || 0) > flag.at || (s.asked || 0) > flag.at ||
+          (s.live && s.burst > flag.at && s.last - from >= longRun) ||
+          (flag.reason === 'silent' && s.last > flag.at) ||
+          (!s.live && ['quiet', 'silent'].includes(flag.reason)) ||
+          (viewing === s.key && dwelled))) flag = null;
+      // Watching it fall quiet counts as seen, so leaving early raises nothing later.
+      const e = event(s, viewing === s.key ? now + settleAfter - quietAfter : now);
+      if (e && e.turn > turn) {
+        turn = e.turn;
+        if (viewing !== s.key) {
+          flag = { ...e, key: s.key, at: now, since: Math.max(s.last || 0, s.asked || 0, s.started || 0) };
+          raised.push(flag);
+        }
+      }
+      if (prev[s.key]?.flag && !flag) cleared.push(s.key);
+      next[s.key] = { id: s.id, turn, flag };
+    }
+    for (const key of Object.keys(prev)) if (!next[key] && prev[key].flag) cleared.push(key);
+    return { next, raised, cleared };
+  }
+  function waiting(watch) {
+    return Object.values(watch).map((w) => w.flag).filter(Boolean)
+      .sort((a, b) => rank[a.reason] - rank[b.reason] || a.at - b.at || a.key.localeCompare(b.key));
+  }
+  function nextWaiting(watch, current = '') {
+    const list = waiting(watch);
+    return list.length ? list[(list.findIndex((f) => f.key === current) + 1) % list.length].key : '';
+  }
+  function neighbor(layout, key, dir) {
+    const desks = layout.rows.flatMap((r) => r.desks);
+    const d = desks.find((v) => v.key === key);
+    if (!d) return desks[0]?.key || '';
+    const near = (list) => list.sort((a, b) =>
+      Math.abs(a.y - d.y) - Math.abs(b.y - d.y) || Math.abs(a.x - d.x) - Math.abs(b.x - d.x) || a.x - b.x)[0]?.key || key;
+    if (dir === 'ArrowLeft') return near(desks.filter((v) => v.y === d.y && v.x < d.x));
+    if (dir === 'ArrowRight') return near(desks.filter((v) => v.y === d.y && v.x > d.x));
+    // Up walks away from the boss's desk, toward smaller y.
+    if (dir === 'ArrowUp') return near(desks.filter((v) => v.y < d.y));
+    if (dir === 'ArrowDown') return near(desks.filter((v) => v.y > d.y));
+    return key;
+  }
+  function why(flag, now = Date.now(), brief = false) {
+    const time = since(Math.max(0, now - (flag.since || flag.at)));
+    if (flag.reason === 'failed') return 'Ended · exit ' + flag.code;
+    if (flag.reason === 'done') return 'Review ended · exit 0';
+    if (brief) return (flag.reason === 'silent' ? 'Silent · ' : 'Stopped · ') + time;
+    return (flag.reason === 'silent' ? 'No output · ' : 'Output stopped · ') + time + ' ago';
+  }
+
   // lookup(projectId, kind) returns a session summary or undefined.
   // Each workspace is a pod of desks. Pods fill the floor in lines of up to three,
   // and the first workspace sits nearest the boss's desk.
-  function plan(projects, lookup, { filter = 'all', current = '', now = Date.now() } = {}) {
+  function plan(projects, lookup, { filter = 'all', current = '', now = Date.now(), watch = {} } = {}) {
     const pods = [];
     for (const p of projects) {
       const present = order.filter((k) => always.includes(k) || lookup(p.id, k));
@@ -77,7 +162,9 @@ function makeFloor() {
         const center = width / 2 + ((i % cols) - (inLine - 1) / 2) * podWidth;
         const y = depth - front - line * rowDepth;
         const desks = r.kinds.map((k, j) => {
-          const s = lookup(r.id, k);
+          const s = lookup(r.id, k),
+            flag = watch[r.id + ':' + k]?.flag || null,
+            state = deskState(s, now);
           return {
             key: r.id + ':' + k,
             pid: r.id,
@@ -87,7 +174,9 @@ function makeFloor() {
             mode: mode(k, s),
             // An ended session keeps the time it ran.
             runtime: s?.started ? since((s.live ? now : s.stopped || now) - s.started) : '',
-            ...deskState(s, now),
+            ...state,
+            attn: flag,
+            ...(flag ? { label: why(flag, now), short: why(flag, now, true) } : {}),
           };
         });
         return { id: r.id, name: r.name, hue: r.hue, y, desks };
@@ -137,6 +226,8 @@ function makeFloor() {
     };
   }
 
-  return { order, deskState, plan, tally, focus, lastLine, simulated, since };
+  return {
+    submits, typed, attend, waiting, nextWaiting, neighbor, why,
+    order, deskState, plan, tally, focus, lastLine, simulated, since };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeFloor;

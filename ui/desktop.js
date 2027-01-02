@@ -165,7 +165,11 @@ function nav() {
         '<span class="trunc">' +
         esc(x.name) +
         '</span>' +
-        (x !== p && projectBusy(x) ? '<span class="dot" title="Running session"></span>' : '') +
+        (x !== p && Floor.waiting(watch).some((f) => f.key.startsWith(x.id + ':'))
+          ? '<span class="dot due" title="An agent here needs a look"></span>'
+          : x !== p && projectBusy(x)
+            ? '<span class="dot" title="Running session"></span>'
+            : '') +
         '</button>' +
         iconbtn('more', 'Options for ' + x.name)
     );
@@ -190,7 +194,9 @@ function nav() {
           '<span>' +
           names[k] +
           '</span>' +
-          (live
+          (watch[p.id + ':' + k]?.flag
+            ? '<span class="dot due" title="' + esc(Floor.why(watch[p.id + ':' + k].flag)) + '"></span>'
+            : live
             ? '<span class="dot" title="Running"></span>'
             : '<span>' + (!visible ? '+' : k === 'claude' ? '⌥1' : k === 'codex' ? '⌥2' : '') + '</span>')
       );
@@ -205,6 +211,7 @@ function nav() {
   pair.onclick = () => pairAgents(p);
   toolBox.append(pair);
   const counts = {
+    floor: Floor.waiting(watch).length,
     tasks: p.tasks.filter((t) => !t.done).length,
     prompts: p.prompts.length,
     activity: [...sessionMap.values()].filter((s) => s.live).length,
@@ -217,7 +224,7 @@ function nav() {
         '<span class="label">' +
         names[k] +
         '</span>' +
-        (counts[k] ? '<span class="count">' + counts[k] + '</span>' : '')
+        (counts[k] ? '<span class="count' + (k === 'floor' ? ' due' : '') + '">' + counts[k] + '</span>' : '')
     );
     b.onclick = () => reveal(k);
     toolBox.append(b);
@@ -428,12 +435,9 @@ function geo(p, k, w, h, y) {
         ph = Math.min(h - dy, 540);
       return [(w - pw - dx) / 2 + i * dx, (h - ph - dy) * 0.62 + i * dy, pw, ph];
     }
-    const livePair = agents.some((a) => session(p, a));
-    const ph = Math.min(
-      h,
-      livePair ? Math.max(442, h * 0.85) : clamp(innerHeight * 0.51, innerHeight > 735 ? 424 : 376, 565)
-    );
-    const t = livePair ? h - ph : clamp(innerHeight * 0.323 - y, 0, h - ph);
+    // One rule for idle and live pairs, so windows never jump when a session starts.
+    const ph = Math.min(h, mac && agents.some((a) => session(p, a)) ? 900 : 720),
+      t = (h - ph) / 2;
     const pw = (span - gap) / 2;
     return [(w - span) / 2 + (pw + gap) * i, t, pw, ph];
   }

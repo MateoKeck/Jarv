@@ -39,14 +39,16 @@ For a single shared prompt, use the bottom bar and choose **Start pair**. Neithe
 - **All sessions** shows recent output across workspaces. Activity reflects terminal output. Check the actual terminal for approvals and progress.
 - Drag, tile, zoom or minimize windows. Switching views and minimizing keep processes running. **Stop session** and Quit signal the foreground command and the session group, allowing a short grace period before forcing them to stop. Processes that detach or run in other background groups may need to be stopped separately. Run additional CLI agents in **Shell** or **Second shell**.
 - Jarv starts Claude in plan or default mode and Codex in read-only or workspace-write mode with on-request approval. It restricts initial editor assignment per folder. You can change modes inside a CLI. Existing CLI settings, extensions, hooks, credentials and shell permissions still apply. Only open trusted folders and executables.
-- **⌘K** searches workspaces, commands, tasks and prompts. **⌘J** opens Jarvis. **⌥0** splits the pair. **⌥1** and **⌥2** focus agents. **⌥3** opens All sessions. **⌥4** opens the Agent floor.
+- **⌘K** searches workspaces, commands, tasks and prompts. **⌘J** opens Jarvis. **⌥0** splits the pair. **⌥1** and **⌥2** focus agents. **⌥3** opens All sessions. **⌥4** opens the Agent floor. **⌥5** jumps to the next agent to check.
 
 ### Watch every agent on the floor
 
 Choose **Agent floor** under Tools, press **⌥4** or ask Jarvis to “Show the agent floor.” It opens as its own window over the paired agents. Close or minimize it to return to them as you left them. Jarv always reopens on the split view. If the floor was open when you quit, it waits minimized.
 
 - Each workspace is a group of desks, seen from behind your chair. Claude Code and Codex always have a desk. CodeRabbit and the shells appear once they run. **Active** shows only the current workspace and those with sessions. Scroll to walk the floor.
-- A desk reads **Working** while output arrived in the last few seconds, then **Quiet**. After a minute without output it asks you to check the terminal. Labels come from output timing, the initial role and the exit code. Jarv can't tell whether an agent is thinking or waiting for your approval.
+- A desk reads **Working** while output arrived in the last few seconds, then **Quiet**. Labels come from output timing, the initial role and the exit code. Jarv can't tell whether an agent is thinking or waiting for your approval.
+- **To check** counts agents with something new you haven't seen: output stopped after your request, no output for a minute after it, or an exit you didn't cause. It can't tell whether an agent finished or is asking for approval. Agents you never asked anything stay out of the count, and looking at one clears it. This feature has not been tried with live agents yet.
+- Press **⌥5** anywhere to jump to the next agent to check. On the floor, arrow keys move between desks, **Return** opens the instruction box, **O** opens the terminal and **Escape** steps back.
 - Select a desk to see its recent output, mode, run time and launch prompt. Type or dictate an instruction, or pick a saved prompt. **Paste** puts the text in that terminal's input. Nothing runs until you choose **Press Return** or press Return in the terminal. Read the output first in case the agent is asking for approval.
 - **Start** opens the usual launch review in that workspace. **Open terminal** jumps to the real window. **Stop session** asks first.
 - Say “Tell Codex in Jarv to run the tests” to open the floor on that agent with the text ready. Jarvis never pastes or sends it.

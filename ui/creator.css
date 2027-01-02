@@ -3,13 +3,7 @@
     radial-gradient(ellipse at 9% 2%, #3e304a, transparent 58%),
     radial-gradient(ellipse at 100% 48%, #31213a, transparent 44%), #14151d;
 }
-body[data-scene='creator'] .primary {
-  background: #ffcfb1;
-  color: #381925;
-}
 .dashboard.creator {
-  width: min(91%, 82rem);
-  padding: clamp(1.2rem, 3.8vh, 2.9rem) 0 4rem;
   --peach: #ffcfb1;
   --lilac: #d0bedf;
 }
@@ -36,18 +30,14 @@ body[data-scene='creator'] .primary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.85rem clamp(1.4rem, 4vw, 4rem);
-  border-radius: 1.45rem;
-  min-height: clamp(12.8rem, 23vh, 16rem);
+  padding: 1.5rem;
+  border-radius: var(--r-lg);
+  min-height: 9.5rem;
   border: 1px solid #f5cfee29;
   background: linear-gradient(108deg, #33253e, #52485a 50%, #b68077 91%);
 }
 .studioCover h1 {
-  font-size: clamp(2.1rem, 3.8vw, 3.2rem);
-  letter-spacing: -0.05em;
-  line-height: 1.05;
-  font-weight: 540;
-  margin: 0.75rem 0 1.55rem;
+  margin: 0.3rem 0 1.1rem;
 }
 .studioCover .microlabel {
   margin: 0;
@@ -88,9 +78,9 @@ body[data-scene='creator'] .primary {
 }
 .studioPanel,
 .draftCard {
-  background: linear-gradient(155deg, #342b40c9, #221e2bd4);
-  border: 1px solid #ffe5ee26;
-  border-radius: 1.14rem;
+  background: var(--card);
+  border: 1px solid var(--card-line);
+  border-radius: var(--r-lg);
   min-width: 0;
   padding: 1.28rem;
   box-shadow: 0 1rem 3rem #0001;
@@ -124,7 +114,7 @@ body[data-scene='creator'] .primary {
   font-weight: 560;
 }
 .postWeek button span:last-child {
-  font-size: 0.57rem;
+  font-size: 0.6875rem;
 }
 .postWeek [aria-current='date'] {
   background: var(--peach);

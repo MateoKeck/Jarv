@@ -646,11 +646,16 @@ async function spawnTerminal(p, k, writer, prompt) {
       if (text.length > 128000) return problem('That paste is too large. Break it into smaller pieces.');
       return attempt(() => api('input', { id, text, binary }));
     };
-    term.onData((text) => write(text));
+    term.onData((text) => {
+      if (Floor.typed(text)) s.touched = Date.now();
+      if (Floor.submits(text)) s.asked = Date.now();
+      write(text);
+    });
     term.onBinary((text) => write(text, true));
     term.attachCustomKeyEventHandler((e) => !(e.metaKey && ['k', 'b', 'j'].includes(e.key.toLowerCase())));
     await api('start', { project: p.id, kind: k, id, rows: term.rows, cols: term.cols, writer, prompt });
     term.onResize(({ cols, rows }) => {
+      s.resized = Date.now();
       if (s.live) api('resize', { id, cols, rows }).catch(() => {});
     });
     s.observer = new ResizeObserver(() => {
@@ -681,6 +686,7 @@ function stopDialog(p, k, close = false) {
     async () => {
       if (session(p, k) !== s) return;
       s.closeAtExit = close;
+      s.stopAsked = true;
       if (s.live) await api('stop', { id: s.id });
       else if (close) closePane(p, k);
     },
@@ -691,6 +697,7 @@ function terminalEvent(e) {
   const s = [...sessionMap.values()].find((x) => x.id === e.id);
   if (!s) return;
   if (e.kind === 'bytes') {
+    if (Date.now() - (s.last || 0) >= 2700) s.burst = Date.now();
     s.last = Date.now();
     return new Promise((resolve) => s.term.write(toBytes(e.data), () => resolve(true)));
   }
@@ -701,8 +708,10 @@ function terminalEvent(e) {
     s.term.options.disableStdin = true;
     if (s.closeAtExit) closePane(s.p, s.k);
     else liveFoot(s.p, s.k);
+    watchAgents();
     chrome();
     refreshAssist();
+    if (s.stopAsked) return;
     if (e.code === 126 || e.code === 127)
       toast(
         names[s.k] + ' exited with code ' + e.code + '. Check the CLI path. Look in Prompts for any launch draft.',
@@ -720,6 +729,7 @@ function activityText(s) {
         formatLeft(Math.max(0, Math.floor((Date.now() - s.started) / 1000)));
 }
 function updateActivity() {
+  watchAgents();
   for (const s of sessionMap.values()) {
     $$('[data-status="' + s.id + '"]').forEach((el) => (el.textContent = activityText(s)));
     if (S.area === 'station') {

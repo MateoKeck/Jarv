@@ -21,19 +21,8 @@
     radial-gradient(ellipse at 22% 5%, #234748, transparent 50%),
     radial-gradient(ellipse at 96% 92%, #11243e, transparent 58%), #0c141d;
 }
-body[data-scene='markets'] .primary {
-  background: #a7ecd9;
-  color: #063436;
-}
 .dashboard.finance {
-  width: min(93%, 84rem);
-  padding: clamp(1.5rem, 4vh, 3.1rem) 0 3rem;
   font-variant-numeric: tabular-nums;
-}
-.finance h1 {
-  font-size: clamp(1.9rem, 3vw, 2.5rem);
-  letter-spacing: -0.047em;
-  font-weight: 550;
 }
 .finance h2,
 .instrumentHeading h2 {
@@ -67,9 +56,9 @@ body[data-scene='markets'] .primary {
 }
 .panel,
 .summaryQuote {
-  background: linear-gradient(132deg, #1a303bdb, #101b28e6);
-  border-radius: 1.15rem;
-  border: 1px solid #abdbe32b;
+  background: var(--card);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--card-line);
   box-shadow: 0 1rem 2rem #0001;
 }
 .summaryQuote {
@@ -114,10 +103,6 @@ body[data-scene='markets'] .primary {
 }
 .marketNav {
   margin: 1.1rem 0;
-}
-.marketNav button.chosen {
-  background: #a5f6e024;
-  color: #b0fbe1;
 }
 .returnWindow {
   font-size: 0.9rem;

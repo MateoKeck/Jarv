@@ -3,7 +3,7 @@
 // It reads sessionMap and never sends anything by itself. Paste puts text in the
 // terminal input, and only the Press Return button sends a Return key.
 const floorDrafts = new Map();
-const floorTilt = 48;
+const floorTilt = 50;
 let floorPick = '',
   floorFilter = 'all',
   floorCam = { x: 0, y: 0 },
@@ -29,6 +29,7 @@ function floorLookup(pid, k) {
       stopped: s.stopped,
       exit: s.exit,
       writer: s.writer,
+      stopAsked: s.stopAsked,
     }
   );
 }
@@ -36,7 +37,7 @@ function floorPlan() {
   return Floor.plan(
     S.projects.map(({ id, name, hue }) => ({ id, name, hue })),
     floorLookup,
-    { filter: floorFilter, current: S.current, now: Date.now() }
+    { filter: floorFilter, current: S.current, now: Date.now(), watch }
   );
 }
 function floorShape(layout) {
@@ -79,7 +80,7 @@ function buildFloor(el) {
     '" style="--tilt:' +
     floorTilt +
     'deg">' +
-    '<div class="floorHead"><div class="floorCounts"></div>' +
+    '<div class="floorHead"><button type="button" class="floorCheck" title="Next agent to check (⌥5)" hidden></button><div class="floorCounts"></div>' +
     (mac ? '' : '<span class="floorSim">' + ico('sample') + 'Simulation</span>') +
     '<span class="stretch"></span>' +
     '<div class="floorFilter" role="group" aria-label="Workspaces on the floor">' +
@@ -90,7 +91,6 @@ function buildFloor(el) {
     '<button type="button" class="secondary floorStartAll"></button></div>' +
     '<div class="floorBody"><div class="floorView" tabindex="-1">' +
     '<div class="room"><div class="plane"></div></div>' +
-    '<div class="boss" aria-hidden="true"><span class="bossDesk"><i class="mug"></i><i class="bossPlant"></i><i class="bossLamp"></i></span><span class="bossChair"></span></div>' +
     '<p class="floorHint"></p></div>' +
     '<aside class="inspector" aria-label="Agent details"></aside></div></div>';
   const app = $('.floorApp', el),
@@ -104,6 +104,7 @@ function buildFloor(el) {
       })
   );
   on('.floorReset', () => floorSelect(''), app);
+  on('.floorCheck', jumpNext, app);
   on(
     '.floorStartAll',
     () => {
@@ -133,13 +134,7 @@ function buildFloor(el) {
   view.addEventListener('click', (e) => {
     if (!e.target.closest('.desk') && floorPick) floorSelect('');
   });
-  app.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && floorPick && !e.target.closest('textarea')) {
-      e.preventDefault();
-      e.stopPropagation();
-      floorSelect('');
-    }
-  });
+  app.addEventListener('keydown', (e) => floorKeys(e));
   new ResizeObserver(() => fitRoom(app)).observe(view);
 }
 function buildPlane(plane, layout) {
@@ -147,15 +142,14 @@ function buildPlane(plane, layout) {
   plane.style.height = layout.depth + 'px';
   plane.style.left = -layout.width / 2 + 'px';
   let html =
-    '<div class="wall"><span class="pane"></span><span class="pane"></span><span class="pane"></span>' +
-    '<span class="neon">agent floor</span></div>';
+    '<div class="wall"><span class="pane"></span><span class="pane"></span><span class="pane"></span><span class="pane"></span><span class="pane"></span></div>';
   const lines = [...new Set(layout.rows.map((r) => r.y))];
   lines.forEach((y, i) => {
     html +=
       '<div class="plant" style="left:' +
-      (layout.width - 44) +
+      (i % 2 ? -34 : layout.width + 34) +
       'px;top:' +
-      (y - 30 - (i % 2) * 120) +
+      (y - 150) +
       'px"><span class="stand"></span></div>';
   });
   for (const r of layout.rows) {
@@ -173,9 +167,9 @@ function buildPlane(plane, layout) {
       (right - left) +
       'px"></div>' +
       '<div class="sign" style="left:' +
-      (left - 14) +
+      (left + right) / 2 +
       'px;top:' +
-      (r.y - 60) +
+      r.y +
       'px"><span class="stand">' +
       chip(r.hue) +
       '<b class="trunc">' +
@@ -206,7 +200,9 @@ function buildPlane(plane, layout) {
         .join('');
   }
   if (!layout.rows.length) html += '<div class="emptyFloor">No workspaces match this filter.</div>';
+  const held = plane.contains(document.activeElement) && document.activeElement.dataset.key;
   plane.innerHTML = html;
+  if (held) $('.desk[data-key="' + held + '"]', plane)?.focus({ preventScroll: true });
   for (const b of $$('.desk', plane)) {
     b.onclick = (e) => {
       e.stopPropagation();
@@ -240,7 +236,7 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
       d.k +
       ' ' +
       d.state +
-      (d.check ? ' check' : '') +
+      (d.attn ? (d.attn.reason === 'failed' ? ' attn bad' : ' attn') : '') +
       (d.key === floorPick ? ' picked' : '') +
       (floorPick && d.key !== floorPick ? ' dim' : '');
     if (b.className !== cls) b.className = cls;
@@ -267,6 +263,10 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   const counts = parts
     .map(([key, n, text]) => '<span class="fc ' + key + '"><i></i>' + n + ' ' + text + '</span>')
     .join('');
+  const check = $('.floorCheck', app),
+    due = Floor.waiting(watch).length;
+  check.hidden = !due;
+  setIn(check, due + ' to check');
   const box = $('.floorCounts', app);
   if (box.innerHTML !== counts) box.innerHTML = counts;
   $$('[data-filter]', app).forEach((b) =>
@@ -304,7 +304,7 @@ function fitRoom(app) {
     key = plane.dataset.shape + '@' + w + 'x' + h;
   if (app.dataset.fit === key) return;
   app.dataset.fit = key;
-  const bottom = Math.round(h * 0.15);
+  const bottom = Math.round(h * 0.05);
   room.style.bottom = bottom + 'px';
   const before = plane.style.transform;
   plane.style.transition = room.style.transition = 'none';
@@ -325,7 +325,7 @@ function fitRoom(app) {
           (v.bottom - bottom - v.height * 0.02 - v.top) / Math.max(1, r.bottom - top)
         ),
       0.3,
-      1.1
+      1.4
     );
   }
   app.dataset.scale = scale.toFixed(3);
@@ -337,7 +337,7 @@ function fitRoom(app) {
 // A selected desk comes closer. The fitted scale stays the same.
 function zoomRoom(app) {
   const room = $('.room', app);
-  room.style.transform = 'scale(' + (Number(app.dataset.scale || 1) * (floorPick ? 1.8 : 1)).toFixed(3) + ')';
+  room.style.transform = 'scale(' + (Number(app.dataset.scale || 1) * (floorPick ? 1.3 : 1)).toFixed(3) + ')';
 }
 function placeCamera(app) {
   const plane = $('.plane', app);
@@ -346,12 +346,46 @@ function placeCamera(app) {
   zoomRoom(app);
   $('.floorReset', app).hidden = !floorPick && !floorCam.x && !floorCam.y;
 }
-function floorSelect(key) {
+function floorSelect(key, { edit = true } = {}) {
   stopCaptureFor();
   floorPick = key;
   floorCam = key && floorLayout ? Floor.focus(floorLayout, key) : { x: 0, y: 0 };
   syncFloor();
-  if (key) $('.inspector textarea', getPane(proj(), 'floor'))?.focus({ preventScroll: true });
+  if (key && edit) $('.inspector textarea', getPane(proj(), 'floor'))?.focus({ preventScroll: true });
+}
+// Arrows walk between desks. Return opens the instruction box, and Escape steps back.
+function floorKeys(e) {
+  if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+  const desk = e.target.closest('.desk'),
+    used = () => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+  if (e.key === 'Escape' && floorPick) {
+    used();
+    const key = floorPick;
+    if (!e.target.closest('textarea')) floorSelect('');
+    return floorFocus(key);
+  }
+  if (!desk) return;
+  const key = desk.dataset.key;
+  if (e.key.startsWith('Arrow')) {
+    used();
+    const next = Floor.neighbor(floorLayout, key, e.key);
+    if (floorPick) floorSelect(next, { edit: false });
+    return floorFocus(next);
+  }
+  if (e.key === 'Enter') return (used(), floorSelect(key));
+  if (e.key === ' ') return (used(), floorSelect(key, { edit: false }), floorFocus(key));
+  if (e.key === 'n' || e.key === 'N') return (used(), jumpNext());
+  if (e.key === 'o' || e.key === 'O') return (used(), attempt(() => floorOpen(key)));
+}
+function floorFocus(key = '') {
+  const pane = getPane(proj(), 'floor');
+  if (!pane) return;
+  const first = key || floorPick || Floor.waiting(watch)[0]?.key;
+  const b = (first && $('.desk[data-key="' + first + '"]', pane)) || $('.desk', pane);
+  b?.focus({ preventScroll: true });
 }
 function stopCaptureFor() {
   if (commandCapture?.field) stopCapture();
@@ -393,7 +427,7 @@ function drawInspector(app) {
     floorLaunch = null;
   }
   const state = $('.inspState', box);
-  state.className = 'inspState ' + d.state + (d.check ? ' check' : '');
+  state.className = 'inspState ' + d.state + (d.attn ? ' attn' : '');
   setIn($('.inspLabel', box), (mac ? '' : 'Sample · ') + d.label);
   setIn($('.inspMode', box), d.mode || (mac ? 'Not started' : 'Simulated'));
   setIn($('.inspTime', box), d.runtime || '—');
@@ -577,6 +611,7 @@ async function floorReturn(p, k) {
   const s = session(p, k);
   if (!s?.live) throw Error('This terminal has ended.');
   await api('input', { id: s.id, text: '\r' });
+  s.asked = s.touched = Date.now();
   toast('Pressed Return in ' + names[k] + ' · ' + p.name);
 }
 function floorStart(p, k, text) {

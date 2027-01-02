@@ -32,9 +32,7 @@ test('desk states describe terminal output and exit codes, never intent', () => 
   });
   const long = Floor.deskState({ live: true, last: now - 125000 }, now);
   assert.equal(long.state, 'quiet');
-  assert.equal(long.check, true);
-  assert.equal(long.label, 'Quiet 2m · check terminal');
-  assert.equal(long.short, 'Check · 2m');
+  assert.equal(long.label, 'Quiet · 2m');
   assert.doesNotMatch(long.label + long.short, /approv|waiting|thinking/i);
   assert.deepEqual(Floor.deskState({ live: false, exit: 0 }, now), {
     state: 'ended',
@@ -47,6 +45,7 @@ test('desk states describe terminal output and exit codes, never intent', () => 
     short: 'Exit 127',
   });
   assert.deepEqual(Floor.deskState({ live: false }, now), { state: 'ended', label: 'Ended', short: 'Ended' });
+  assert.equal(Floor.deskState({ live: false, exit: 143, stopAsked: true }, now).state, 'ended');
   // A clock that moves backwards still reads as fresh output.
   assert.equal(Floor.deskState({ live: true, last: now + 5000 }, now).state, 'working');
 });
@@ -83,7 +82,7 @@ test('the floor has one row per workspace with both agents and any other running
   );
   assert.equal(desks[jarv.id + ':codex'].state, 'working');
   assert.equal(desks[jarv.id + ':aux'].mode, 'Shell');
-  assert.equal(desks[jarv.id + ':aux'].check, true);
+  assert.equal(desks[jarv.id + ':aux'].attn, null);
   assert.equal(desks[jarv.id + ':claude'].state, 'idle');
   assert.equal(desks[jarv.id + ':claude'].mode, '');
   assert.equal(desks[aina.id + ':coderabbit'].mode, 'Review');
@@ -148,7 +147,6 @@ test('the browser simulation is deterministic and never reports a stuck agent', 
       assert.deepEqual(s, Floor.simulated('jarv', k, now + t));
       const state = Floor.deskState(s, now + t);
       assert.ok(['working', 'quiet'].includes(state.state));
-      assert.ok(!state.check);
     }
 });
 
@@ -197,4 +195,80 @@ test('Jarvis can address one agent in a named workspace', () => {
   });
   assert.equal(m.parseCommand('Show the agent floor').kind, 'open');
   assert.equal(m.parseCommand('Show the agent floor').body, 'agent floor');
+});
+
+// Drive the attention model second by second, as the app does.
+function run(s, from, to, opts = {}, state = {}) {
+  let raised = [];
+  for (let t = from; t <= to; t += 1000) {
+    const r = Floor.attend(state, [{ key: 'p:' + s.k, ...s }], { now: now + t, ...opts });
+    state = r.next;
+    raised = raised.concat(r.raised);
+  }
+  return { state, raised };
+}
+const agent = { id: 'a', k: 'codex', live: true, started: now - 1000 };
+
+test('an agent nobody asked anything never needs a look', () => {
+  assert.equal(run({ ...agent, last: now, burst: now }, 0, 900000).raised.length, 0);
+});
+
+test('output that stops after your Return raises once', () => {
+  const s = { ...agent, asked: now, last: now + 5000, burst: now + 1000 };
+  const { raised, state } = run(s, 5000, 300000);
+  assert.deepEqual(raised.map((f) => [f.reason, f.at]), [['quiet', now + 17000]]);
+  assert.equal(Floor.waiting(state).length, 1);
+  assert.equal(Floor.nextWaiting(state), 'p:codex');
+  const seen = Floor.attend(state, [{ key: 'p:codex', ...s }], { now: now + 301000, viewing: 'p:codex', dwelled: true });
+  assert.deepEqual(seen.cleared, ['p:codex']);
+});
+
+test('watching an agent stop counts as seen', () => {
+  const s = { ...agent, asked: now, last: now + 5000, burst: now + 1000 };
+  const watched = run(s, 5000, 9000, { viewing: 'p:codex' });
+  assert.equal(run(s, 10000, 200000, {}, watched.state).raised.length, 0);
+});
+
+test('no output after a request raises as silent', () => {
+  const { raised } = run({ ...agent, asked: now, last: now - 500, burst: now - 900 }, 0, 120000);
+  assert.deepEqual(raised.map((f) => f.reason), ['silent']);
+});
+
+test('only an exit you did not cause is a failure', () => {
+  const end = { ...agent, live: false, last: now, stopped: now, exit: 1 };
+  assert.deepEqual(run(end, 0, 5000).raised.map((f) => [f.reason, f.code]), [['failed', 1]]);
+  assert.equal(run({ ...end, exit: 143, stopAsked: true }, 0, 5000).raised.length, 0);
+  assert.equal(run({ ...end, exit: 130, touched: now - 500 }, 0, 5000).raised.length, 0);
+  assert.equal(run({ ...end, exit: 0 }, 0, 5000).raised.length, 0);
+  assert.deepEqual(run({ ...end, k: 'coderabbit', exit: 0 }, 0, 5000).raised.map((f) => f.reason), ['done']);
+});
+
+test('pasted newlines and terminal replies are not a Return', () => {
+  assert.equal(Floor.submits('\r'), true);
+  assert.equal(Floor.submits('\x1b[200~one\rtwo\x1b[201~'), false);
+  assert.equal(Floor.submits('\x1b\r'), false);
+  assert.equal(Floor.typed('\x1b[I'), false);
+  assert.equal(Floor.typed('\x1b[<0;10;5M'), false);
+  assert.equal(Floor.typed('y'), true);
+});
+
+test('flag labels state facts and mark the desk', () => {
+  for (const reason of ['quiet', 'silent', 'failed', 'done'])
+    assert.doesNotMatch(Floor.why({ reason, at: now, code: 1 }, now + 90000), /approv|waiting|finished|thinking/i);
+  const key = projects[0].id + ':codex';
+  const layout = Floor.plan(projects, lookupFrom({ [key]: { live: true, last: now - 90000 } }), {
+    now,
+    watch: { [key]: { flag: { key, reason: 'quiet', at: now - 60000 } } },
+  });
+  assert.equal(layout.rows[0].desks[1].short, 'Stopped · 1m');
+});
+
+test('arrow keys move to the nearest desk and stop at the edges', () => {
+  const layout = Floor.plan(projects, lookupFrom({}), { now });
+  const [a, b] = layout.rows.map((r) => r.desks);
+  assert.equal(Floor.neighbor(layout, a[0].key, 'ArrowRight'), a[1].key);
+  assert.equal(Floor.neighbor(layout, a[1].key, 'ArrowRight'), b[0].key);
+  assert.equal(Floor.neighbor(layout, a[0].key, 'ArrowLeft'), a[0].key);
+  assert.equal(Floor.neighbor(layout, a[0].key, 'ArrowUp'), layout.rows[2].desks[0].key);
+  assert.equal(Floor.neighbor(layout, 'missing', 'ArrowUp'), a[0].key);
 });
