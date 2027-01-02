@@ -530,4 +530,8 @@ test('a study plan can be asked for by name', () => {
   assert.deepEqual(m.parseCommand('make a CFA Level I study plan please'), { kind: 'study', body: 'CFA Level I' });
   assert.deepEqual(m.parseCommand('new study plan'), { kind: 'study', body: '' });
   assert.equal(m.parseCommand('plan a study tomorrow').kind, 'block');
+  assert.deepEqual(m.parseCommand('make me a new study plan'), { kind: 'study', body: '' });
+  assert.equal(m.parseCommand('create a task to finish my study plan').kind, 'task');
+  assert.equal(m.parseCommand('create a goal: stick to my study plan').kind, 'goal');
+  assert.equal(m.parseCommand('make a note about the study plan').kind, 'ask');
 });

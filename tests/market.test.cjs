@@ -112,3 +112,16 @@ test('Personal catalysts, visibility and notes survive validated restore', () =>
   assert.throws(() => m.catalysts([e, e]));
   assert.throws(() => m.catalysts([{ ...e, brief: 'yes' }]));
 });
+
+test('chart levels are round, in range and never more than six', () => {
+  const { Market } = require('../ui/model.js');
+  assert.deepEqual(Market.ticks(128, 143), [130, 135, 140]);
+  assert.deepEqual(Market.ticks(3.87, 4.56), [4, 4.2, 4.4]);
+  assert.deepEqual(Market.ticks(0, 11500), [0, 5000, 10000]);
+  assert.deepEqual(Market.ticks(5, 5), []);
+  for (const [lo, hi] of [[0.00012, 0.00019], [-3, 7], [88000, 91234], [0, 1.12], [0.1, 0.4]]) {
+    const t = Market.ticks(lo, hi);
+    assert.ok(t.length >= 2 && t.length <= 6, lo + ' ' + hi + ': ' + t);
+    assert.ok(t.every((v) => v >= lo - 1e-9 && v <= hi + 1e-9));
+  }
+});

@@ -52,6 +52,11 @@ function studyTopics(text) {
       return { name: m ? m[1] : line, weight: m ? Number(m[2]) : 1 };
     });
 }
+// "A new study plan" and "study plan for tomorrow" don't name an exam.
+const studyName = (text) =>
+  /^(?:new|next|better|good|simple|detailed|daily|weekly|monthly|today|tomorrow|(?:this |next )?(?:week|month))$/i.test(text)
+    ? ''
+    : text.replace(/ (?:exam|test)$/i, '');
 // Spread study hours over the weeks before an exam, in half hours. The exam day isn't a study day.
 // A short first or last week gets its share. Returns one entry per week and topic.
 function studyPlan({ today, exam, hours, review = 0, topics = [] }) {
@@ -906,10 +911,9 @@ function parseCommand(text, today = dayKey()) {
     return action('market', 'US' + tenor + 'Y');
   }
   if (
-    (m = t.match(say('(?:(?:(?:make|build|create|set up|start) (?:me )?(?:a |my )?|new )study (?:plan|schedule)(?: for (?:my |the )?(.+?))?|study (?:plan|schedule) for (?:my |the )?(.+?))'))) ||
-    (m = t.match(say('(?:make|build|create|set up) (?:me )?(?:a |my )(.{2,60}?) study (?:plan|schedule)')))
+    (m = t.match(say('(?:(?:(?:make|build|create|set up|start) (?:me )?(?:a |my )?|new )study (?:plan|schedule)(?: for (?:my |the )?(.+?))?|study (?:plan|schedule) for (?:my |the )?(.+?))')))
   )
-    return action('study', (m[1] || m[2] || '').replace(/ (?:exam|test)$/i, ''));
+    return action('study', studyName(m[1] || m[2] || ''));
   if (
     (m = t.match(
       /^(?:plan (?:a |my )?|find time (?:to |for (?:a |my )?))(?:(\d{1,3})[- ]min(?:ute)?s? )?(focus(?: block)?|workout|work out|walk|exercise|run|film|study)(?: (?:on )?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday))?[.!?]?$/i
@@ -964,6 +968,13 @@ function parseCommand(text, today = dayKey()) {
   if (/^(?:weekly review|progress report|review my week|how was my week)[.!?]?$/i.test(t))
     return action('review');
   if (/^(?:help|what can you do)[.!?]?$/i.test(t)) return action('help');
+  // Last, so "create a task to finish my study plan" stays a task. A name holds no colon or joining word.
+  if (
+    (m = t.match(
+      say('(?:make|build|create|set up) (?:me )?(?:a |my )((?:(?!(?:to|about|for|of|on|my|the|from|with)\\b)[^\\s:,]+ ){1,8}?)study (?:plan|schedule)')
+    ))
+  )
+    return action('study', studyName(m[1].trim()));
   return action('ask', t);
 }
 if (typeof module !== 'undefined' && module.exports)

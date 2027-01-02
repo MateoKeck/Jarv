@@ -145,6 +145,14 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 - **Keys and terminals:** holding Escape to close a dialog no longer carries on into the terminal, where it can interrupt an agent. Opening the sidebar over a terminal in a narrow window takes the keyboard off it.
 - **More ways to ask:** "study plan for CFA" and "make a CFA study plan".
 
+## Round 17
+
+- **Charts you can read:** market and health charts had grid lines with no values. They now show round values on the right. Steps, Move and Exercise show your target as a line.
+- **Yield curve:** every maturity is labeled, and a dashed line shows the earlier curve you're comparing with. It appears only when all maturities share one earlier date.
+- **Watchlist:** rows show the company or fund name instead of the same date on every line. A row shows its date only when its reading is older than the newest one. Price charts give the change over the whole period.
+- **Seventh independent review**, of round 16. Ten findings, all fixed. The most serious: "create a task to finish my study plan" opened the study planner instead of adding the task, changing the exam name could put one exam's topics in another's plan, and a plan with two weeks left dropped back to 10 hours a week.
+- **TikTok:** it also allows 5 hashtags, so the caption note covers both apps.
+
 ## For Mateo to decide
 
 - A Mac asleep through a focus session still gets credit for it, because the timer runs on the clock. Keep that?
@@ -157,7 +165,7 @@ Walked one full day on sample data, 14 screenshots in `round-10/day-*`, and fixe
 
 ## Next
 
-1. Independent review of round 16.
+1. Independent review of round 17.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac

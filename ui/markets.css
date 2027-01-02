@@ -167,6 +167,17 @@
   accent-color: #69d0ba;
   cursor: pointer;
 }
+.pricePlot, .trendBox { --levels: 3.6rem; }
+.pricePlot input[type='range'] { width: calc(100% - var(--levels)); }
+.plotBox, .trendBox { display: grid; grid-template-columns: minmax(0, 1fr) var(--levels); min-height: 0; }
+.pricePlot .plotAxis { margin-right: var(--levels); }
+.plotLevels { position: relative; color: #aebfca; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.plotLevels span { position: absolute; right: 0; line-height: 1; transform: translateY(-50%); white-space: nowrap; }
+.plotAxis.tenors { position: relative; display: block; height: 1.3rem; }
+.tenors span { position: absolute; transform: translateX(-50%); }
+.tenors span:first-child { transform: none; }
+.oldLine { display: inline-block; width: 1.5rem; margin-right: 0.5rem; vertical-align: 0.25em; border-top: 2px dashed #b9b4ec; }
+.tickerRow:not(.termRow) { grid-template-columns: minmax(0, 1fr) minmax(0, 5rem) minmax(4.6rem, auto); }
 .plotAxis {
   font-size: var(--fs-md);
   color: #bfd0db;

@@ -609,6 +609,7 @@
 .phone.reel .phoneText { margin-top: auto; padding: 2.5rem 2.6rem 0.9rem 0.8rem; background: linear-gradient(#0000, #000000c4 45%); }
 .phone.open .phoneText span { display: block; max-height: 14rem; overflow: auto; }
 .phone.photo.open .phoneMedia { height: 30%; }
+.phone.photo.open .phoneText span { max-height: 11rem; }
 @media (max-width: 1180px) {
   .composeGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .previewPanel { grid-column: 1; }

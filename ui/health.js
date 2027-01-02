@@ -240,7 +240,7 @@ function drawHealth() {
     b.onclick = () => change(k);
     $('.metricgrid', el).append(b);
   }
-  trend($('.trend', el), history);
+  trend($('.trend', el), history, limits);
   weeklyTarget($('.targetTrack', el), history, limits, select);
 }
 
@@ -319,10 +319,10 @@ function toggleHealthDemo() {
   healthDate = '';
   renderHealth();
 }
-function trend(box, history) {
-  keepFocus(box, () => drawTrend(box, history));
+function trend(box, history, limits) {
+  keepFocus(box, () => drawTrend(box, history, limits));
 }
-function drawTrend(box, history) {
+function drawTrend(box, history, limits) {
   const k = metric,
     m = metrics[k],
     dates = daysEnding(healthDate, period);
@@ -380,7 +380,7 @@ function drawTrend(box, history) {
     (btn) =>
       (btn.onclick = () => {
         period = +btn.dataset.n;
-        trend(box, history);
+        trend(box, history, limits);
       })
   );
   const plot = $('.chartFrame', box);
@@ -404,10 +404,15 @@ function drawTrend(box, history) {
         '<span class="helptext">No ' + m.label.toLowerCase() + ' recorded in these ' + period + ' days.</span>';
     return;
   }
-  const yTop = Math.max(...values, 1) * 1.12,
+  const target = limits?.[k] || 0,
+    yTop = Math.max(...values, target, 1) * 1.12,
     lo = ['rhr', 'hrv', 'sleep'].includes(k) ? Math.min(...values) * 0.8 : 0;
   const x = (i) => 6 + (i * 588) / (period - 1),
     y = (v) => 132 - ((v - lo) * 127) / (yTop - lo);
+  // Each label reads as a whole number, or whole half hours for sleep. A level too near the target gives way to it.
+  const levels = Market.ticks(lo, yTop)
+    .filter((v) => y(v) > 8 && y(v) < 129 && (k !== 'sleep' || Number.isInteger(v * 2)))
+    .filter((v) => k !== 'workouts' || Number.isInteger(v));
   let polygon = '',
     group = '',
     line = '',
@@ -430,15 +435,13 @@ function drawTrend(box, history) {
     began = true;
   });
   plot.innerHTML =
-    '<svg class="trendSvg" viewBox="0 0 600 138" preserveAspectRatio="none" aria-hidden="true">' +
+    '<div class="trendBox"><svg class="trendSvg" viewBox="0 0 600 138" preserveAspectRatio="none" aria-hidden="true">' +
     '<defs><linearGradient id="shadegrad" x1="0" y1="0" x2="0" y2="1"><stop stop-color="' +
     m.color +
     '" stop-opacity=".35"/><stop offset="1" stop-color="' +
     m.color +
     '" stop-opacity=".015"/></linearGradient></defs>' +
-    [20, 57, 95, 133]
-      .map((y) => '<path d="M 0 ' + y + ' H 600" stroke="#ffffff26" stroke-dasharray="3 4"/>')
-      .join('') +
+    levels.map((v) => '<path d="M 0 ' + y(v) + ' H 600" stroke="#ffffff26" stroke-dasharray="3 4"/>').join('') +
     '<path d="' +
     polygon +
     '" fill="url(#shadegrad)"/><path d="' +
@@ -447,9 +450,15 @@ function drawTrend(box, history) {
     m.color +
     '" fill="none"/>' +
     dots +
+    (target ? '<path d="M 0 ' + y(target) + ' H 600" vector-effect="non-scaling-stroke" stroke="#fffc" stroke-width="1.3" stroke-dasharray="6 4"/>' : '') +
     '<path class="cursor" stroke="#fff7"/><circle class="point" r="5" fill="' +
     m.color +
-    '" stroke="#181e24" stroke-width="2"/></svg>' +
+    '" stroke="#181e24" stroke-width="2"/></svg><div class="plotLevels" aria-hidden="true">' +
+    levels
+      .map((v) => '<span style="top:' + ((100 * y(v)) / 138).toFixed(2) + '%"' + (target && Math.abs(y(v) - y(target)) < 14 ? ' hidden' : '') + '>' + measurement(k, v, true) + '</span>')
+      .join('') +
+    (target ? '<span class="targetLevel" style="top:' + ((100 * y(target)) / 138).toFixed(2) + '%">' + measurement(k, target, true) + '<small>target</small></span>' : '') +
+    '</div></div>' +
     '<div class="chartlabels">' +
     [0, 1, 2, 3, 4, 5, 6]
       .map(
@@ -464,7 +473,7 @@ function drawTrend(box, history) {
       .join('') +
     '</div>';
   plot.tabIndex = 0;
-  plot.setAttribute('aria-label', m.label + ' chart. Move left and right to inspect days.');
+  plot.setAttribute('aria-label', m.label + ' chart.' + (target ? ' Target ' + measurement(k, target) + ' ' + unit(k) + '.' : '') + ' Move left and right to inspect days.');
   function cursor(i) {
     prev = i;
     const point = $('.point', plot);
@@ -477,7 +486,7 @@ function drawTrend(box, history) {
     show(i);
   }
   plot.onpointermove = (e) => {
-    const r = plot.getBoundingClientRect();
+    const r = $('.trendSvg', plot).getBoundingClientRect();
     cursor(clamp(Math.round(((e.clientX - r.x) / r.width) * (period - 1)), 0, period - 1));
   };
   plot.onpointerleave = (e) => {

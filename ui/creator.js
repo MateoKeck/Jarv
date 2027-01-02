@@ -287,8 +287,8 @@ function postEditor(root, p) {
     '</div>' +
     '<label class="field"><span>' +
     Creator.brand[k] +
-    ' caption</span><textarea class="edit" rows="6" maxlength="3500" id="postCaption" placeholder="In your own words…"></textarea></label>' +
-    '<p class="warn" id="capWarn" role="status" hidden></p>' +
+    ' caption</span><textarea class="edit" rows="6" maxlength="3500" id="postCaption" aria-describedby="capWarn" placeholder="In your own words…"></textarea></label>' +
+    '<p class="warn" id="capWarn" hidden></p>' +
     '<div class="deskBar"><div class="buttonrow"><button class="secondary" id="draftCaption">Work on caption</button><button class="mutelink" id="copyCaption">Copy caption</button></div><span id="capLength"></span></div>' +
     '<div class="planInfo"><strong>' +
     planStatus(c) +
@@ -333,10 +333,12 @@ function postEditor(root, p) {
       text = Creator.captionLimits(k, c.caption).join(' ');
     if (warn.textContent !== text) warn.textContent = text;
     warn.hidden = !text;
+    $('#postCaption', root).setAttribute('aria-invalid', String(!!text));
     drawPreview($('.phone', root), p, k, captionOpen, () => {
       captionOpen = !captionOpen;
-      count();
+      // WebKit doesn't focus a button that is clicked, so do it here.
       $('.phoneText', root)?.focus({ preventScroll: true });
+      count();
     });
   };
   function bind(id, obj, name) {
@@ -412,7 +414,9 @@ function drawPreview(phone, p, k, open, toggle) {
     poster = projectPoster(p),
     // Keep the same picture while you type, so it never flickers.
     old = $('.phoneMedia img', phone),
-    img = poster && old?.getAttribute('src') === poster ? old : poster && make('img', { src: poster, alt: 'Cover' });
+    img = poster && old?.getAttribute('src') === poster ? old : poster && make('img', { src: poster, alt: 'Cover' }),
+    held = phone.contains(document.activeElement),
+    scroll = $('.phoneText span', phone)?.scrollTop || 0;
   phone.className = 'phone ' + p.kind + (p.reel?.mode === 'fit' ? ' fit' : '') + (open ? ' open' : '');
   phone.innerHTML =
     '<div class="phoneMedia">' +
@@ -439,6 +443,11 @@ function drawPreview(phone, p, k, open, toggle) {
   // Offer the rest only when some of it is hidden.
   $('small', text).hidden = !open && words.scrollHeight <= words.clientHeight + 1;
   text.disabled = $('small', text).hidden;
+  // The caption field already holds the whole text. Name the action, not 3,500 characters.
+  if (!text.disabled) text.setAttribute('aria-label', (open ? 'Show less' : 'Show all') + ' of the caption');
+  if (open) words.scrollTop = scroll;
+  // A redraw can come from a finished media job. Keep the keyboard where it was.
+  if (held) (text.disabled ? $('#postCaption') : text)?.focus({ preventScroll: true });
 }
 function captionEditor(project, platform, source) {
   const channel = project[platform],

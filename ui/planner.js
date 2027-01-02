@@ -335,18 +335,35 @@ function studyDialog(goal = null, name = '') {
     return same.find((g) => ahead(g).length) || same[0];
   }
   // Includes plan tasks moved to a workspace.
-  const ahead = (g) => (g ? allTasks().map(([t]) => t).filter((t) => !t.done && t.due >= today && !t.time && isStudyTask(t, g)) : []);
+  // An exam can have a start time. A study task given a time is the user's own.
+  const ahead = (g) =>
+    g
+      ? allTasks()
+          .map(([t]) => t)
+          .filter((t) => !t.done && t.due >= today && (!t.time || t.title === g.title + ' exam') && isStudyTask(t, g))
+          .sort((x, y) => x.due.localeCompare(y.due))
+      : [];
+  const blank = { examDate: '', examTopics: '', examHours: '10', examReview: '3' };
+  let filled = blank;
   // Start from the plan being replaced, so its topics and hours aren't lost.
   function prefill() {
-    const g = target(),
-      old = ahead(g);
-    if (!old.length || get('examTopics').value || get('examDate').value) return;
+    const next = { ...blank, ...planned(target()) };
+    // Only replace what this dialog filled in. Anything typed stays.
+    for (const id in next) {
+      if (get(id).value === filled[id]) get(id).value = next[id];
+    }
+    filled = next;
+  }
+  function planned(g) {
+    const old = ahead(g),
+      from = {};
+    if (!old.length) return from;
     const topics = new Map(),
       weeks = {};
     let review = 0;
     for (const t of old) {
       if (t.title === g.title + ' exam') {
-        if (t.due > today) get('examDate').value = t.due;
+        if (t.due > today) from.examDate = t.due;
         continue;
       }
       const [, topic, h] = t.title.slice(g.title.length + 2).match(/^(.*), (\d+(?:\.5)?) h$/) || [];
@@ -358,11 +375,24 @@ function studyDialog(goal = null, name = '') {
     const most = Math.max(...topics.values(), 1),
       scale = most > 999 ? 999 / most : 1;
     if (topics.size > 1 || !topics.has('Study'))
-      get('examTopics').value = [...topics].map(([name, h]) => name + ': ' + Math.max(0.1, Math.round(h * scale * 10) / 10)).join('\n');
-    get('examReview').value = Math.min(12, review);
-    // The first and last weeks can be short.
-    if (Object.keys(weeks).length > 2) get('examHours').value = clamp(Math.max(...Object.values(weeks)), 1, 80);
+      from.examTopics = [...topics].map(([name, h]) => name + ': ' + Math.max(0.1, Math.round(h * scale * 10) / 10)).join('\n');
+    // With only review left, a plan still needs a topic for its first week.
+    if (!topics.size && review) {
+      from.examTopics = 'Review and practice questions';
+      review--;
+    }
+    from.examReview = String(Math.min(12, review));
+    // The first and last weeks can be short. With no full week between them, scale up from the days each has.
+    const sums = Object.entries(weeks),
+      full = sums.length > 2;
+    if (sums.length)
+      from.examHours = String(
+        clamp(Math.max(...sums.map(([due, h]) => (full ? h : Math.round((h * 14) / studyDays(due)) / 2))), 1, 80)
+      );
+    return from;
   }
+  // Days from today, or from the start of that week, to the day a week's tasks are due.
+  const studyDays = (due) => weekDays(due).filter((d) => d >= today && d <= due).length;
   function read() {
     const title = get('examName').value.trim(),
       exam = get('examDate').value;
@@ -403,14 +433,24 @@ function studyDialog(goal = null, name = '') {
   function add() {
     const { exam, plan } = read();
     let g = target();
-    const old = new Set(ahead(g));
+    const old = new Set(ahead(g)),
+      kept = [...old].find((t) => t.title === g.title + ' exam');
+    // Keep the exam's own start time, length and workspace.
+    if (kept) {
+      old.delete(kept);
+      kept.due = exam;
+      if (kept.time && !localTimeExists(exam, kept.time)) {
+        kept.time = '';
+        delete kept.minutes;
+      }
+    }
     if (!g) {
       g = { id: uid(), title: get('examName').value.trim(), done: false };
       S.plan.goals.push(g);
     }
     for (const owner of [S.plan, ...S.projects]) owner.tasks = owner.tasks.filter((t) => !old.has(t));
     S.plan.tasks.push(...plan.rows.map((r) => planTask(studyTask(g.title, r), r.due, '', g.id)));
-    S.plan.tasks.push(planTask(g.title + ' exam', exam, '', g.id));
+    if (!kept) S.plan.tasks.push(planTask(g.title + ' exam', exam, '', g.id));
     hideSheet();
     examplePlan = null;
     plannerDate = today;
