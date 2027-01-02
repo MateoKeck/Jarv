@@ -41,7 +41,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { reconcil
 let tabStale = [],
   sharedSnapshot = '',
   restoreId,
-  sharedArea = 'station';
+  sharedArea = 'station',
+  // Set when this tab creates the browser's first desktop, under the lock: start() shows the welcome.
+  newBrowserDesktop = false;
 async function startBrowserStore() {
   const initialize = () => {
     const data = localStorage.getItem(storageKey);
@@ -54,6 +56,7 @@ async function startBrowserStore() {
       // Two new tabs must start with the same randomly generated workspace IDs.
       sharedSnapshot = JSON.stringify(S);
       localStorage.setItem(storageKey, sharedSnapshot);
+      newBrowserDesktop = true;
     }
     sharedArea = S.area;
     lastData = JSON.stringify(S);

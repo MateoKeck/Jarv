@@ -2135,3 +2135,63 @@ body[data-scene='command'] #announcement { top: 8rem; bottom: auto; }
 .largeText .snapshot > div { min-width: 0; }
 .largeText .snapshot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .largeText .snapshot span .ico { display: none; }
+
+/* ==== First run ==============================================================================
+   The welcome sheet on a new install, and the sidebar profile before a name is set. */
+#sheet.welcome {
+  width: min(36rem, calc(100vw - 26px));
+}
+#sheet.welcome .welcomeFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+#sheet.welcome .welcomeApps {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+#sheet.welcome .welcomeApps li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+#sheet.welcome .welcomeApps img {
+  width: 2.1rem;
+  height: 2.1rem;
+  flex: none;
+}
+#sheet.welcome .welcomeApps span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: var(--fs-md);
+  color: var(--soft);
+}
+#sheet.welcome .welcomeApps b {
+  color: var(--text);
+}
+#sheet.welcome .welcomeStep {
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--r-md);
+  background: #ffffff0d;
+  border: 1px solid #ffffff14;
+}
+#sheet.welcome .welcomeStep b {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+#profile.unnamed .avatar {
+  background: #ffffff1a;
+  text-shadow: none;
+}
+#profile.unnamed .avatar svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+#profile.unnamed .person {
+  font-weight: 500;
+  opacity: 0.85;
+}
+/* ==== End first run ========================================================================== */

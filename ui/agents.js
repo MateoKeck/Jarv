@@ -505,7 +505,7 @@ async function launchDialog(p, keys, draft = '', assignment = null, stay = false
     '<label class="field"><span>Who should start with editing enabled?</span><select id="initialWriter" class="select"><option value="">Neither · review only</option>' +
     start.map((k) => '<option value="' + k + '">' + names[k] + '</option>').join('') +
     '</select></label>' +
-    '<p class="subtext">Review starts Claude in plan mode and Codex in a read-only sandbox. An editor starts Claude in default mode or Codex in workspace-write mode. CLI permissions, hooks, and mode changes still apply.</p>';
+    '<p class="subtext">Review only is the safe start: agents read the project and plan instead of editing it. Review starts Claude in plan mode and Codex in a read-only sandbox. An editor starts Claude in default mode or Codex in workspace-write mode. CLI permissions, hooks, and mode changes still apply.</p>';
   const promptNotice =
     '<p class="subtext">Before running a prompt at launch, Jarv keeps a local copy in this workspace’s Prompts. You can remove it there. Launch prompts may also appear in the local process list. Remove secrets before continuing.</p>';
   const caption = start.map((k) => names[k]).join(' and ');

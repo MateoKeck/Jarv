@@ -148,19 +148,17 @@ const Creator = (inNode ? require('./creator-model.js') : makeCreator)({
   dayKey,
   localTimeExists,
 });
+// A new install starts neutral: one workspace to rename and no name until the person sets one.
+// Saved data always carries its own workspaces and name, so this never changes an existing desktop.
+const starterWorkspace = 'My project';
 function fresh() {
-  const projects = [
-    newProject('Daybook', 0, 'daybook'),
-    newProject('AINA', 1, 'aina'),
-    newProject('Sales Copilot', 2, 'sales'),
-    newProject('Jarv', 3, 'jarv'),
-  ];
+  const projects = [newProject(starterWorkspace, 0)];
   return {
     version: 1,
     projects,
     current: projects[0].id,
     area: 'station',
-    name: 'Mateo Keck',
+    name: '',
     night: false,
     fold: false,
     opacity: 68,
@@ -481,7 +479,7 @@ function readState(v) {
     posts: v.posts === undefined ? [] : Creator.validate(v.posts, false),
     goals,
     current: projects.some((p) => p.id === v.current) ? v.current : projects[0].id,
-    name: validText(v.name, 60) && v.name.trim() ? v.name : 'Mateo Keck',
+    name: validText(v.name, 60) && v.name.trim() ? v.name : '',
     area: appViews.includes(v.area) ? v.area : 'station',
     briefHealth: v.briefHealth === true,
     night: !!v.night,
@@ -711,7 +709,7 @@ function addressed(body, names) {
 const commandGroups = {
   'Your day': ['Good morning', 'Wrap up my day', 'What should I work on next?', "What's on my calendar tomorrow?", 'When is my next meeting?', 'Am I free tomorrow at 3 pm?', 'Find time for a 30 minute workout tomorrow', 'Start a 25 minute focus timer', 'How long did I focus this week?', 'How much time is left?'],
   Agents: ['Who needs me?', 'What are my agents doing?', 'What is Codex doing?', 'Tell Codex in Jarv to run the tests', 'Ask both agents to plan a new feature', 'Start Codex in Jarv', 'Start my agents', 'Pair agents to add a voice shortcut', 'Show the agent floor', 'Check my pull requests', 'Review my changes'],
-  Planner: ['Remind me to call Sam tomorrow at 9 am', 'Remind me in 20 minutes to take a walk', 'Remind me Friday at 3 pm to send the invoice', 'Move send the invoice to Monday', 'Add a habit Read', 'Add a goal Launch AINA', 'Check off Read', 'Journal Today I learned…', 'Make a study plan for CFA Level I', 'Weekly review'],
+  Planner: ['Remind me to call Sam tomorrow at 9 am', 'Remind me in 20 minutes to take a walk', 'Remind me Friday at 3 pm to send the invoice', 'Move send the invoice to Monday', 'Add a habit Read', 'Add a goal Ship the first release', 'Check off Read', 'Journal Today I learned…', 'Make a study plan for CFA Level I', 'Weekly review'],
   Markets: ['Read my market brief', 'How did NVIDIA do versus SPY?', 'What is the ten-year Treasury yield?', 'Quote Bitcoin'],
   Health: ['How did I sleep?', 'How many steps did I take yesterday?', 'I slept 7.5 hours', 'Log a 45 minute workout'],
   Creator: ['Reel idea sunrise over Koh Tao', 'Photo idea gym mirror in black and white', 'What am I posting this week?'],

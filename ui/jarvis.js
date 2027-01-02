@@ -16,11 +16,11 @@ let speakOn = true,
   wakeOn = false,
   wakeTimer;
 const givenName = () => S.name.trim().split(/\s+/)[0];
+// Without a name set (a new install), the greeting stays general instead of "Good morning, ."
 const greet = () =>
   'Good ' +
   (new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening') +
-  ', ' +
-  givenName() +
+  (givenName() ? ', ' + givenName() : '') +
   '.';
 const appointments = () => agenda.filter((e) => e.end > Date.now());
 function eventInfo(e) {

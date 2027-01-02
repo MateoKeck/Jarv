@@ -445,7 +445,7 @@ function drawPreview(phone, p, k, open, toggle) {
     '<button class="phoneText" aria-expanded="' +
     open +
     '"><b>' +
-    esc(S.name) +
+    esc(S.name.trim() || 'You') +
     '</b><span>' +
     (esc(caption) || 'Your caption appears here.') +
     '</span><small>' +

@@ -477,20 +477,24 @@ function textSize() {
   document.body.classList.toggle('largeText', S.text >= 110);
 }
 function person() {
-  $('.person').textContent = S.name;
-  $('.avatar').textContent = S.name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => Array.from(s)[0])
-    .join('')
-    .toUpperCase();
+  // A new install has no name yet: the profile invites one instead of showing someone else's.
+  const name = S.name.trim();
+  $('.person').textContent = name || 'Set your name';
+  $('#profile').classList.toggle('unnamed', !name);
+  if (name)
+    $('.avatar').textContent = name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((s) => Array.from(s)[0])
+      .join('')
+      .toUpperCase();
+  else $('.avatar').innerHTML = ico('profile');
   $('#profileScope').textContent = mac ? 'On this Mac' : 'Browser storage';
 }
 function settings() {
   const b = sheet(
     'Settings',
-    field('Your name', 'prefName', S.name, 'maxlength="60"') +
+    field('Your name', 'prefName', S.name, 'maxlength="60" placeholder="Shown in the sidebar and Jarvis greeting"') +
       '<div><span class="inlineLabel">Coding Station wallpaper</span><div class="themeChoices">' +
       ['Golden Hour', 'Moonrise']
         .map(
@@ -528,7 +532,7 @@ function settings() {
   const open = { agents: agentAlertSettings, brief: alertSettings, voice: voiceSettings, tools: agentSettings, connect: connections, backup: backups };
   for (const id in open) if ($('#set-' + id, b)) on('#set-' + id, open[id], b);
   $('#prefName').oninput = (e) => {
-    S.name = e.target.value.trim() || 'Mateo';
+    S.name = e.target.value.trim();
     person();
     refreshAssist();
     save();

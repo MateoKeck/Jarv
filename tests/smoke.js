@@ -147,10 +147,15 @@ async function checkFloor(project) {
 async function checkDesktop() {
   try {
     if (!mac || storageLocked || !window.Terminal || !window.FitAddon) return 'Boot / vendor scripts';
+    // The throwaway desktop is a new install, so the welcome sheet is open. A person answers it before
+    // using the windows behind it; close it the same way (Escape) so the checks start from the desktop.
+    if ($('#sheet').open) hideSheet();
     const p = proj();
     const testID = 'xabcdefabcdefabcdefabcdef';
     const fixture = newProject('Fixture');
     fixture.id = testID;
+    // A new install starts with one workspace, an existing desktop with its own; compare to that.
+    const workspaces = S.projects.length + 1;
     S.projects.push(fixture);
     switchWorkspace(testID);
     if (!folders[testID] || [...agents, 'coderabbit'].some((k) => binaries[k] !== '/bin/echo'))
@@ -165,7 +170,7 @@ async function checkDesktop() {
     await window.jarvEvent({ kind: 'summon' });
     if (!$('#asktext') || document.activeElement !== $('#asktext') || commandCapture) return 'Summon failed';
     await askJarvis('daily brief');
-    if (!/Good (?:morning|afternoon|evening), .*(?:Nothing needs you|Start with|Check |Now: |Next up: |skipped)/s.test($('#answer')?.textContent || '')) return 'Daily brief failed';
+    if (!/Good (?:morning|afternoon|evening)[,.].*(?:Nothing needs you|Start with|Check |Now: |Next up: |skipped)/s.test($('#answer')?.textContent || '')) return 'Daily brief failed';
     await askJarvis('Remind me in 20 minutes to stretch');
     if ($('#taskTitle')?.value !== 'stretch' || !$('#dueTime')?.value || S.plan.tasks.length)
       return 'Reviewing a reminder failed';
@@ -204,7 +209,7 @@ async function checkDesktop() {
     S.name = 'Final edit';
     if (!(await window.jarvFlush())) return 'Final save failed';
     const saved = readState(JSON.parse((await api('boot')).data));
-    if (saved.name !== S.name || saved.projects.length !== 5 || !$('#healthSpace').querySelector('svg'))
+    if (saved.name !== S.name || saved.projects.length !== workspaces || !$('#healthSpace').querySelector('svg'))
       return 'Round trip failed';
     if (
       saved.posts[0]?.ig.caption !== 'Synthetic caption' ||
