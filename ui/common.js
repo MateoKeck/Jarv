@@ -1,9 +1,11 @@
 'use strict';
 const $ = (s, parent = document) => parent.querySelector(s);
 const $$ = (s, parent = document) => Array.from(parent.querySelectorAll(s));
+// The clock and timer call this every second: an unchanged value touches nothing, so an idle
+// screen does no style or layout work.
 const setText = (s, v) => {
   const e = $(s);
-  if (e) e.textContent = v;
+  if (e && e.textContent !== v) e.textContent = v;
 };
 const on = (s, cb, root = document) => {
   const e = $(s, root);
@@ -93,9 +95,17 @@ window.addEventListener(
 function toast(msg, ms = 3100) {
   toastAt = Date.now();
   const el = $('#announcement');
-  el.textContent = msg;
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => (el.textContent = ''), ms);
+  // VoiceOver speaks a live region only when its text changes. The same message twice in a
+  // row ("Copied", "Copied") clears for a frame so the second one is heard too.
+  if (el.textContent === msg) {
+    el.textContent = '';
+    const at = toastAt;
+    setTimeout(() => {
+      if (toastAt === at && !el.textContent) el.textContent = msg;
+    }, 60);
+  } else el.textContent = msg;
 }
 function problem(msg) {
   if ($('#sheet').open) {
@@ -229,6 +239,11 @@ function menu(anchor, rows) {
   layer.replaceChildren();
   layer.hidden = false;
   layer.setAttribute('role', 'menu');
+  // VoiceOver names the menu after the button that opened it ("Window menu").
+  layer.setAttribute(
+    'aria-label',
+    (anchor.getAttribute('aria-label') || anchor.textContent.trim() || anchor.title || 'Menu').slice(0, 80)
+  );
   for (const row of rows) {
     if (!row) {
       layer.append(make('div', { class: 'sep', role: 'separator' }));
@@ -321,6 +336,38 @@ document.addEventListener(
 function hideSheet() {
   if ($('#sheet').open) $('#sheet').close();
 }
+// Keyboard in dialogs. Tab and Shift-Tab wrap inside the open dialog, as in a Mac sheet, rather
+// than leaving for the window frame. When the dialog closes with focus nowhere (WebKit does not
+// always restore it), focus goes back to the control that opened it. An action that moved
+// focus on purpose (a terminal, the shared bar, another dialog) keeps it.
+let sheetOpener = null;
+$('#sheet').addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || e.metaKey || e.ctrlKey || e.altKey) return;
+  const box = e.currentTarget;
+  const stops = $$('button, [href], input, select, textarea, [tabindex]', box).filter(
+    (el) =>
+      el.tabIndex >= 0 &&
+      !el.disabled &&
+      el.getClientRects().length &&
+      getComputedStyle(el).visibility !== 'hidden'
+  );
+  if (!stops.length) return;
+  const at = document.activeElement,
+    edge = e.shiftKey ? stops[0] : stops[stops.length - 1];
+  if (at === edge || !box.contains(at)) {
+    e.preventDefault();
+    (e.shiftKey ? stops[stops.length - 1] : stops[0]).focus();
+  }
+});
+$('#sheet').addEventListener('close', () => {
+  // Another dialog took this one's place; focus returns when that one closes.
+  if ($('#sheet').open) return;
+  const back = sheetOpener,
+    at = document.activeElement;
+  sheetOpener = null;
+  if (back?.isConnected && (!at || at === document.body) && back.getClientRects().length)
+    back.focus({ preventScroll: true });
+});
 // Dialog data is escaped by the caller. Closing or pressing Escape never approves an action.
 // A button whose class includes 'lead' sits on the left of the footer, away from the main action.
 function sheet(title, html, buttons = []) {
@@ -351,7 +398,11 @@ function sheet(title, html, buttons = []) {
     };
     foot.append(btn);
   }
-  if (!box.open) box.showModal();
+  if (!box.open) {
+    const from = document.activeElement;
+    if (from && from !== document.body && !box.contains(from)) sheetOpener = from;
+    box.showModal();
+  }
   const field = $('[autofocus]', box);
   (field || $('.sheetTitle button', box)).focus({ preventScroll: true });
   return $('.sheetBody', box);

@@ -110,7 +110,7 @@
       </div>
       <div class="sidefoot">
         <button id="profile" title="Jarv settings">
-          <span class="avatar">MK</span><span class="profile-copy"><b class="person">Mateo Keck</b><small id="profileScope"></small></span>
+          <span class="avatar" aria-hidden="true">MK</span><span class="profile-copy"><b class="person">Mateo Keck</b><small id="profileScope"></small></span>
         </button>
         <button class="iconbutton" id="preferences" title="Settings" aria-label="Settings"><span data-icon="settings"></span></button>
       </div>
@@ -148,6 +148,6 @@
   <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
   <div id="announcement" aria-live="polite" role="status" aria-atomic="true"></div>
   <input type="file" accept=".json,.jarvhealth,application/json" id="file" hidden>
-  <div id="failure" hidden></div>
+  <div id="failure" role="alert" hidden></div>
 </body>
 </html>

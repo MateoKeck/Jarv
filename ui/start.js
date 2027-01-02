@@ -110,6 +110,11 @@ function wallpaper() {
   endVoice();
   document.body.classList.toggle('art-only');
 }
+function focusPrompt() {
+  const q = $('#prompt');
+  q.focus();
+  q.setSelectionRange(q.value.length, q.value.length);
+}
 function summonJarvis() {
   if ($('#sheet').open) return toast('Finish the open dialog to switch to Jarvis.');
   goArea('jarvis', 'command');
@@ -143,6 +148,7 @@ function help() {
         ['Focus Claude Code', [opt, '1']],
         ['Focus Codex', [opt, '2']],
         ['Next agent that needs you', [opt, '5']],
+        ['Go to the shared prompt', [mod, 'L']],
         ['New line in the shared prompt', [shift, 'Return']],
       ],
     ],
@@ -450,6 +456,9 @@ function palette() {
   draw();
 }
 function register() {
+  // Menu buttons start out collapsed, so VoiceOver says so before the first open.
+  for (const b of $$('#surface [aria-haspopup="menu"]'))
+    if (!b.hasAttribute('aria-expanded')) b.setAttribute('aria-expanded', 'false');
   on('#brand', appMenu);
   on('#search', palette);
   on('#newWs', () => projectDialog());
@@ -567,6 +576,9 @@ function register() {
           k: palette,
           j: summonJarvis,
           b: S.area === 'station' ? toggleSidebar : null,
+          // Tab and Shift-Tab belong to the terminal, so this is the keyboard way back to the
+          // shared bar. It only moves focus; nothing is sent.
+          l: S.area === 'station' && !document.body.classList.contains('art-only') ? focusPrompt : null,
         }[e.key.toLowerCase()];
         if (act) {
           e.preventDefault();

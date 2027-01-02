@@ -287,7 +287,8 @@ function ensurePane(p, k) {
             '</button>'
         )
         .join('') +
-      '</div><div class="window-title">' +
+      // A heading, so VoiceOver's rotor lists the open windows by title.
+      '</div><div class="window-title" role="heading" aria-level="2">' +
       ico(agents.includes(k) ? 'folder' : k) +
       '<span class="trunc"></span></div>' +
       iconbtn('more', 'More options for ' + names[k]) +
@@ -525,7 +526,9 @@ function chrome(animate = false) {
   const p = proj();
   for (const el of windows.values())
     el.hidden = el.dataset.project !== p.id || !p.visible.includes(el.dataset.kind);
-  for (const k of p.visible) {
+  // New windows join the page in the sidebar's order (Claude Code, Codex, then the rest), so Tab
+  // reaches the left agent before the right one. Stacking comes from z-index, not page order.
+  for (const k of kinds.filter((k) => p.visible.includes(k))) {
     const el = ensurePane(p, k);
     $('.window-title .trunc', el).textContent = titleLabel(p, k);
     $('.window-title', el).title = folders[p.id] || p.name;

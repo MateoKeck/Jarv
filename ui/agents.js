@@ -344,8 +344,18 @@ function agentMenu(p, k) {
   return actions;
 }
 function screenText(s, max = 26) {
-  const buffer = s.term.buffer.active,
-    lines = [];
+  const buffer = s.term.buffer.active;
+  // The floor asks for every desk's last lines each second. Only a finished write (s.rev,
+  // counted in terminalEvent) or a resize can change them, so reuse the last answer until then.
+  const key = s.rev + '|' + s.term.cols + 'x' + s.term.rows + '|' + buffer.type + '|' + buffer.length;
+  if (s.screenKey !== key) {
+    s.screenKey = key;
+    s.screens = {};
+  }
+  return (s.screens[max] ??= readScreen(buffer, max));
+}
+function readScreen(buffer, max) {
+  const lines = [];
   for (let i = Math.max(0, buffer.length - 125); i < buffer.length; i++) {
     const cell = buffer.getLine(i);
     if (!cell) continue;
@@ -579,6 +589,8 @@ function liveFoot(p, k) {
   on('.pass', () => handoffDialog(p, k), foot);
   on('.sel', () => copySelection(p, k), foot);
   on('.end', () => (s.live ? stopDialog(p, k) : launchDialog(p, [k])), foot);
+  // updateActivity writes the live status here every second without searching the page.
+  s.foot = $('.footLive', foot);
 }
 function disposeSession(p, k) {
   const s = session(p, k);
@@ -608,7 +620,8 @@ async function spawnTerminal(p, k, writer, prompt) {
   disposeSession(p, k);
   const id = uid();
   const term = new Terminal({
-    cursorBlink: true,
+    // With Reduce Motion on, the cursor holds still like every other animation in Jarv.
+    cursorBlink: !lessMotion(),
     scrollback: 6000,
     allowTransparency: true,
     allowProposedApi: false,
@@ -667,7 +680,7 @@ async function spawnTerminal(p, k, writer, prompt) {
     term.onBinary((text) => write(text, true));
     term.attachCustomKeyEventHandler(
       (e) =>
-        !(e.metaKey && ['k', 'b', 'j'].includes(e.key.toLowerCase())) &&
+        !(e.metaKey && ['k', 'b', 'j', 'l'].includes(e.key.toLowerCase())) &&
         // Auto-repeats of a Return pressed outside this terminal never reach the agent, and
         // Command-Return (which confirms dialogs) never reaches it at all: Mac terminals don't
         // pass Command keys to the program.
@@ -719,7 +732,12 @@ function terminalEvent(e) {
     // A new burst starts when output resumes after a quiet spell.
     if (!s.last || t - s.last >= Floor.quietAfter) s.burst = t;
     s.last = t;
-    return new Promise((resolve) => s.term.write(toBytes(e.data), () => resolve(true)));
+    return new Promise((resolve) =>
+      s.term.write(toBytes(e.data), () => {
+        s.rev = (s.rev || 0) + 1;
+        resolve(true);
+      })
+    );
   }
   if (e.kind === 'exit') {
     s.live = false;
@@ -759,21 +777,35 @@ function activityText(s) {
         (up < 3600 ? formatLeft(up) : Floor.since(up * 1000));
 }
 function updateActivity() {
+  // Every second: look up the All sessions tiles once, not with two page-wide searches per
+  // session (the page holds every terminal's rows), and check once whether the board in
+  // front is on screen before any text changes, instead of one forced layout per tile.
+  const tiles = new Map(),
+    peeks = new Map(),
+    board = S.area === 'station' ? getPane(proj(), 'activity') : null;
+  for (const w of windows.values()) {
+    if (w.dataset.kind !== 'activity') continue;
+    for (const el of $$('[data-status]', w)) {
+      const list = tiles.get(el.dataset.status);
+      list ? list.push(el) : tiles.set(el.dataset.status, [el]);
+    }
+  }
+  if (board?.getBoundingClientRect().width)
+    for (const el of $$('[data-peek]', board)) peeks.set(el.dataset.peek, el);
   for (const s of sessionMap.values()) {
     // Window footers and All sessions say whether the agent is working, quiet, or needs you.
     const need = floorNeeds.get(s.p.id + ':' + s.k),
-      live = need ? need.label : activityText(s);
-    $$('[data-status="' + s.id + '"]').forEach((el) => {
+      live = need ? need.label : activityText(s),
+      shown = tiles.get(s.id) || [];
+    if (s.foot?.isConnected) shown.push(s.foot);
+    for (const el of shown) {
       if (el.textContent !== live) el.textContent = live;
       el.classList.toggle('need', !!need);
-    });
-    $$('[data-foot="' + s.id + '"]').forEach((el) => {
-      if (el.textContent !== live) el.textContent = live;
-      el.classList.toggle('need', !!need);
-    });
-    if (S.area === 'station') {
-      const e = $('[data-peek="' + s.id + '"]', getPane(proj(), 'activity') || document);
-      if (e?.getBoundingClientRect().width) e.textContent = screenText(s, 2).slice(-350);
+    }
+    const e = peeks.get(s.id);
+    if (e) {
+      const text = screenText(s, 2).slice(-350);
+      if (e.textContent !== text) e.textContent = text;
     }
   }
   attentionTick();
