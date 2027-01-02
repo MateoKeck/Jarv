@@ -289,7 +289,7 @@ function ensurePane(p, k) {
         .join('') +
       // A heading, so VoiceOver's rotor lists the open windows by title.
       '</div><div class="window-title" role="heading" aria-level="2">' +
-      ico(agents.includes(k) ? 'folder' : k) +
+      ico(k) +
       '<span class="trunc"></span></div>' +
       iconbtn('more', 'More options for ' + names[k]) +
       '</div>' +

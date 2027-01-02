@@ -247,6 +247,8 @@ function drawComposer() {
     [action, symbol] = hasText ? ['Paste', 'both'] : ['Focus', 'maximize'];
   }
   buttonLabel($('#go'), symbol, action);
+  // Nothing typed and both running: the button only arranges the windows, so it stays quiet.
+  $('#go').classList.toggle('idle', mac && active && !hasText);
   captureUI();
   composerHeight();
 }
@@ -297,6 +299,12 @@ function composerSubmit() {
   else reveal(keys[0]);
   // No return key is sent to a running agent, even when the pasted text spans lines.
   keys.forEach((k) => pasteNow(p, k, text));
+  // Sent: the text now waits in each terminal (and in the floor's Recent list), so the bar
+  // clears for the next prompt, as it already does after a launch with a prompt.
+  p.draft = '';
+  $('#prompt').value = '';
+  save();
+  drawComposer();
   session(p, keys[0]).term.focus();
   toast('Pasted. Check the prompt and press Return in each ready terminal.', 5500);
 }
