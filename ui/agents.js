@@ -726,6 +726,8 @@ function terminalEvent(e) {
   }
 }
 function activityText(s) {
+  const flag = watch[s.p.id + ':' + s.k]?.flag;
+  if (flag) return Floor.why(flag, Date.now(), true);
   if (!s.live) return 'Ended' + (s.exit == null ? '' : ' · ' + s.exit);
   return !s.last
     ? 'Starting'

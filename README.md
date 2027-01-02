@@ -47,7 +47,7 @@ Choose **Agent floor** under Tools, press **⌥4** or ask Jarvis to “Show the 
 
 - Each workspace is a group of desks, seen from behind your chair. Claude Code and Codex always have a desk. CodeRabbit and the shells appear once they run. **Active** shows only the current workspace and those with sessions. Scroll to walk the floor.
 - A desk reads **Working** while output arrived in the last few seconds, then **Quiet**. Labels come from output timing, the initial role and the exit code. Jarv can't tell whether an agent is thinking or waiting for your approval.
-- **To check** counts agents with something new you haven't seen: output stopped after your request, no output for a minute after it, or an exit you didn't cause. It can't tell whether an agent finished or is asking for approval. Agents you never asked anything stay out of the count, and looking at one clears it. This feature has not been tried with live agents yet.
+- **To check** counts agents with something new you haven't seen: output stopped after your request, no output for a minute after it, or an exit you didn't cause. It can't tell whether an agent finished or is asking for approval. Agents you never asked anything stay out of the count, and looking at one clears it. Turn on Mac notifications with the bell on the floor. They show the agent and workspace name, never terminal text. This feature has not been tried with live agents yet.
 - Press **⌥5** anywhere to jump to the next agent to check. On the floor, arrow keys move between desks, **Return** opens the instruction box, **O** opens the terminal and **Escape** steps back.
 - Select a desk to see its recent output, mode, run time and launch prompt. Type or dictate an instruction, or pick a saved prompt. **Paste** puts the text in that terminal's input. Nothing runs until you choose **Press Return** or press Return in the terminal. Read the output first in case the agent is asking for approval.
 - **Start** opens the usual launch review in that workspace. **Open terminal** jumps to the real window. **Stop session** asks first.
@@ -83,6 +83,8 @@ Try typing or saying any of these.
 - “Remind me to review the build tomorrow at 10 am”
 - “Remind me in 20 minutes to take a walk”
 - “Pair agents to add a calendar view”
+- “Who needs me?”
+- “What is Codex doing in Jarv?”
 - “Show the agent floor”
 - “Open AINA”
 - “Add a habit Read”

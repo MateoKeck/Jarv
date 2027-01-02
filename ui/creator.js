@@ -184,12 +184,22 @@ function drawPostDeck(root, query) {
     if (poster) $('.coverArt', card).replaceChildren(make('img', { src: poster, alt: '' }));
     deck.append(card);
   }
-  if (!shown.length)
+  $('.searchDraft', root).hidden = !S.posts.length;
+  if (!S.posts.length) {
+    const empty = make(
+      'div',
+      { class: 'emptyState studioPanel' },
+      ico('creator') +
+        '<h3>No projects yet</h3><p>Start a reel or photo and it will appear here.</p><button class="secondary">New reel</button>'
+    );
+    on('button', () => createDraft('reel'), empty);
+    deck.append(empty);
+  } else if (!shown.length)
     deck.append(
       make(
         'p',
         { class: 'helptext' },
-        S.posts.length ? 'No matching projects.' : 'Your reel and photo drafts will appear here.'
+        'No matching projects.'
       )
     );
 }

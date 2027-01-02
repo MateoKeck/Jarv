@@ -117,7 +117,8 @@
 .priceArea {
   display: grid;
   grid-template-columns: minmax(0, 1.54fr) minmax(21.8rem, 1fr);
-  gap: 1.12rem;
+  gap: 1rem;
+  align-items: stretch;
   align-items: start;
 }
 .marketChart {
@@ -173,23 +174,6 @@
 }
 .pricePlot + .helptext {
   margin: 0.8rem 0 0.2rem;
-}
-.quotesEmpty {
-  display: grid;
-  text-align: center;
-  justify-items: center;
-  gap: 1rem;
-  align-content: center;
-  min-height: 15rem;
-}
-.quotesEmpty .ico {
-  color: #8de7d2;
-  width: 2.5rem;
-  height: 2.5rem;
-}
-.quotesEmpty p {
-  color: var(--soft);
-  max-width: 24rem;
 }
 .symbols {
   padding: 1.05rem;

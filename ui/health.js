@@ -157,7 +157,7 @@ function renderHealth() {
     ico('shield') +
     (example
       ? 'Sample measurements. Switch to your records to log or import a day.'
-      : 'Local daily totals. Dashes mean no data.') +
+      : 'Local daily totals.') +
     '</span><button class="mutelink" id="clearHealth">' +
     (example ? 'Use my records' : 'Manage records') +
     '</button></div></div>';
@@ -196,9 +196,8 @@ function renderHealth() {
       '<span>' +
         ico(m.icon) +
         m.label +
-        '</span><div><b>' +
-        measurement(k, v) +
-        '</b> <small>/ ' +
+        '</span><div>' +
+        (v == null ? '<small>Goal ' : '<b>' + measurement(k, v) + '</b> <small>/ ') +
         measurement(k, limits[k]) +
         ' ' +
         unit(k) +
@@ -223,17 +222,15 @@ function renderHealth() {
         ico(m.icon) +
         esc(m.label) +
         '</span>' +
-        '<div><strong>' +
-        measurement(k, v) +
-        '</strong> <small>' +
-        unit(k) +
-        '</small></div>' +
+        (v == null
+          ? '<div><strong class="nil">Not logged</strong></div>'
+          : '<div><strong>' + measurement(k, v) + '</strong> <small>' + unit(k) + '</small></div>') +
         sparkline(
           k,
           recent.map((d) => history[d]?.[k]?.value)
         ) +
         '<small>' +
-        (row[k]?.source || 'No data') +
+        esc(row[k]?.source || '') +
         '</small>'
     );
     b.style.setProperty('--tone', m.color);
@@ -301,7 +298,7 @@ function weeklyTarget(card, history, limits, selectDay) {
         '<span class="targetRing ' +
         (!reading ? 'unrecorded' : met ? 'met' : '') +
         '">' +
-        (met ? ico('check') : reading ? Number(day.slice(8)) : '–') +
+        (met ? ico('check') : Number(day.slice(8))) +
         '</span>'
     );
     button.style.setProperty('--pct', Math.min(100, (100 * (reading?.value || 0)) / target) + '%');
@@ -382,13 +379,16 @@ function trend(box, history) {
   const show = (i) => {
     $('.nowval strong', box).textContent = measurement(k, rows[i]?.value);
     $('.nowval small', box).textContent = unit(k);
+    $('.nowval', box).hidden = rows[i]?.value == null && !values.length;
     $('.origin', box).textContent = displayDay(dates[i]) + ' · ' + (rows[i]?.source || 'No data');
   };
   show(period - 1);
   if (!values.length) {
     if (!Object.keys(history).length) {
       plot.innerHTML =
-        '<div><p class="helptext">Add your first reading with Log day or import a summary from your phone.</p>' +
+        '<div class="emptyState">' +
+        ico(m.icon) +
+        '<h3>No readings yet</h3><p>Log a day, or import a summary from your phone.</p>' +
         '<button class="secondary">Import a summary</button></div>';
       on('button', healthConnect, plot);
     } else

@@ -487,8 +487,7 @@ h3 + .text-small {
 .hudrow [data-status] {
   font-size: 0.75rem;
   text-align: right;
-  max-width: 4rem;
-  white-space: normal;
+  white-space: nowrap;
 }
 .hudrow + .hudrow,
 .appointment + .appointment {
@@ -633,6 +632,38 @@ h3 + .text-small {
   padding: 0.34rem 0.59rem;
 }
 
+/* Nothing recorded yet. Words, never a bare dash. */
+.emptyState {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.45rem;
+  min-height: 12rem;
+  text-align: center;
+  grid-column: 1 / -1;
+}
+.emptyState > .ico {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--tint);
+}
+.emptyState p {
+  max-width: 22rem;
+  color: var(--mute);
+  font-size: var(--fs-md);
+  text-wrap: balance;
+}
+.emptyState button {
+  margin-top: 0.5rem;
+}
+.dashboard .nil {
+  font: 400 var(--fs-md) / 1.5 var(--ui);
+  letter-spacing: 0;
+  color: var(--mute);
+}
+.metcard:has(.nil) {
+  min-height: 7rem;
+}
 /* Personal records */
 .dashboard {
   width: var(--page);

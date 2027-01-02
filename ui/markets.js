@@ -113,9 +113,9 @@ function renderMarkets() {
       { class: 'summaryQuote', 'data-mkey': 'quote' + s },
       '<b>' +
         esc(title) +
-        '</b><strong>' +
-        marketValue(s, m?.last) +
-        '</strong><span class="quoteDetail">' +
+        '</b>' +
+        (m ? '<strong>' + marketValue(s, m.last) + '</strong>' : '<strong class="nil">No data yet</strong>') +
+        '<span class="quoteDetail">' +
         (m
           ? '<span class="' +
             moveClass(m.delta) +
@@ -125,7 +125,7 @@ function renderMarkets() {
             marketDay(m.end)
           : s === 'spread'
             ? 'Needs aligned yields'
-            : 'No readings') +
+            : '') +
         '</span>'
     );
     if (m?.start) b.title = m.via + ' · Change since ' + marketDay(m.start);
@@ -198,11 +198,11 @@ function watchPage(root, state) {
         microLine(series) +
         '</span>' +
         '<span><b>' +
-        marketValue(s, m?.last) +
+        (m ? marketValue(s, m.last) : '') +
         '</b><small class="' +
         moveClass(m?.delta) +
         '">' +
-        signedMove(m?.delta, '%') +
+        (m ? signedMove(m.delta, '%') : '') +
         '</small></span>'
     );
     if (m?.start) row.title = m.via + ' · Change since ' + marketDay(m.start);
@@ -217,7 +217,7 @@ function watchPage(root, state) {
 function marketEmpty(root, title, text, action = marketSources, button = 'Add data') {
   const empty = make(
     'div',
-    { class: 'quotesEmpty' },
+    { class: 'emptyState' },
     ico('market') +
       '<h3>' +
       esc(title) +

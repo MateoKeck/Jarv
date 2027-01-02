@@ -16,14 +16,24 @@ Overnight improvement job, Jan 2, 2027. One section per round. Work stays on a b
 - **Fixed:** idle agents no longer turn amber after a minute. A session you stop no longer shows as failed. Brief used Health's button color. Red confirm buttons in Markets and Creator showed as mint or peach. Disabled primary buttons looked enabled.
 - **Suite:** shared tokens for color, radius, type, buttons, cards and page width. All sidebar tools fit without scrolling. Split windows use the full stage.
 
+## Round 2
+
+- **Mac notifications** when an agent stops, goes silent or fails while Jarv is behind other apps or you step away. Off until you turn them on with the bell on the agent floor. They show the agent and workspace name, never terminal text. At most one per agent each minute.
+- **Background clock:** the app keeps time for the page, so alerts don't depend on the window being visible. It asks macOS not to nap while agents run. The Mac can still sleep.
+- **Jarvis answers** "who needs me?", "what are my agents doing?" and "what is Codex doing in Jarv?" from real sessions. It reads state aloud, never terminal text or prompts.
+- **Phrasing:** polite openers, "remind me Friday at 3 pm to…", "when is my next meeting", "stop the timer", "take me to…", "run the tests in Jarv". "Jarvis" is understood as the Jarv workspace.
+- **Fixed:** "remind me at 5" drafted 5 am. It now picks the next 5 o'clock, or waking hours on another day, and asks you to check it.
+- **Floor:** starting an agent from the floor keeps you on the floor.
+- **Empty states:** words and one clear action instead of bare dashes in Health, Markets and Creator.
+
 ## Next
 
-1. Native Mac notifications with an off switch, plus a background clock (workflow items 4 and 5).
-2. Jarvis agent questions, natural phrasing and the "remind me at 5" bug, which drafts 5 am (assistant items 1, 2, 4 and 5).
-3. Paste then Return as two keystrokes, and starting from the floor without leaving it (workflow items 6 and 8).
-4. Empty states without bare dashes (product items 9 and 10).
-5. Floor art: skyline and plants. Status text still truncates with seven or more workspaces. A hover bubble can cover the workspace name.
+1. Paste then Return as two keystrokes, with the guard against new output in between (workflow item 6).
+2. Agents in the Daily brief (assistant item 6).
+3. Markets chart card should match the watchlist height.
+4. Floor art: skyline and plants. Status text still truncates with seven or more workspaces. A hover bubble can cover the workspace name.
+5. Dock badge with the number of agents to check (workflow item 9).
 
 ## Needs a real Mac
 
-Alert timing with live Claude Code and Codex sessions, WebKit rendering of the floor, and notification permission.
+Alert timing with live Claude Code and Codex sessions, the first notification permission prompt, and clicking a notification.
