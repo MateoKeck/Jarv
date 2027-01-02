@@ -18,7 +18,7 @@ const taskClock = (t) =>
     : t.time + ' (choose another local time)';
 const taskWhen = (t) =>
   t.due
-    ? displayDay(t.due) +
+    ? nearDay(t.due) +
       (t.time ? ' at ' + taskClock(t) : '') +
       (t.minutes ? ' · ' + t.minutes + ' min' : '')
     : 'No date';
@@ -490,7 +490,7 @@ function renderPlanner(root) {
     ['Completed tasks', stats.tasks, 'tasks'],
     ['Habit check-ins', stats.marks + ' / ' + stats.slots, 'reset'],
     ['Journal entries', stats.journals, 'notes'],
-    ['Average energy', stats.energy === '—' ? '—' : stats.energy + ' / 5', 'bolt'],
+    ['Average energy', stats.energy === '—' ? 'Not rated' : stats.energy + ' / 5', 'bolt'],
   ];
   summary.innerHTML = numbers
     .map(
@@ -660,7 +660,7 @@ function energyBars(el, days, plan, select) {
         title: displayDay(d) + ' · ' + (value ? value + ' of 5' : 'No rating'),
       },
       '<small>' +
-        (value || '—') +
+        (value || '') +
         '</small><span class="stick"><span style="height:' +
         value * 20 +
         '%"></span></span><span>' +

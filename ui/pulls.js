@@ -268,15 +268,18 @@ function pullView(p, host) {
     container.append(p);
   };
   if (!repo) {
-    note(
-      'See failed builds, requested changes and CodeRabbit status for this workspace. Prepare a separate investigation for Claude Code and Codex.'
+    const empty = make(
+      'div',
+      { class: 'emptyState' },
+      ico('pulls') +
+        '<h3>No repository linked</h3><p>' +
+        (mac
+          ? 'See failed builds, requested changes and CodeRabbit status here. Reading checks never starts an agent.'
+          : 'GitHub access is available in the Mac app. The web preview has no account access.') +
+        '</p>'
     );
-    note(
-      mac
-        ? 'Link a repository to begin. Reading checks does not start an agent.'
-        : 'GitHub access is available in the Mac app. The web preview has no account access.'
-    );
-    button(root, mac ? 'Link repository' : 'Set up on Mac', () => linkGitHub(p), true);
+    root.append(empty);
+    button(empty, mac ? 'Link repository' : 'Set up on Mac', () => linkGitHub(p), true);
     return;
   }
   button(bar, 'Manage', () => linkGitHub(p));

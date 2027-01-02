@@ -76,45 +76,37 @@ function brief() {
     overdue = open.filter(([t]) => t.due && t.due < today),
     due = open.filter(([t]) => t.due === today);
   const next = appointments().filter((e) => eventDay(e) <= today);
-  const bits = [greet()];
-  if (!calendarOn) bits.push('Your calendar isn’t connected.');
-  else if (next.length) {
-    bits.push(
-      next
-        .slice(0, 3)
-        .map((e) => eventInfo(e) + ' · ' + e.title)
-        .join('\n')
-    );
+  const bits = [greet()],
+    count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+  if (calendarOn) {
+    if (next.length)
+      bits.push(
+        next
+          .slice(0, 3)
+          .map((e) => eventInfo(e) + ' · ' + e.title)
+          .join('\n')
+      );
+    else bits.push('No more events today.');
     const timed = next.filter((e) => !e.allDay);
-    if (timed.some((e, i) => i && e.start < timed[i - 1].end))
-      bits.push('Two calendar events overlap today.');
-  } else bits.push('No more events today.');
-  bits.push(overdue.length + ' overdue tasks and ' + due.length + ' due today.');
+    if (timed.some((e, i) => i && e.start < timed[i - 1].end)) bits.push('Two calendar events overlap today.');
+  }
+  const flags = Floor.waiting(watch);
+  if (flags.length) {
+    const { p, k } = floorDesk(flags[0].key);
+    if (p) bits.push(names[k] + ' in ' + p.name + ' · ' + Floor.why(flags[0]) + '.');
+    if (flags.length > 1) bits.push(count(flags.length - 1, 'more agent') + ' to check.');
+  }
+  // Nothing due is good news, not a zero.
+  const tasks = [overdue.length && overdue.length + ' overdue', due.length && due.length + ' due today'].filter(Boolean);
+  bits.push(tasks.length ? tasks.join(' and ') + '.' : 'Nothing is due today.');
   const posts = Creator.briefPlans(S.posts, today).length;
-  if (posts) bits.push('Check Creator Studio for ' + posts + ' posting reminder' + (posts === 1 ? '.' : 's.'));
+  if (posts) bits.push(count(posts, 'posting reminder') + ' in Creator Studio.');
   if (open.length) {
     const [t, p] = open[0];
-    bits.push(
-      'First open task' +
-        (p ? ' in ' + p.name : '') +
-        ' — ' +
-        t.title +
-        (t.due ? ' (' + taskWhen(t) + ')' : '') +
-        '.'
-    );
+    bits.push('Start with “' + t.title + '”' + (p ? ' in ' + p.name : '') + (t.due ? ', due ' + taskWhen(t).replace(/^(?:Today|Tomorrow|Yesterday)/, (v) => v.toLowerCase()) : '') + '.');
   }
   const habits = S.plan.habits.filter((h) => !h.days.includes(today));
-  if (habits.length)
-    bits.push(
-      'Still to check in — ' +
-        habits
-          .slice(0, 4)
-          .map((h) => h.title)
-          .join(', ') +
-        '.'
-    );
-  const live = [...sessionMap.values()].filter((s) => s.live).length;
-  if (live) bits.push(live + ' terminal sessions running.');
+  if (habits.length) bits.push(count(habits.length, 'habit') + ' left today.');
   return bits.join('\n');
 }
 async function connections() {
@@ -348,6 +340,7 @@ function renderAssist() {
     '<form id="askbar"><button type="button" id="talk" class="iconbutton"></button><input id="asktext" placeholder="Ask Jarvis…" autocomplete="off" aria-label="Ask Jarvis" maxlength="4000">' +
     iconbtn('audio', 'Voice settings', 'voicebuttons') +
     '<button id="askbtn" type="submit" class="primary">Ask</button></form>' +
+    '<div class="askchips" role="group" aria-label="Quick questions"></div>' +
     '<div class="voicefoot"><button id="capabilities">What can I ask?</button><span></span><button id="speaker"></button></div>' +
     '</div>';
   root.append(deck);
@@ -374,6 +367,17 @@ function renderAssist() {
 function updateDeck() {
   if (!$('#deck')) return;
   setText('#greeting p', greet());
+  const chips = ['Brief me', Floor.waiting(watch).length ? 'Who needs me?' : 'What are my agents doing?', 'What’s next?'];
+  const row = $('.askchips');
+  if (row && row.textContent !== chips.join('')) {
+    row.replaceChildren(
+      ...chips.map((text) => {
+        const b = make('button', { type: 'button', class: 'thinButton' }, esc(text));
+        b.onclick = () => attempt(() => askJarvis(text));
+        return b;
+      })
+    );
+  }
   const left = $('.hudpane.left'),
     right = $('.hudpane.right'),
     today = dayKey();
@@ -503,58 +507,34 @@ function updateDeck() {
   captureUI();
 }
 
-const commandExamples = [
-  'Give me my morning briefing',
-  'What should I work on next?',
-  'Check my pull requests',
-  'Open Market Desk',
-  'Read my market brief',
-  'How did NVIDIA do versus SPY?',
-  'What is the ten-year Treasury yield?',
-  'Quote Bitcoin',
-  'Open Creator Studio',
-  'Find time for a 30 minute workout tomorrow',
-  'What’s on my calendar?',
-  'Remind me to review Daybook tomorrow at 9 am',
-  'Add a habit Read',
-  'Add a goal Launch AINA',
-  'Check off Read',
-  'Weekly review',
-  'Journal Today I learned…',
-  'Remember that my best focus time is the morning',
-  'Recall focus',
-  'Run deep work',
-  'Start a 25 minute focus timer',
-  'Who needs me?',
-  'What is Codex doing?',
-  'Show the agent floor',
-  'Tell Codex in Jarv to run the tests',
-  'Open CodeRabbit',
-  'Open Coding Station',
-  'Ask both agents to plan a new feature',
-  'Pair agents to add a voice shortcut',
-  'How did I sleep?',
-  'How many steps did I take yesterday?',
-  'Remind me in 20 minutes to take a walk',
-  'Review my changes',
-  'Ask Daybook to prepare a meeting brief',
-];
 function showCommands() {
   const b = sheet(
     'Ask Jarvis',
-    '<p>Try a shortcut or type your own request. Select a line to edit it before running.</p><div id="choices"></div>' +
-      '<p class="subtext">' +
+    '<input class="edit" id="commandFilter" type="search" placeholder="Filter commands" aria-label="Filter commands" autofocus>' +
+      '<div id="choices"></div><p class="subtext">' +
       (appleAI
-        ? 'On-device Apple Intelligence can answer other questions.'
-        : 'Open-ended answers need Apple Intelligence on a supported Mac, or a model connected through Daybook.') +
+        ? 'Select a line to edit it first. On-device Apple Intelligence can answer other questions.'
+        : 'Select a line to edit it first. Open-ended answers need Apple Intelligence on a supported Mac, or a model connected through Daybook.') +
       '</p>',
     [['Connections', connections], done]
   );
-  for (const ex of commandExamples) {
-    const btn = make('button', { class: 'mitem' }, esc(ex));
-    btn.onclick = () => draftQuestion(ex);
-    $('#choices', b).append(btn);
-  }
+  const draw = (q = '') => {
+    const box = $('#choices', b);
+    box.replaceChildren();
+    for (const [group, lines] of Object.entries(commandGroups)) {
+      const shown = lines.filter((v) => (group + ' ' + v).toLowerCase().includes(q.toLowerCase()));
+      if (!shown.length) continue;
+      box.append(make('div', { class: 'mhead' }, esc(group)));
+      for (const ex of shown) {
+        const btn = make('button', { class: 'mitem' }, esc(ex));
+        btn.onclick = () => draftQuestion(ex);
+        box.append(btn);
+      }
+    }
+    if (!box.children.length) box.append(make('p', { class: 'helptext' }, 'No matching commands.'));
+  };
+  $('#commandFilter', b).oninput = (e) => draw(e.target.value.trim());
+  draw();
 }
 function draftQuestion(q) {
   hideSheet();
@@ -923,10 +903,22 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
           }
         } else if (daybookOn) daybookTurn(q);
         else
-          answer(
-            'This request needs a language model. Use a built-in command, or connect Daybook on your Mac for broader requests.',
-            [mac ? 'Connections' : 'See commands', mac ? connections : showCommands]
+        {
+          const near = suggestCommands(q);
+          showReply(
+            q,
+            near.length
+              ? 'I didn’t catch a command in that. Did you mean one of these?'
+              : 'That isn’t a built-in command. Open questions need Apple Intelligence or Daybook.',
+            false,
+            near.length ? ['All commands', showCommands] : mac ? ['Connections', connections] : ['See commands', showCommands]
           );
+          for (const line of near) {
+            const b = make('button', { class: 'thinButton' }, esc(line));
+            b.onclick = () => draftQuestion(line);
+            $('#answer .replyText').append(b);
+          }
+        }
     }
   } catch (e) {
     if (id === currentRun)

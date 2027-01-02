@@ -293,8 +293,9 @@ function sheet(title, html, buttons = []) {
     foot.append(btn);
   }
   if (!box.open) box.showModal();
-  const field = $('[autofocus]', box);
-  (field || $('.sheetTitle button', box)).focus({ preventScroll: true });
+  // Without a field, the dialog itself takes focus, so Return never fires a button by surprise.
+  box.tabIndex = -1;
+  ($('[autofocus]', box) || box).focus({ preventScroll: true });
   return $('.sheetBody', box);
 }
 const cancel = ['Cancel', hideSheet];

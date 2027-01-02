@@ -47,6 +47,7 @@ function watchAgents() {
   if (raised.length || cleared.length) {
     nav();
     drawAttention();
+    updateDeck();
     if (briefOpen() && !$('#sheet').open) drawBrief();
   }
   // The floor already shows every flag.

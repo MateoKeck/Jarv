@@ -12,6 +12,10 @@ const dayKey = (d = new Date()) => [d.getFullYear(), two(d.getMonth() + 1), two(
 const fromKey = (day) => new Date(day + 'T12:00:00');
 const displayDay = (day, opts = { month: 'short', day: 'numeric' }) =>
   fromKey(day).toLocaleDateString('en-US', opts);
+// "Today" reads faster than a date. Anything further out keeps the date.
+const nearDay = (day, today = dayKey()) =>
+  ({ [shiftDay(today, -1)]: 'Yesterday', [today]: 'Today', [shiftDay(today, 1)]: 'Tomorrow' })[day] ||
+  displayDay(day);
 const displayTime = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const uid = () =>
   'x' +
@@ -530,7 +534,8 @@ function extractTask(text, today = dayKey(), now = new Date()) {
     // Today: the next time a clock shows it. Another day: waking hours.
     const usual = bare === 12 || bare < 7 ? late : early;
     if (today === dayKey(now) && (!due || due === today)) {
-      const next = [early, late].find((v) => v > nowTime);
+      // Just after midnight, "at 5" still means the afternoon.
+      const next = (bare < 6 ? [late] : [early, late]).find((v) => v > nowTime);
       time = next && !(bare === 12 && next === early) ? next : usual;
     } else time = usual;
     if (!due) due = today === dayKey(now) && time <= nowTime ? shiftDay(today, 1) : today;
@@ -561,6 +566,35 @@ function addressed(body, names) {
     if (rest && (!best || name.length > best.name.length)) best = { name, ask: rest[1] };
   }
   return best;
+}
+// Every line here must parse to a command. A test checks them all.
+const commandGroups = {
+  'Your day': ['Good morning', 'What should I work on next?', "What's on my calendar tomorrow?", 'When is my next meeting?', 'Find time for a 30 minute workout tomorrow', 'Start a 25 minute focus timer', 'How much time is left?'],
+  Agents: ['Who needs me?', 'What are my agents doing?', 'What is Codex doing?', 'Tell Codex in Jarv to run the tests', 'Ask both agents to plan a new feature', 'Pair agents to add a voice shortcut', 'Show the agent floor', 'Check my pull requests', 'Review my changes'],
+  Planner: ['Remind me to call Sam tomorrow at 9 am', 'Remind me in 20 minutes to take a walk', 'Remind me Friday at 3 pm to send the invoice', 'Add a habit Read', 'Add a goal Launch AINA', 'Check off Read', 'Journal Today I learned…', 'Weekly review'],
+  Markets: ['Read my market brief', 'How did NVIDIA do versus SPY?', 'What is the ten-year Treasury yield?', 'Quote Bitcoin'],
+  Health: ['How did I sleep?', 'How many steps did I take yesterday?'],
+  'Memory and apps': ['Remember that my best focus time is the morning', 'Recall focus', 'Run deep work', 'Open Market Desk', 'Open Creator Studio', 'Open Coding Station', 'Ask Daybook to prepare a meeting brief'],
+};
+// Near misses only. Shared words are weighted by how rare they are in the list.
+function suggestCommands(text, list = Object.values(commandGroups).flat()) {
+  const words = (v) =>
+    [...new Set(v.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/))]
+      .filter((w) => w.length > 2 && !/^(?:the|and|for|did|does|what|how|are|you|can|this|that|with|from|have|was|who)$/.test(w))
+      .map((w) => w.replace(/(?:ings?|es|s)$/, ''));
+  const all = list.map(words),
+    asked = words(text);
+  return list
+    .map((line, i) => ({
+      line,
+      score: asked
+        .filter((w) => all[i].includes(w))
+        .reduce((sum, w) => sum + 1 / all.filter((set) => set.includes(w)).length, 0),
+    }))
+    .filter((v) => v.score >= 0.3)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((v) => v.line);
 }
 // Speech often hears "Jarv" as "Jarvis" and "Copilot" as "co-pilot".
 // An exact match wins, then one unique close name. Never a guess between two.
@@ -750,4 +784,7 @@ if (typeof module !== 'undefined' && module.exports)
     parseCommand,
     addressed,
     matchWorkspace,
+    nearDay,
+    commandGroups,
+    suggestCommands,
   };

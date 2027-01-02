@@ -556,6 +556,24 @@ h3 + .text-small {
     0 0 20px -6px #b2f3ff69,
     inset 0 1px #fff6;
 }
+.askchips {
+  display: flex;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.6rem;
+}
+.askchips .thinButton {
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+}
+#deck.has-reply .askchips,
+#deck[data-state='listening'] .askchips {
+  display: none;
+}
+#answer .replyText .thinButton {
+  display: block;
+  margin-top: 0.4rem;
+}
 .voicefoot {
   display: flex;
   justify-content: space-between;

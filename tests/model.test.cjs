@@ -313,6 +313,7 @@ test('a bare hour means the next one on the clock, or waking hours on another da
   assert.deepEqual(pick('call Sam at 5', 13), [day, '17:00']);
   assert.deepEqual(pick('call Sam at 5', 18), ['2026-12-29', '17:00']);
   assert.deepEqual(pick('call at 9', 13), [day, '21:00']);
+  assert.deepEqual(pick('call at 5', 1), [day, '17:00']);
   assert.deepEqual(pick('call at 7:30', 6), [day, '07:30']);
   assert.deepEqual(pick('call tomorrow at 5', 13), ['2026-12-29', '17:00']);
   assert.deepEqual(pick('call at 9 on Friday', 13), ['2027-01-01', '09:00']);
@@ -349,4 +350,19 @@ test('workspace names survive speech without guessing between two', () => {
   assert.equal(m.matchWorkspace('production', names), '');
   assert.deepEqual(m.addressed('run the tests in Jarv.', names), { name: 'Jarv', ask: 'run the tests' });
   assert.equal(m.addressed('fix the bug in production', names), null);
+});
+
+test('every example command works and near misses get suggestions', () => {
+  for (const line of Object.values(m.commandGroups).flat()) assert.notEqual(m.parseCommand(line.replaceAll('’', "'")).kind, 'ask', line);
+  assert.ok(m.suggestCommands('treasury numbers please')[0].includes('Treasury'));
+  assert.ok(m.suggestCommands('I want a workout').some((v) => v.includes('workout')));
+  assert.deepEqual(m.suggestCommands('explain quantum gravity'), []);
+  assert.ok(m.suggestCommands('agents calendar focus task read market').length <= 3);
+});
+
+test('nearby days use words', () => {
+  assert.equal(m.nearDay('2026-12-28', '2026-12-28'), 'Today');
+  assert.equal(m.nearDay('2027-01-01', '2026-12-31'), 'Tomorrow');
+  assert.equal(m.nearDay('2026-12-27', '2026-12-28'), 'Yesterday');
+  assert.equal(m.nearDay('2027-01-05', '2026-12-28'), 'Jan 5');
 });

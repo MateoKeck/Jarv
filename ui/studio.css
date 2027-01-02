@@ -1343,6 +1343,13 @@ a.cta:hover {
   margin: 0;
   padding: 0;
 }
+/* It fills its window, and the caret already shows the focus. */
+.notearea:focus-visible {
+  outline: none;
+}
+#sheet:focus-visible {
+  outline: none;
+}
 .notearea {
   font-family: var(--ui);
   flex: 1;

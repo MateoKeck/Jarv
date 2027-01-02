@@ -779,11 +779,15 @@ function activeBrief() {
 function sessionView(el) {
   const all = [...sessionMap.values()];
   el.innerHTML =
-    '<div class="toolarea"><h2>All sessions</h2><p class="helptext">' +
+    '<div class="toolarea"><h2>All sessions</h2>' +
     (all.length
-      ? 'Activity reflects terminal output. Open a session to check its progress or pending approvals.'
-      : activeBrief()) +
-    '</p><div class="activity-grid"></div></div><div class="toolfoot"><span class="state">' +
+      ? '<p class="helptext">Activity reflects terminal output. Open a session to check its progress or pending approvals.</p>'
+      : '<div class="emptyState">' +
+        ico('activity') +
+        '<h3>Nothing is running</h3><p>' +
+        (mac ? 'Start an agent and its recent output will show here.' : activeBrief()) +
+        '</p></div>') +
+    '<div class="activity-grid"></div></div><div class="toolfoot"><span class="state">' +
     all.filter((s) => s.live).length +
     ' running</span><button class="mutelink">' +
     (mac ? 'Start agents' : 'Get the Mac app') +
