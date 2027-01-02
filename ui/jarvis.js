@@ -121,6 +121,36 @@ function brief() {
   if (live) bits.push(live + ' terminal sessions running.');
   return bits.join('\n');
 }
+// "Wrap up my day": what is still running or waiting, what is left today and what tomorrow
+// holds. Agent rows use the floor's own labels, like "What did I miss?".
+function wrapReport() {
+  const today = dayKey(),
+    tomorrow = shiftDay(today, 1),
+    open = openTasks(),
+    rows = mac ? agentRoster() : [],
+    lines = rows.length ? Floor.digest(rows, deskName, (t) => displayTime(new Date(t)), Date.now()) : [];
+  return dayWrap({
+    headline: lines[0] || '',
+    agents: lines.slice(1),
+    left: open
+      .filter(([t]) => t.due && t.due <= today)
+      .map(([t, p]) => ({
+        title: t.title,
+        note: [p?.name, t.due < today ? 'Overdue' : t.time ? taskClock(t) : ''].filter(Boolean).join(' · '),
+      })),
+    // Timed tasks first, in clock order, then the ones with no time.
+    tomorrow: open
+      .filter(([t]) => t.due === tomorrow)
+      .sort(([a], [b]) => !a.time - !b.time)
+      .map(([t]) => ({ title: t.title, when: t.time ? taskClock(t) : '' })),
+    events: calendarOn
+      ? appointments()
+          .filter((e) => eventDay(e) === tomorrow)
+          .map((e) => eventInfo(e) + ' ' + e.title)
+      : null,
+    habits: S.plan.habits.filter((h) => h.start <= today && !h.days.includes(today)).map((h) => h.title),
+  });
+}
 async function connections() {
   const opts = mac
     ? [
@@ -479,9 +509,10 @@ function updateDeck() {
     '<article class="hudtile agentTile"></article><article class="hudtile"><header>' +
     ico('bolt') +
     'Quick actions</header>' +
-    '<button class="hudrow" id="daily">' +
-    ico('sun') +
-    'Daily brief</button>' +
+    // From 5 PM the first row is the evening check; the Brief tab stays one click away.
+    (evening()
+      ? '<button class="hudrow" id="wrapUp">' + ico('moon') + 'Wrap up my day</button>'
+      : '<button class="hudrow" id="daily">' + ico('sun') + 'Daily brief</button>') +
     '<button class="hudrow" id="recap">' +
     ico('receipt') +
     'Weekly review</button>' +
@@ -493,12 +524,14 @@ function updateDeck() {
     '</article>';
   drawAgentTile();
   on('#daily', showPriorities);
+  on('#wrapUp', () => askJarvis('Wrap up my day'));
   on('#recap', () => askJarvis('Weekly review'));
   on('#focusRow', timerMenu);
   drawStarters();
   updateActivity();
   captureUI();
 }
+const evening = (d = new Date()) => d.getHours() >= 17;
 // Suggestions above the ask bar: the next step on a fresh planner, then everyday requests.
 function drawStarters() {
   const nav = $('.starters');
@@ -508,9 +541,11 @@ function drawStarters() {
       ? ['tasks', 'What’s next?', () => askJarvis('What should I work on next?')]
       : ['plus', 'Add a task', () => taskDialog()],
     ['timer', 'Plan a study block', () => askJarvis('Plan a 50 minute study')],
-    S.plan.habits.length
-      ? ['sun', 'Morning briefing', () => askJarvis('Give me my morning briefing')]
-      : ['reset', 'Track a habit', () => goalDialog('habit')],
+    evening()
+      ? ['moon', 'Wrap up my day', () => askJarvis('Wrap up my day')]
+      : S.plan.habits.length
+        ? ['sun', 'Morning briefing', () => askJarvis('Give me my morning briefing')]
+        : ['reset', 'Track a habit', () => goalDialog('habit')],
   ];
   nav.replaceChildren(
     ...list.map(([sym, label, fn]) => {
@@ -531,13 +566,21 @@ const commandGroups = [
   [
     'Your day',
     'sun',
-    ['Give me my morning briefing', 'What should I work on next?', 'What’s on my calendar?', 'Weekly review'],
+    [
+      'Give me my morning briefing',
+      'What should I work on next?',
+      'What’s on my calendar?',
+      'Wrap up my day',
+      'What’s due tomorrow?',
+      'Weekly review',
+    ],
   ],
   [
     'Plan and focus',
     'calendar',
     [
       'Plan a 90 minute study tomorrow',
+      'Plan a study block',
       'Find time for a 30 minute workout tomorrow',
       'Remind me to review Daybook tomorrow at 9 am',
       'Remind me in 20 minutes to take a walk',
@@ -561,10 +604,13 @@ const commandGroups = [
       'Agent status',
       'What needs me?',
       'What did I miss?',
+      'What’s still running?',
       'Show the agent floor',
       'Open Codex in Jarv',
       'Start both agents in AINA',
       'Tell Codex in Jarv to run the tests',
+      'Hand off from Claude to Codex',
+      'Switch to AINA',
       'Ask both agents to plan a new feature',
       'Pair agents to add a voice shortcut',
       'Check my pull requests',
@@ -584,8 +630,12 @@ const commandGroups = [
       'Open Market Desk',
     ],
   ],
-  ['Health', 'pulse', ['How did I sleep?', 'How many steps did I take yesterday?']],
-  ['Creator and Daybook', 'creator', ['Open Creator Studio', 'Ask Daybook to prepare a meeting brief']],
+  ['Health', 'pulse', ['Log a workout', 'How did I sleep?', 'How many steps did I take yesterday?']],
+  [
+    'Creator and Daybook',
+    'creator',
+    ['Draft a post', 'Open Creator Studio', 'Ask Daybook to prepare a meeting brief'],
+  ],
 ];
 function showCommands() {
   const b = sheet(
@@ -817,6 +867,8 @@ function navigateTo(text) {
     );
   }
   if (key === 'coding station' || key === 'agents') goArea('station');
+  else if (['brief', 'the brief', 'daily brief', 'morning brief'].includes(key)) showPriorities();
+  else if (['jarvis', 'command', 'jarvis command', 'home'].includes(key)) summonJarvis();
   else if (key === 'planner' || key === 'tasks' || key === 'goals' || key === 'habits' || key === 'journal')
     showPlanner();
   else if (key === 'memory' || key === 'routines') goArea('jarvis', 'memory');
@@ -1001,6 +1053,74 @@ async function askJarvis(input, fromVoice = false, depth = 0) {
       }
       case 'pair':
         pairAgents(proj(), c.body || proj().draft);
+        break;
+      case 'wrap': {
+        const tomorrow = shiftDay(dayKey(), 1),
+          needs = floorQueue.length;
+        answer(
+          wrapReport(),
+          needs
+            ? ['Open next desk', floorNext]
+            : [
+                'Plan tomorrow',
+                () => {
+                  examplePlan = null;
+                  plannerDate = tomorrow;
+                  showPlanner();
+                },
+              ]
+        );
+        break;
+      }
+      case 'passAgent': {
+        // The window's own Handoff dialog for this workspace: it drafts into the shared bar
+        // for review and never pastes or presses Return.
+        const from = c.target === 'codex' ? 'claude' : 'codex',
+          place = proj();
+        if (!mac) {
+          macGuide();
+          break;
+        }
+        if (!running(place, from)) {
+          answer(names[from] + ' isn’t running in ' + place.name + ', so there is nothing to hand off.', [
+            'Open ' + place.name,
+            () => goArea('station'),
+          ]);
+          break;
+        }
+        goArea('station');
+        reveal(from);
+        handoffDialog(place, from);
+        break;
+      }
+      case 'logHealth':
+        showSampleHealth = false;
+        healthDate = dayKey();
+        goArea('health');
+        logDay(dayKey());
+        break;
+      case 'post':
+        goArea('creator');
+        if (c.body) createDraft(c.body);
+        else
+          sheet('Draft a post', '<p>Start a photo post or a reel. Drafts stay on this device.</p>', [
+            cancel,
+            [
+              'New photo',
+              () => {
+                hideSheet();
+                createDraft('photo');
+              },
+            ],
+            [
+              'New reel',
+              () => {
+                hideSheet();
+                createDraft('reel');
+              },
+              'primary',
+            ],
+          ]);
         break;
       case 'review':
         answer(weekReview(), ['Open planner', showPlanner]);

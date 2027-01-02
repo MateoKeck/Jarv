@@ -303,6 +303,9 @@ function palette() {
     ['New task', () => taskDialog(), 'plus', 'Jarvis'],
     ['Find time', () => suggestTime(), 'timer', 'Jarvis'],
     ['Weekly review', () => askJarvis('weekly review'), 'receipt', 'Jarvis'],
+    ['Wrap up my day', () => askJarvis('Wrap up my day'), 'moon', 'Jarvis'],
+    ['Log a workout', () => askJarvis('Log a workout'), 'weights', 'Health'],
+    ['Draft a post', () => askJarvis('Draft a post'), 'creator', 'Creator'],
     ['New workspace', () => projectDialog(), 'plus', 'Project'],
     ['Pair agents', () => pairAgents(), 'swap', 'Coding Station'],
     ...S.projects.map((p) => [p.name, () => switchWorkspace(p.id), p.hue, 'Workspace']),
@@ -510,8 +513,10 @@ function register() {
     menu(btn, [...openItems(), null, ['Tile all terminals', () => arrange('grid'), 'grid']])
   );
   for (const b of $$('[data-layout]')) b.onclick = () => arrange(b.dataset.layout);
+  // Jarvis comes back on the page he left (Planner, Brief, Memory); a second click goes to Command.
   for (const b of $$('[data-space]'))
-    b.onclick = () => goArea(b.dataset.space, b.dataset.space === 'jarvis' ? 'command' : undefined);
+    b.onclick = () =>
+      goArea(b.dataset.space, b.dataset.space === 'jarvis' && S.area === 'jarvis' ? 'command' : undefined);
   on('#targets', (btn) =>
     menu(btn, [
       'Route to',

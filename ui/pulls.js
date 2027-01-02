@@ -363,7 +363,7 @@ function pullView(p, host) {
     state.rows.length +
       ' of ' +
       state.total +
-      ' open · first read ' +
+      ' open · read ' +
       (dayKey(when) === dayKey() ? '' : displayDay(dayKey(when)) + ' at ') +
       displayTime(when)
   );

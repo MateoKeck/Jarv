@@ -17,7 +17,50 @@ function rankFacts(facts, skip) {
     .sort((a, b) => a.tier - b.tier)
     .slice(0, 3);
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { rankFacts };
+
+// The evening wrap-up ("Wrap up my day"): a lead sentence over a few rows, for replyBlocks.
+// Every input is already a label: desk names and states from the floor, task titles and
+// clock times. Terminal output never reaches this. events is null without a calendar.
+function dayWrap({ headline = '', agents = [], left = [], tomorrow = [], events = null, habits = [] }) {
+  const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+  const some = (list, max) =>
+    list.slice(0, max).join(', ') + (list.length > max ? ' and ' + (list.length - max) + ' more' : '');
+  const rows = [
+    ...agents.slice(0, 3),
+    ...(agents.length > 3 ? ['And more in All sessions'] : []),
+    ...(left.length
+      ? [
+          'Left today · ' +
+            some(
+              left.map((t) => t.title + (t.note ? ' (' + t.note + ')' : '')),
+              3
+            ),
+        ]
+      : []),
+    ...(tomorrow.length
+      ? [
+          'Tomorrow · ' +
+            some(
+              tomorrow.map((t) => (t.when ? t.when + ' ' : '') + t.title),
+              3
+            ),
+        ]
+      : []),
+    ...(events?.length ? ['Tomorrow’s calendar · ' + some(events, 2)] : []),
+    ...(habits.length ? ['Habits not checked in today · ' + some(habits, 4)] : []),
+  ];
+  // A sentence, not "a · b · c", so replyBlocks reads it as the lead line.
+  const lead =
+    (headline ? headline.replaceAll(' · ', ', ') : 'No agents running') +
+    '. ' +
+    count(left.length, 'task') +
+    ' left today, ' +
+    tomorrow.length +
+    ' tomorrow.';
+  if (!rows.length) rows.push('Nothing left for today and nothing planned for tomorrow yet.');
+  return [lead, ...rows].join('\n');
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { rankFacts, dayWrap };
 
 function showPriorities() {
   sampleBrief = false;
@@ -230,8 +273,21 @@ function collectBrief() {
       );
   }
   const soon = S.markets.events.filter((e) => e.brief && e.day >= today && e.day <= shiftDay(today, 1));
+  // Market Desk is always a source, so the brief is one click from the yields and SPY he
+  // watches. It names only the date of his own saved readings, never a live number.
+  const saved = Object.values(S.markets.tape).filter((x) => x.via !== 'Simulation' && x.points.length),
+    through = saved.reduce((d, x) => (x.points.at(-1)[0] > d ? x.points.at(-1)[0] : d), '');
+  report(
+    'market',
+    'Market Desk',
+    soon.length
+      ? soon.length + ' personal catalysts today or tomorrow'
+      : through
+        ? 'Readings to ' + displayDay(through) + ' · Market brief'
+        : 'Unavailable · Add readings',
+    soon.length ? openCatalysts : () => openSavedMarket()
+  );
   if (soon.length) {
-    report('market', 'Market Desk', soon.length + ' personal catalysts today or tomorrow', openCatalysts);
     for (const e of soon)
       add(
         'market' + e.id,

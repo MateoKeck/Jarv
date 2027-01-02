@@ -601,16 +601,21 @@ function parseCommand(text, today = dayKey()) {
     const tenor = { two: '2', ten: '10', thirty: '30' }[m[1].toLowerCase()] || m[1];
     return action('market', 'US' + tenor + 'Y');
   }
+  // "Plan a 50 minute study", "Schedule a 2 hour CFA study block tomorrow", "Add a study block".
   if (
     (m = t.match(
-      /^(?:plan (?:a |my )?|find time (?:to |for (?:a |my )?))(?:(\d{1,3})[- ]min(?:ute)?s? )?(focus(?: block)?|workout|work out|walk|exercise|run|film|study)(?: (?:on )?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday))?[.!?]?$/i
+      /^(?:(?:plan|schedule|book|block out) (?:an? |my )?|find time (?:to |for (?:an? |my )?)|add (?:an? )?(?=.*\b(?:block|session)\b))(?:(\d{1,3})[- ]min(?:ute)?s? |(\d|an?|one|two|three)[- ]hours? )?(?:cfa )?(focus|workout|work out|walk|exercise|run|film|study)(?: block| session)?(?: (?:on )?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday))?[.!?]?$/i
     ))
-  )
+  ) {
+    const hours =
+      m[2] && (/^(?:an?|one)$/i.test(m[2]) ? 1 : { two: 2, three: 3 }[m[2].toLowerCase()] || +m[2]);
     return {
-      ...action('block', m[2].toLowerCase()),
-      minutes: m[1] === undefined ? 25 : Number(m[1]),
-      ...(m[3] ? { day: extractTask('Block ' + m[3], today).due } : {}),
+      ...action('block', m[3].toLowerCase()),
+      // A study block defaults to 50 minutes, like the Jarvis starter; the rest to 25.
+      minutes: hours ? hours * 60 : m[1] !== undefined ? Number(m[1]) : /^study$/i.test(m[3]) ? 50 : 25,
+      ...(m[4] ? { day: extractTask('Block ' + m[4], today).due } : {}),
     };
+  }
   if (/^(?:(?:open|show|run) code ?rabbit(?: review)?|review my changes)[.!?]?$/i.test(t))
     return action('open', 'coderabbit');
   if ((m = t.match(/^(?:ask )?daybook(?: to)?[: ,]+(.+)/is))) return action('daybook', m[1]);
@@ -662,7 +667,26 @@ function parseCommand(text, today = dayKey()) {
       target: who === 'both agents' || who === 'agents' ? 'both' : who,
     };
   }
-  if ((m = t.match(/^(?:show|open|go to) (?:the |my )?(.+)/i)))
+  // "Hand off to Codex", "Hand off from Claude to Codex": the window's Handoff dialog, here.
+  if (
+    (m = t.match(
+      /^hand ?off (?:(?:from )?(?:claude(?: code)?|codex) )?to (claude(?: code)?|codex)(?: (?:here|in this workspace))?[.!?]?$/i
+    ))
+  )
+    return { ...action('passAgent'), target: m[1].toLowerCase().startsWith('codex') ? 'codex' : 'claude' };
+  if (
+    /^log (?:a |my |today's |today )?(?:workout|day|health|exercise|training|lift|workout day)[.!?]?$/i.test(
+      t
+    )
+  )
+    return action('logHealth');
+  if (
+    (m = t.match(
+      /^(?:draft|write|start|new|plan) (?:a |an |my )?(?:new )?(reel|photo|post)(?: post)?[.!?]?$/i
+    ))
+  )
+    return action('post', m[1].toLowerCase() === 'post' ? '' : m[1].toLowerCase());
+  if ((m = t.match(/^(?:show|open|go to|switch to) (?:the |my )?(.+)/i)))
     return action('open', m[1].replace(/[.!?]+$/, ''));
   if (
     /^(?:give me (?:a |my )?|read (?:my )?)?(?:daily |morning |today['’]s )?brief(?:ing)?[.!?]?$|^(?:plan my day|what(?:'s| is) on (?:for )?today|how does my day look|what(?:'s| is) next)\??$/i.test(
@@ -677,8 +701,19 @@ function parseCommand(text, today = dayKey()) {
   )
     return action('fitness', t);
   if (/^(?:what's on (?:my )?calendar|next meeting|calendar|agenda)[.!?]?$/i.test(t)) return action('agenda');
-  if (/^(?:where are my agents|who(?:'s| is) working|agent status|active agents)[.!?]?$/i.test(t))
+  if (
+    /^(?:where are my agents|who(?:'s| is) working|agent status|active agents|what(?:'s| is) (?:still )?running|is anything (?:still )?running)[.!?]?$/i.test(
+      t
+    )
+  )
     return action('agents');
+  // The evening check: what is still running, what is left today and what tomorrow holds.
+  if (
+    /^(?:wrap (?:up|up my day|up the day|up for (?:the day|today))|end of (?:the )?day(?: review| wrap-?up)?|evening review|good ?night|what(?:'s| is) left(?: (?:for )?today)?|what(?:'s| is) (?:due|on|planned) (?:for )?tomorrow|what needs me tomorrow|plan (?:for )?tomorrow)[.!?]?$/i.test(
+      t
+    )
+  )
+    return action('wrap');
   // Catch-up after a night or a flight: the same roster, needs first, with clock times.
   if (
     /^(?:catch me up|what did i miss|what happened (?:overnight|last night|while i was (?:away|out|gone))|what did (?:my |the )?agents do(?: overnight| last night| while i was (?:away|out|gone))?)[.!?]?$/i.test(
