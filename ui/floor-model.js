@@ -386,7 +386,19 @@ function makeFloor() {
     };
   }
 
+  // A window bigger than 1440 x 900 raises the close-up limits with its shorter side.
+  // At 1440 x 900 and smaller (in either direction) the factor is 1.
+  const bigWindow = (w, h) => Math.max(1, Math.min(w / 1440, h / 900) || 1);
+  // On a laptop-sized window a floor of two rows or fewer that is already readable stays whole.
+  const wholeFloor = (fit, rows, big = 1) => big === 1 && fit >= 0.72 && rows <= 2;
+  // How close a picked desk comes: 1.3 times the fit, between 0.8 and 1.4, both grown with the window.
+  function closeUp(fit, rows, big = 1) {
+    if (wholeFloor(fit, rows, big)) return fit;
+    return Math.max(fit, Math.min(Math.max(fit * 1.3, 0.8 * big), 1.4 * big));
+  }
+
   return {
+    bigWindow, wholeFloor, closeUp,
     submits, typed, attend, waiting, nextWaiting, neighbor, why, report, channel, batch, armed, again, resume, echoed,
     order, deskState, mode, plan, tally, focus, lastLine, words, said, asking, picks, simulated, since };
 }

@@ -428,8 +428,13 @@ function fitRoom(app) {
 // A selected desk comes close, but not so close that the row behind it crosses the top edge.
 // A chosen desk comes closer, but the desks around it stay in view.
 // A small floor that is already readable doesn't move in at all, so every desk stays visible.
-const wholeFloor = (fit) => fit >= 0.72 && new Set(floorLayout?.rows.map((r) => r.y)).size <= 2;
-const closeUp = (fit) => (wholeFloor(fit) ? fit : Math.max(fit, clamp(fit * 1.3, 0.8, 1.4)));
+// On a window bigger than 1440 x 900 a chosen desk always comes closer, and the close-up limits
+// grow with the window, so a big display gets the close-up a laptop gets. At 1440 x 900 and
+// smaller the factor is 1 and nothing changes.
+const floorBig = () => Floor.bigWindow(innerWidth, innerHeight);
+const floorRows = () => new Set(floorLayout?.rows.map((r) => r.y)).size;
+const wholeFloor = (fit) => Floor.wholeFloor(fit, floorRows(), floorBig());
+const closeUp = (fit) => Floor.closeUp(fit, floorRows(), floorBig());
 let floorAim = false;
 function zoomRoom(app) {
   const room = $('.room', app),
@@ -465,7 +470,8 @@ function frameDesk(app, camera) {
     // Losing the chosen row is far worse than fading another one.
     const cost = cut.length + (cut.some(([y]) => y === mine) ? 100 : 0);
     if (!best || cost < best.cost) best = { scale, cut, cost };
-    const floor = best.cost < 100 ? Math.min(high, Math.max(fit, 0.8)) : Math.min(fit, 0.8);
+    const near = 0.8 * floorBig(),
+      floor = best.cost < 100 ? Math.min(high, Math.max(fit, near)) : Math.min(fit, near);
     if (!floorPick || !best.cost || scale - 0.08 < floor) break;
   }
   app.dataset.near = floorPick ? best.scale.toFixed(3) : '';

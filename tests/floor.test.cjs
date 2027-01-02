@@ -521,3 +521,24 @@ test('a key that answers an approval without Return starts a new turn', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/agents.js'), 'utf8');
   assert.match(src, /Floor\.picks\(text\) && Floor\.asking\(/);
 });
+
+test('a picked desk comes as close as before on a laptop, and closer on a big window', () => {
+  // #80's close-up before the change, for every fit and row count at 1440 x 900 and smaller.
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+  const old = (fit, rows) => (fit >= 0.72 && rows <= 2 ? fit : Math.max(fit, clamp(fit * 1.3, 0.8, 1.4)));
+  for (const [w, h] of [[1440, 900], [1280, 800], [1100, 700], [1920, 900], [1440, 1440], [390, 844], [0, 0]]) {
+    assert.equal(Floor.bigWindow(w, h), 1, w + 'x' + h);
+    for (let fit = 0.3; fit < 2.4; fit += 0.037)
+      for (const rows of [1, 2, 3, 5]) assert.equal(Floor.closeUp(fit, rows, Floor.bigWindow(w, h)), old(fit, rows));
+  }
+  // Bigger windows: the limits grow with the shorter side, and a readable two-row floor zooms too.
+  assert.ok(Math.abs(Floor.bigWindow(2560, 1440) - 1.6) < 1e-9);
+  assert.ok(Math.abs(Floor.bigWindow(3440, 1440) - 1.6) < 1e-9);
+  assert.ok(Math.abs(Floor.bigWindow(1920, 1080) - 1.2) < 1e-9);
+  assert.equal(Floor.wholeFloor(1.126, 2, 1.6), false);
+  assert.ok(Math.abs(Floor.closeUp(1.126, 2, 1.6) - 1.126 * 1.3) < 1e-9);
+  assert.ok(Math.abs(Floor.closeUp(1.746, 2, 1.6) - 1.4 * 1.6) < 1e-9);
+  assert.ok(Floor.closeUp(0.74, 2, 1.2) > 0.74);
+  // Never further out than the fit.
+  for (let fit = 0.3; fit < 2.4; fit += 0.05) assert.ok(Floor.closeUp(fit, 2, 1.6) >= fit);
+});
