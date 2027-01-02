@@ -123,6 +123,40 @@ test('the active filter keeps the current workspace and those with sessions', ()
   assert.ok(Floor.plan([jarv], lookupFrom({}), { now }).depth > 0);
 });
 
+test('a phone floor stacks one pod per line, and the default layout is unchanged', () => {
+  const many = Array.from({ length: 4 }, (_, i) => ({
+    id: 'x' + String(i).padStart(24, '0'),
+    name: 'W' + i,
+    hue: i,
+  }));
+  const table = { [many[3].id + ':shell']: { live: true, last: now - 100, started: now - 9000 } };
+  const wide = Floor.plan(many, lookupFrom(table), { now });
+  // Leaving cols out (or passing 0) keeps the layout the floor always had: two pods per line here.
+  assert.deepEqual(Floor.plan(many, lookupFrom(table), { now, cols: 0 }), wide);
+  assert.equal(new Set(wide.rows.map((r) => r.y)).size, 2);
+  const tall = Floor.plan(many, lookupFrom(table), { now, cols: 1 });
+  // One pod per line, first workspace in front, every pod centered on the same axis.
+  assert.deepEqual(
+    tall.rows.map((r) => r.id),
+    many.map((p) => p.id)
+  );
+  assert.equal(new Set(tall.rows.map((r) => r.y)).size, 4);
+  assert.ok(tall.rows.every((r, i) => !i || r.y < tall.rows[i - 1].y));
+  assert.ok(tall.width < wide.width && tall.depth > wide.depth);
+  for (const r of tall.rows) {
+    const xs = r.desks.map((d) => d.x);
+    assert.equal(Math.min(...xs) + Math.max(...xs), tall.width, r.name);
+  }
+  // Same desks, states and keys either way; only their places differ.
+  const strip = (l) => l.rows.flatMap((r) => r.desks.map(({ x, y, ...d }) => d));
+  assert.deepEqual(strip(tall), strip(wide));
+  // More columns than pods never leaves an empty column.
+  assert.deepEqual(
+    Floor.plan(many.slice(0, 1), lookupFrom({}), { now, cols: 3 }),
+    Floor.plan(many.slice(0, 1), lookupFrom({}), { now })
+  );
+});
+
 test('focusing a desk brings its row forward and centers it', () => {
   const layout = Floor.plan(projects, lookupFrom({}), { now });
   const near = layout.rows[0].desks[0];

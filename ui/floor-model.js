@@ -58,7 +58,9 @@ function makeFloor() {
   // lookup(projectId, kind) returns a session summary or undefined.
   // Each workspace is a pod of desks. Pods fill the floor in lines of up to three,
   // and the first workspace sits nearest the boss's desk.
-  function plan(projects, lookup, { filter = 'all', current = '', now = Date.now() } = {}) {
+  // cols sets how many pods share a line (a phone's portrait floor stacks them, one per line);
+  // left out, it follows the number of pods.
+  function plan(projects, lookup, { filter = 'all', current = '', now = Date.now(), cols: want = 0 } = {}) {
     const pods = [];
     for (const p of projects) {
       const present = order.filter((k) => always.includes(k) || lookup(p.id, k));
@@ -67,7 +69,7 @@ function makeFloor() {
       pods.push({ id: p.id, name: p.name, hue: p.hue, kinds: present });
     }
     const n = pods.length;
-    const cols = n <= 1 ? 1 : n <= 4 ? 2 : 3;
+    const cols = want >= 1 ? Math.min(want, Math.max(1, n)) : n <= 1 ? 1 : n <= 4 ? 2 : 3;
     const podWidth =
       Math.max(2 * spacing, ...pods.map((r) => r.kinds.length * pitch(r.kinds.length))) + aisle;
     const width = cols * podWidth + margin * 2;

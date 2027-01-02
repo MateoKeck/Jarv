@@ -2567,3 +2567,145 @@ body.night .inspector.compact .instruct {
     height: 2.75rem;
   }
 }
+
+/* Phones (the ≤760px layout; a Mac window is never that narrow). The floor stacks its pods one
+   per line (floor.js) and frames the two front ones, so desks and name tags are about twice the
+   size; a swipe walks to the rows behind. The header packs into two rows and the hint into one
+   short line under the front row. A picked desk opens as a sheet (below). */
+@media (max-width: 760px) {
+  /* Row one: the counts (zeros left out) and the Simulation label; row two: the controls. */
+  .floorHead {
+    gap: 0.375rem 0.5rem;
+    padding: 0.5rem 0.625rem 0.5rem 0.875rem;
+  }
+  .floorHead::after {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+  }
+  .floorHead > :not(.floorCounts, .floorSim) {
+    order: 2;
+  }
+  .floorHead .stretch {
+    display: none;
+  }
+  .floorCounts {
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+    min-width: 0;
+    margin-right: auto;
+    overflow: hidden;
+  }
+  .fc.zero:not(:only-child) {
+    display: none;
+  }
+  /* The main action keeps its words at the right end; the way back is its icon. */
+  .floorHead .floorStartAll {
+    margin-left: auto;
+  }
+  .floorHead .floorReset {
+    justify-content: center;
+    min-width: 2.75rem;
+    padding: 0;
+    font-size: 0;
+  }
+  .floorHead .floorReset .ico {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  /* When a desk needs you, its count says enough and Start/Open keeps only its icon. */
+  .floorHead .floorNext > span,
+  .floorHead .floorNext:not([hidden]) ~ .floorStartAll > span {
+    display: none;
+  }
+  .floorHead .floorNext:not([hidden]) ~ .floorStartAll {
+    justify-content: center;
+    min-width: 2.75rem;
+    padding: 0;
+  }
+  /* The hint is one short line under the front row's name tags (they end at 86% of the view). */
+  .floorHint {
+    bottom: 0.5rem;
+    max-width: calc(100% - 1.5rem);
+    padding: 0.25rem 0.75rem;
+    overflow: hidden;
+    font-size: var(--t-xs);
+    line-height: 1.4;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* Once the camera walks off its home spot, rows slide under that line: it steps aside until
+     Whole floor brings the camera back. */
+  .floorApp:has(.floorReset:not([hidden])) .floorHint {
+    display: none;
+  }
+}
+/* A picked desk on a phone, or in a narrow floor window on a tablet (iPad portrait): the room
+   shrinks to a strip that frames it, and the details rise over it as a sheet. A Mac matches
+   neither media condition, so its narrow floor windows keep their layout. */
+@media (max-width: 760px), (pointer: coarse) {
+  @container (max-width: 760px) {
+    /* The header waits until the sheet closes. */
+    .floorApp.inspecting .floorHead {
+      display: none;
+    }
+    .floorApp.inspecting .floorView {
+      flex: none;
+      height: clamp(7rem, 24%, 10rem);
+    }
+    .inspector {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      max-height: none;
+      padding-top: 0.25rem;
+      border-top: 0;
+      border-radius: 1rem 1rem 0 0;
+      box-shadow:
+        0 -14px 28px rgb(0 0 0 / 0.42),
+        inset 0 1px 0 rgb(255 255 255 / 0.09);
+    }
+    /* The sheet's grab bar. */
+    .inspector::before {
+      content: '';
+      position: absolute;
+      top: 0.4375rem;
+      left: 50%;
+      width: 2.25rem;
+      height: 0.25rem;
+      margin-left: -1.125rem;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 0.2);
+    }
+    /* Output takes what height is left and scrolls in place, so the instruction, Paste and
+       Press Return, and the footer fit on the sheet without scrolling it. */
+    .inspector.compact .inspScroll {
+      flex: 1 1 0;
+      min-height: 3.25rem;
+    }
+    /* The box's placeholder names the agent; its label stays for screen readers only. */
+    .inspector.compact .instruct .field > span:first-child {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}
+/* Touch (phones and tablets): a swipe moves the camera with the finger, with no glide behind
+   it, and the browser leaves the gesture to the floor. */
+@media (pointer: coarse) {
+  .floorView {
+    touch-action: none;
+  }
+  .floorApp.walking .room,
+  .floorApp.walking .plane {
+    transition: none;
+  }
+  /* The pinned instruction sits on the footer, which is taller here (44px buttons). */
+  .inspector.compact .instruct {
+    bottom: 3.375rem;
+  }
+}

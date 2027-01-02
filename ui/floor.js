@@ -41,7 +41,8 @@ function floorPlan() {
   return Floor.plan(
     S.projects.map(({ id, name, hue }) => ({ id, name, hue })),
     floorLookup,
-    { filter: floorFilter, current: S.current, now: Date.now() }
+    // A phone stacks the pods one per line, so each desk gets the width of the screen.
+    { filter: floorFilter, current: S.current, now: Date.now(), ...(small() ? { cols: 1 } : {}) }
   );
 }
 function floorShape(layout) {
@@ -142,6 +143,8 @@ function buildFloor(el) {
     },
     { passive: false }
   );
+  // Touch screens only (a phone or tablet): the Mac's web view has no touch points.
+  if (navigator.maxTouchPoints > 0) floorSwipe(app, view);
   view.addEventListener('click', (e) => {
     if (!e.target.closest('.desk') && floorPick) floorSelect('');
   });
@@ -191,6 +194,53 @@ function buildFloor(el) {
   }).observe(view);
 }
 const floorSizes = new WeakMap();
+// Touch screens walk the floor with a swipe, as the wheel does: drag up to walk toward the
+// back. Only touch pointers (a phone or tablet) start one; a tap still picks a desk.
+function floorSwipe(app, view) {
+  let walk = null,
+    walked = 0;
+  // A swipe that ends over a desk is not a tap on it.
+  view.addEventListener(
+    'click',
+    (e) => {
+      if (Date.now() - walked < 400) e.stopPropagation();
+    },
+    true
+  );
+  view.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || !e.isPrimary || !floorLayout) return;
+    walk = { x: e.clientX, y: e.clientY, cam: { ...floorCam }, id: e.pointerId, moved: false };
+  });
+  view.addEventListener('pointermove', (e) => {
+    if (!walk || e.pointerId !== walk.id || !floorLayout) return;
+    const dx = e.clientX - walk.x,
+      dy = e.clientY - walk.y;
+    if (!walk.moved && Math.hypot(dx, dy) < 10) return;
+    if (!walk.moved) {
+      walk.moved = true;
+      view.setPointerCapture?.(e.pointerId);
+      app.classList.add('walking');
+    }
+    // A finger's move covers the same stretch of floor on screen: undo the room's scale and
+    // the floor's tilt.
+    const k = 1 / Math.max(0.2, (Number(app.dataset.zoom) || 0.6) * Math.cos((floorTilt * Math.PI) / 180)),
+      far = floorLayout.rows.length ? floorLayout.rows[0].y - floorLayout.rows.at(-1).y : 0,
+      wide = floorLayout.width / 2;
+    floorCam = {
+      x: clamp(walk.cam.x + dx * k * 0.8, -wide, wide),
+      y: clamp(walk.cam.y - dy * k, 0, far),
+    };
+    placeCamera(app);
+  });
+  const end = (e) => {
+    if (!walk || e.pointerId !== walk.id) return;
+    if (walk.moved) walked = Date.now();
+    walk = null;
+    app.classList.remove('walking');
+  };
+  view.addEventListener('pointerup', end);
+  view.addEventListener('pointercancel', end);
+}
 // One desk is in the Tab order: the picked one, else the last one focused, else the first.
 function rove(app) {
   const desks = $$('.desk', app),
@@ -379,15 +429,23 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     both = mac && agents.every((k) => running(proj(), k));
   const want = mac ? (both ? 'Open terminals' : 'Start agents') : 'Get the Mac app';
   if (startAll.textContent !== want) buttonLabel(startAll, mac ? (both ? 'split' : 'play') : 'laptop', want);
+  // A phone's hint is one short line under the front row.
+  const brief = small();
   setIn(
     $('.floorHint', app),
     floorPick
       ? ''
       : mac
         ? floorLayout.rows.some((r) => r.desks.some((d) => d.state !== 'idle'))
-          ? 'Select a desk to see its output and give it instructions. Scroll to walk the floor.'
-          : 'No agents are running. Pick a desk to start one, or choose Start agents.'
-        : 'Sample agents show how the floor works. Nothing runs in the browser.'
+          ? brief
+            ? 'Tap a desk for its output · swipe to walk'
+            : 'Select a desk to see its output and give it instructions. Scroll to walk the floor.'
+          : brief
+            ? 'No agents running · tap a desk to start one'
+            : 'No agents are running. Pick a desk to start one, or choose Start agents.'
+        : brief
+          ? 'Sample agents · nothing runs in the browser'
+          : 'Sample agents show how the floor works. Nothing runs in the browser.'
   );
   $('.floorReset', app).hidden = !floorPick && !floorCam.x && !floorCam.y;
   const next = $('.floorNext', app),
@@ -470,20 +528,23 @@ function fitRoom(app, cached = false) {
     // Rugs and signs bound the floor's width; the front row's tags bound its bottom. A tag
     // grows from its bottom edge, so its size never moves that edge.
     front = Math.max(...floorLayout.rows.map((r) => r.y)),
-    rugs = $$('.rug', plane),
+    near = floorNear(),
+    rugs = $$('.rug', plane).filter((e) => !near || parseFloat(e.style.top) + 196 >= near),
     tags = $$('.desk', plane)
       .filter((b) => parseFloat(b.style.top) === front)
       .map((b) => $('.plate', b)),
-    signs = $$('.signCard', plane).map((card) => {
-      // A sign card grows from its post to at most its aisle (--room). Its width at any tag
-      // size follows from its natural width, so the fit never has to restyle the floor.
-      const name = $('b', card);
-      return {
-        card,
-        natural: card.offsetWidth - name.clientWidth + name.scrollWidth,
-        room: parseFloat(card.closest('.sign').style.getPropertyValue('--room')) || 190,
-      };
-    }),
+    signs = $$('.signCard', plane)
+      .filter((card) => !near || parseFloat(card.closest('.sign').style.top) + 24 >= near)
+      .map((card) => {
+        // A sign card grows from its post to at most its aisle (--room). Its width at any tag
+        // size follows from its natural width, so the fit never has to restyle the floor.
+        const name = $('b', card);
+        return {
+          card,
+          natural: card.offsetWidth - name.clientWidth + name.scrollWidth,
+          room: parseFloat(card.closest('.sign').style.getPropertyValue('--room')) || 190,
+        };
+      }),
     now = Math.min(Number(app.style.getPropertyValue('--boost')) || 1, 1.5),
     line = v.top + h * 0.86;
   // Start from the last fit: on a resize it is already close.
@@ -508,10 +569,13 @@ function fitRoom(app, cached = false) {
         bottom: Math.max(...rects.map((r) => r.bottom)),
       },
       glass = wall.getBoundingClientRect(),
-      // The horizon, the sun and the bridge deck sit in the window's lower part.
-      top = rects.length
-        ? glass.bottom - glass.height * 0.62
-        : Math.min(glass.top, plane.getBoundingClientRect().top);
+      // The horizon, the sun and the bridge deck sit in the window's lower part. A phone frames
+      // its two front pods instead; the rows behind them are a swipe away.
+      top = near
+        ? Math.min(...rects.slice(0, rugs.length).map((r) => r.top))
+        : rects.length
+          ? glass.bottom - glass.height * 0.62
+          : Math.min(glass.top, plane.getBoundingClientRect().top);
     if (!rects.length) box.bottom = plane.getBoundingClientRect().bottom;
     shift = rects.length ? ((box.left + box.right) / 2 - (v.left + w / 2)) / scale : 0;
     bottom = Math.round(bottom + box.bottom - line);
@@ -563,6 +627,13 @@ function fitRoom(app, cached = false) {
   zoomRoom(app);
   void plane.offsetWidth;
   plane.style.transition = room.style.transition = '';
+}
+// On a phone (the narrow layout, one pod per line) the fit frames the two front pods and
+// leaves the rows behind them to a swipe. The y of the farthest pod it frames, or 0 elsewhere.
+function floorNear() {
+  if (!small() || !floorLayout) return 0;
+  const ys = [...new Set(floorLayout.rows.map((r) => r.y))].sort((a, b) => b - a);
+  return ys.length > 2 ? ys[1] : 0;
 }
 // A selected desk comes closer: its pod fills most of the view's width at any window
 // size. The fitted scale stays the same, and the room drops into the space the boss's
