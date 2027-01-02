@@ -80,7 +80,12 @@ function brief() {
     if (timed.some((e, i) => i && e.start < timed[i - 1].end))
       bits.push('Two calendar events overlap today.');
   } else bits.push('No more events today.');
-  bits.push(overdue.length + ' overdue tasks and ' + due.length + ' due today.');
+  bits.push(
+    overdue.length +
+      (overdue.length === 1 ? ' overdue task and ' : ' overdue tasks and ') +
+      due.length +
+      ' due today.'
+  );
   const posts = Creator.briefPlans(S.posts, today).length;
   if (posts)
     bits.push('Check Creator Studio for ' + posts + ' posting reminder' + (posts === 1 ? '.' : 's.'));
@@ -213,9 +218,24 @@ async function connections() {
     voiceSettings,
   ]);
   opts.push(['phone', 'Health', 'Import daily summaries or log a day', 'Setup', healthConnect]);
+  // Which rows report a live connection (green dot), which are off (hollow) and which are settings.
+  const live = {
+    'Apple Calendar': calendarOn,
+    'Apple Intelligence': appleAI,
+    Daybook: daybookOn,
+    'Briefing and task alerts': mac ? alertsOn : null,
+  };
+  const count = Object.values(live).filter(Boolean).length;
   const b = sheet(
     'Connections',
-    '<div class="integrations"></div>' +
+    '<p class="provSummary">' +
+      (mac
+        ? count
+          ? count + (count === 1 ? ' source connected. ' : ' sources connected. ')
+          : 'Nothing connected yet. '
+        : '') +
+      'Built-in commands, the planner and memory work without any of these.</p>' +
+      '<div class="integrations"></div>' +
       (mac
         ? '<p class="subtext">Daybook must be running locally on this Mac. Connect only if you recognize the service. Disconnecting Calendar stops reads here. Revoke OS access in System Settings.</p>'
         : ''),
@@ -223,11 +243,13 @@ async function connections() {
   );
   const root = $('.integrations', b);
   for (const [sym, title, status, name, action] of opts) {
+    const state = live[title];
     const row = make(
       'div',
-      { class: 'provider' },
-      ico(sym) +
-        '<div><b>' +
+      { class: 'provider' + (state === true ? ' on' : state === false ? ' off' : '') },
+      '<span class="provIcon">' +
+        ico(sym) +
+        '</span><div><b>' +
         title +
         '</b><small>' +
         esc(status) +
@@ -343,7 +365,7 @@ function renderAssist() {
     '<div id="coreStatus" aria-live="polite"></div></section>' +
     '<section class="hudpane right" aria-label="Agents and shortcuts"></section>' +
     '<div id="answer" hidden></div>' +
-    '<div class="voicebar">' +
+    '<div class="voicebar"><nav class="starters" aria-label="Suggestions"></nav>' +
     '<form id="askbar"><button type="button" id="talk" class="iconbutton"></button><input id="asktext" placeholder="Ask Jarvis…" autocomplete="off" aria-label="Ask Jarvis" maxlength="4000">' +
     iconbtn('audio', 'Voice settings', 'voicebuttons') +
     '<button id="askbtn" type="submit" class="primary">Ask</button></form>' +
@@ -354,6 +376,7 @@ function renderAssist() {
   $('#asktext').oninput = (e) => {
     assistantDraft = e.target.value;
     if (commandCapture) stopCapture();
+    syncStarters();
   };
   $('#askbar').onsubmit = (e) => {
     e.preventDefault();
@@ -377,7 +400,8 @@ function updateDeck() {
     right = $('.hudpane.right'),
     today = dayKey();
   const top = appointments().slice(0, 2);
-  const items = openTasks().slice(0, 2);
+  const open = openTasks(),
+    items = open.slice(0, 2);
   left.innerHTML =
     '<article class="hudtile"><header>' +
     ico('calendar') +
@@ -421,16 +445,16 @@ function updateDeck() {
               '"><span class="trunc">' +
               esc(t.title) +
               '</span><small class="trunc">' +
-              esc(p ? p.name : 'Personal') +
-              ' · ' +
-              taskWhen(t) +
+              esc((p ? p.name : 'Personal') + ' · ' + (dueLabel(t) || 'No date')) +
               '</small></button>'
           )
           .join('')
-      : '<p class="text-small">No open tasks</p>') +
+      : '<p class="text-small">Nothing open. Press + or say “Remind me to…”</p>') +
     '<button class="thinButton toPlan">' +
     ico('grid') +
-    'Weekly planner</button></article>';
+    'Weekly planner' +
+    (open.length > 2 ? '<small>' + (open.length - 2) + ' more</small>' : '') +
+    '</button></article>';
   on('.plugCal', connections, left);
   on(
     '.a-options',
@@ -467,53 +491,108 @@ function updateDeck() {
   on('#daily', showPriorities);
   on('#recap', () => askJarvis('Weekly review'));
   on('#focusRow', timerMenu);
+  drawStarters();
   updateActivity();
   captureUI();
 }
+// Suggestions above the ask bar: the next step on a fresh planner, then everyday requests.
+function drawStarters() {
+  const nav = $('.starters');
+  if (!nav) return;
+  const list = [
+    allTasks().length
+      ? ['tasks', 'What’s next?', () => askJarvis('What should I work on next?')]
+      : ['plus', 'Add a task', () => taskDialog()],
+    ['timer', 'Plan a study block', () => askJarvis('Plan a 50 minute study')],
+    S.plan.habits.length
+      ? ['sun', 'Morning briefing', () => askJarvis('Give me my morning briefing')]
+      : ['reset', 'Track a habit', () => goalDialog('habit')],
+  ];
+  nav.replaceChildren(
+    ...list.map(([sym, label, fn]) => {
+      const b = make('button', { type: 'button' }, ico(sym) + esc(label));
+      b.onclick = () => attempt(fn);
+      return b;
+    })
+  );
+  syncStarters();
+}
+function syncStarters() {
+  const nav = $('.starters');
+  if (nav) nav.hidden = !!(lastReply || commandCapture || speaking || thinking || assistantDraft.trim());
+}
 
-const commandExamples = [
-  'Give me my morning briefing',
-  'What should I work on next?',
-  'Check my pull requests',
-  'Open Market Desk',
-  'Read my market brief',
-  'How did NVIDIA do versus SPY?',
-  'What is the ten-year Treasury yield?',
-  'Quote Bitcoin',
-  'Open Creator Studio',
-  'Find time for a 30 minute workout tomorrow',
-  'What’s on my calendar?',
-  'Remind me to review Daybook tomorrow at 9 am',
-  'Add a habit Read',
-  'Add a goal Launch AINA',
-  'Check off Read',
-  'Weekly review',
-  'Journal Today I learned…',
-  'Remember that my best focus time is the morning',
-  'Recall focus',
-  'Run deep work',
-  'Start a 25 minute focus timer',
-  'Agent status',
-  'What needs me?',
-  'What did I miss?',
-  'Open Codex in Jarv',
-  'Start both agents in AINA',
-  'Show the agent floor',
-  'Tell Codex in Jarv to run the tests',
-  'Open CodeRabbit',
-  'Open Coding Station',
-  'Ask both agents to plan a new feature',
-  'Pair agents to add a voice shortcut',
-  'How did I sleep?',
-  'How many steps did I take yesterday?',
-  'Remind me in 20 minutes to take a walk',
-  'Review my changes',
-  'Ask Daybook to prepare a meeting brief',
+// Examples grouped the way you plan a day. Selecting one drafts it in the ask bar to edit first.
+const commandGroups = [
+  [
+    'Your day',
+    'sun',
+    ['Give me my morning briefing', 'What should I work on next?', 'What’s on my calendar?', 'Weekly review'],
+  ],
+  [
+    'Plan and focus',
+    'calendar',
+    [
+      'Plan a 90 minute study tomorrow',
+      'Find time for a 30 minute workout tomorrow',
+      'Remind me to review Daybook tomorrow at 9 am',
+      'Remind me in 20 minutes to take a walk',
+      'Start a 25 minute focus timer',
+    ],
+  ],
+  [
+    'Habits, goals and journal',
+    'reset',
+    ['Add a habit Read', 'Check off Read', 'Add a goal Launch AINA', 'Journal Today I learned…'],
+  ],
+  [
+    'Memory and routines',
+    'layers',
+    ['Remember that my best focus time is the morning', 'Recall focus', 'Run deep work'],
+  ],
+  [
+    'Agents and code',
+    'activity',
+    [
+      'Agent status',
+      'What needs me?',
+      'What did I miss?',
+      'Show the agent floor',
+      'Open Codex in Jarv',
+      'Start both agents in AINA',
+      'Tell Codex in Jarv to run the tests',
+      'Ask both agents to plan a new feature',
+      'Pair agents to add a voice shortcut',
+      'Check my pull requests',
+      'Review my changes',
+      'Open CodeRabbit',
+      'Open Coding Station',
+    ],
+  ],
+  [
+    'Markets',
+    'market',
+    [
+      'Read my market brief',
+      'How did NVIDIA do versus SPY?',
+      'What is the ten-year Treasury yield?',
+      'Quote Bitcoin',
+      'Open Market Desk',
+    ],
+  ],
+  ['Health', 'pulse', ['How did I sleep?', 'How many steps did I take yesterday?']],
+  ['Creator and Daybook', 'creator', ['Open Creator Studio', 'Ask Daybook to prepare a meeting brief']],
 ];
+const commandExamples = commandGroups.flatMap(([, , list]) => list);
 function showCommands() {
   const b = sheet(
     'Ask Jarvis',
-    '<p>Try a shortcut or type your own request. Select a line to edit it before running.</p><div id="choices"></div>' +
+    '<label class="cmdFind">' +
+      ico('search') +
+      '<input autofocus id="cmdFilter" type="search" class="edit" placeholder="Filter commands, or type a request" aria-label="Filter commands" maxlength="4000"></label>' +
+      '<p class="cmdHint">Select a line to edit it in the ask bar before running.</p>' +
+      '<div id="choices" class="cmdGroups"></div>' +
+      '<p class="cmdNone" hidden>No matching command. Press Return to draft it as your own request.</p>' +
       '<p class="subtext">' +
       (appleAI
         ? 'On-device Apple Intelligence can answer other questions.'
@@ -521,11 +600,52 @@ function showCommands() {
       '</p>',
     [['Connections', connections], done]
   );
-  for (const ex of commandExamples) {
-    const btn = make('button', { class: 'mitem' }, esc(ex));
-    btn.onclick = () => draftQuestion(ex);
-    $('#choices', b).append(btn);
+  const list = $('#choices', b),
+    filter = $('#cmdFilter', b);
+  for (const [title, sym, items] of commandGroups) {
+    const group = make('section', { class: 'cmdGroup' }, '<h4>' + ico(sym) + esc(title) + '</h4>');
+    for (const ex of items) {
+      const btn = make('button', { class: 'mitem', 'data-text': ex.toLowerCase() }, esc(ex));
+      btn.onclick = () => draftQuestion(ex);
+      group.append(btn);
+    }
+    list.append(group);
   }
+  const visible = () => $$('.mitem:not([hidden])', list);
+  filter.oninput = () => {
+    const words = filter.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    for (const group of $$('.cmdGroup', list)) {
+      let shown = 0;
+      for (const btn of $$('.mitem', group)) {
+        btn.hidden = !words.every((w) => btn.dataset.text.includes(w));
+        if (!btn.hidden) shown++;
+      }
+      group.hidden = !shown;
+    }
+    $('.cmdNone', b).hidden = !!visible().length;
+  };
+  filter.onkeydown = (e) => {
+    if (e.isComposing) return;
+    if (e.key === 'ArrowDown' && visible().length) {
+      e.preventDefault();
+      visible()[0].focus();
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const first = visible()[0];
+      if (first) first.click();
+      else if (filter.value.trim()) draftQuestion(filter.value.trim());
+    }
+  };
+  list.onkeydown = (e) => {
+    if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    const all = visible(),
+      i = all.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    if (e.key === 'ArrowUp' && i === 0) filter.focus();
+    else all[Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))].focus();
+  };
 }
 function draftQuestion(q) {
   hideSheet();
@@ -556,32 +676,77 @@ function eraseReply() {
   captureUI();
   armWake();
 }
+// Reply text as readable blocks: a lead line over a list for multi-line reports (brief, weekly
+// review, agent status), paragraphs for notes, and a command chip for a suggested command.
+function replyBlocks(el, reply) {
+  const text = String(reply),
+    put = (tag, cls, value) => {
+      const node = make(tag, cls ? { class: cls } : {});
+      node.textContent = value;
+      el.append(node);
+      return node;
+    };
+  if (text.startsWith('Suggested command\n')) {
+    put('p', 'replyLead', 'Suggested command');
+    put('code', 'replyCmd', text.slice('Suggested command\n'.length));
+    return;
+  }
+  const lines = text.split('\n');
+  if (!/\n\s*\n/.test(text) && lines.length >= 3) {
+    // Agenda lines ("Jan 2 · 9:00 AM · Title") and "- item" lists are all rows; other
+    // reports open with a lead line. A model's own bullets are dropped for ours.
+    const bullet = /^\s*[-•*]\s+/;
+    const lead = !/ · .* · /.test(lines[0]) && !bullet.test(lines[0]) && !/^\s*\d{1,2}[.)]\s/.test(lines[0]);
+    if (lead) put('p', 'replyLead', lines[0]);
+    const ul = make('ul', { class: 'replyList' });
+    for (const line of lead ? lines.slice(1) : lines) {
+      const li = make('li');
+      li.textContent = line.replace(bullet, '');
+      ul.append(li);
+    }
+    el.append(ul);
+    return;
+  }
+  for (const block of text.split(/\n\s*\n/)) put('p', '', block);
+}
 function renderReply() {
   const e = $('#answer');
   if (!e) return;
   const open = !!lastReply;
   e.hidden = !open;
   $('#deck').classList.toggle('has-reply', open);
+  e.classList.toggle('waiting', open && thinking);
+  syncStarters();
   if (!open) {
     e.replaceChildren();
     return;
   }
   const { question, reply, button, tag } = lastReply;
   e.innerHTML =
-    '<div class="splitrow"><span class="trunc question"></span>' +
+    '<div class="splitrow"><span class="replyAsk">' +
+    ico('chat') +
+    '<span class="trunc question"></span></span>' +
     iconbtn('close', 'Clear answer and local conversation') +
     '</div>' +
-    '<div class="replyText lines" aria-live="polite"></div><div class="replyFoot"><span></span>' +
-    (!thinking ? iconbtn('volume', 'Read answer aloud', 'readAnswer') : '') +
+    '<div class="replyText lines" aria-live="polite"></div><div class="replyFoot"><span class="replyTag"></span>' +
+    (!thinking
+      ? iconbtn('copy', 'Copy answer', 'copyAnswer') + iconbtn('volume', 'Read answer aloud', 'readAnswer')
+      : '') +
     (button ? '<button class="thinButton act"></button>' : '') +
     '</div>';
   $('.question', e).textContent = question;
-  $('.replyText', e).textContent = reply;
-  $('.replyFoot span', e).textContent = tag || '';
+  $('.question', e).title = question;
+  const body = $('.replyText', e);
+  if (thinking) {
+    body.innerHTML = '<p class="replyWait"><i></i><i></i><i></i><span></span></p>';
+    $('.replyWait span', body).textContent = reply;
+  } else replyBlocks(body, reply);
+  if (tag) $('.replyTag', e).innerHTML = ico(/daybook/i.test(tag) ? 'studio' : 'atom') + esc(tag);
   if (button) {
     on('.act', button[1], e).textContent = button[0];
   }
   on('.splitrow button', eraseReply, e);
+  on('.copyAnswer', () => copy(reply), e);
   on(
     '.readAnswer',
     () => {
@@ -1079,14 +1244,16 @@ function skillFile(item) {
 }
 function memoryPage(root) {
   root.innerHTML =
-    '<header class="dashTitle"><div><h1>Memory &amp; routines</h1></div><div class="buttonrow"><button id="mdOut" class="secondary">' +
+    '<header class="dashTitle"><div><h1>Memory &amp; routines</h1></div><div class="buttonrow"><button id="mdOut" class="secondary" title="Export memory as Markdown">' +
     ico('download') +
-    'Markdown</button>' +
+    'Export</button>' +
     '<button id="addMemory" class="primary">' +
     ico('plus') +
-    'Memory</button></div></header>' +
+    'New memory</button></div></header>' +
     '<p class="helptext">Private notes and reusable requests. Only what you explicitly save appears here.</p>' +
-    '<input id="msearch" type="search" class="edit" placeholder="Find a memory or routine" aria-label="Filter memories and routines">' +
+    '<label class="memFind">' +
+    ico('search') +
+    '<input id="msearch" type="search" class="edit" placeholder="Find a memory or routine" aria-label="Filter memories and routines"></label>' +
     '<div class="memoColumns"></div>';
   on('#mdOut', exportMemory);
   on('#addMemory', () => saveMemory(null));
@@ -1102,35 +1269,57 @@ function memoryPage(root) {
         list = S.plan[key],
         edit = mem ? saveMemory : editRoutine,
         add = () => edit(null);
-      const card = dashboardCard(title, mem ? 'layers' : 'bolt', '', 'Add ' + (mem ? 'memory' : 'routine'));
+      const card = dashboardCard(
+        title,
+        mem ? 'layers' : 'bolt',
+        mem ? 'memcard' : 'routinecard',
+        'Add ' + (mem ? 'memory' : 'routine')
+      );
       on('.iconbutton', add, card);
       cols.append(card);
       const host = $('.cardplace', card);
       const rows = list.filter((m) => matchesQuery([m.title || '', m.text].join(' '), query));
-      if (!rows.length)
-        emptyLine(
-          host,
-          query
-            ? 'No matches.'
-            : mem
-              ? 'Try “remember that my best focus time is the morning.” Search it here, or say “recall focus.”'
-              : 'Save a command like “Start a 25 minute focus timer.” Give it a name and use it by voice.',
-          query ? null : add,
-          mem ? 'Save a memory' : 'New routine'
-        );
+      cardCount(
+        card,
+        list.length ? (query.trim() ? rows.length + ' of ' + list.length : String(list.length)) : ''
+      );
+      if (!rows.length) {
+        if (query.trim()) emptyLine(host, 'No matches for “' + query.trim() + '”.');
+        else if (mem)
+          emptyState(
+            host,
+            'layers',
+            'Nothing saved yet',
+            'Say “Remember that my best focus time is the morning.” Find it here later, or ask “Recall focus.”',
+            [['Save a memory', add]]
+          );
+        else
+          emptyState(
+            host,
+            'bolt',
+            'No routines yet',
+            'Name a request you repeat, like “Start a 50 minute focus timer,” then say “Run” and its name.',
+            [['New routine', add]]
+          );
+      }
       rows.forEach((r) => {
         const row = make(
           'div',
-          { class: 'memrow' },
+          { class: 'memrow' + (mem ? '' : ' routine') },
           '<div class="splitrow"><b>' +
-            esc(mem ? displayDay(r.day) : r.title) +
+            esc(mem ? relDay(r.day) : r.title) +
             '</b>' +
             iconbtn('more', 'Options') +
             '</div>' +
-            '<p class="lines">' +
-            esc(r.text) +
-            '</p>' +
-            (mem ? '' : '<button class="thinButton runRoutine">' + ico('play') + 'Run</button>')
+            (mem
+              ? '<p class="lines">' + esc(r.text) + '</p>'
+              : '<code class="routineText lines">' +
+                esc(r.text) +
+                '</code><div class="routineFoot"><button class="thinButton runRoutine">' +
+                ico('play') +
+                'Run</button><small>Say “run ' +
+                esc(r.title.toLowerCase()) +
+                '”</small></div>')
         );
         on('.runRoutine', () => askJarvis('run ' + r.title), row);
         on(
@@ -1204,15 +1393,24 @@ function captureUI() {
   const control = hot ? 'Stop listening' : speaking ? 'Stop speaking' : 'Talk to Jarvis';
   reactor.mode(state);
   $('#deck').dataset.state = state;
+  $('#deck').classList.toggle('wake', !!wake);
   $('#coreStatus').innerHTML = (hot ? ico('dictation') : speaking ? ico('audio') : ico('atom')) + label;
   buttonLabel($('#talk'), hot || speaking ? 'stop' : 'dictation', control, false);
   $('#orbButton').title = control;
   $('#orbButton').setAttribute('aria-label', control);
+  // The field says what the microphone is doing before the first words arrive.
+  $('#asktext').placeholder = wake
+    ? 'Say “Hey Jarvis”, then your request'
+    : hot
+      ? 'Listening… speak your request'
+      : 'Ask Jarvis…';
   setText(
     '.voicefoot>span',
     daybookOn ? 'Daybook connected' : appleAI ? 'Apple Intelligence' : 'Built-in commands'
   );
+  $('.voicefoot>span').classList.toggle('on', daybookOn || appleAI);
   buttonLabel($('#speaker'), speakOn ? 'volume' : 'mute', speakOn ? 'Voice on' : 'Voice off');
+  syncStarters();
 }
 function silence() {
   voiceRun++;

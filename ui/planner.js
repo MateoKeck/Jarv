@@ -12,16 +12,44 @@ const allTasks = () => [
 const taskOrder = (x, y) =>
   x.done - y.done || (x.due || '9999').localeCompare(y.due || '9999') || x.time.localeCompare(y.time);
 const orderedTasks = (list) => [...list].sort(taskOrder);
+// "13:30" as "1:30 PM". Times are never shown in 24-hour form, even for a skipped local time.
+const clock12 = (hhmm) => {
+  const m = /^(\d\d):(\d\d)$/.exec(hhmm);
+  if (!m) return hhmm;
+  const h = Number(m[1]);
+  return ((h + 11) % 12) + 1 + ':' + m[2] + (h < 12 ? ' AM' : ' PM');
+};
 const taskClock = (t) =>
   localTimeExists(t.due, t.time)
     ? displayTime(new Date(t.due + 'T' + t.time + ':00'))
-    : t.time + ' (choose another local time)';
+    : clock12(t.time) + ' (choose another local time)';
 const taskWhen = (t) =>
   t.due
     ? displayDay(t.due) +
       (t.time ? ' at ' + taskClock(t) : '') +
       (t.minutes ? ' · ' + t.minutes + ' min' : '')
     : 'No date';
+// Today, Tomorrow, Yesterday, a weekday name within the coming week, else "Jan 5".
+function relDay(day, today = dayKey()) {
+  if (day === today) return 'Today';
+  if (day === shiftDay(today, 1)) return 'Tomorrow';
+  if (day === shiftDay(today, -1)) return 'Yesterday';
+  if (day > today && day <= shiftDay(today, 6)) return displayDay(day, { weekday: 'long' });
+  return displayDay(day);
+}
+// The short due line for planner rows and the Jarvis tile: "Today at 9:00 AM · 90 min",
+// "Overdue · Yesterday". dayless drops the day when a group header already says it.
+function dueLabel(t, dayless = false) {
+  if (!t.due) return '';
+  const late = !t.done && t.due < dayKey();
+  const day = dayless ? '' : relDay(t.due);
+  return (
+    (late ? 'Overdue · ' : '') +
+    day +
+    (t.time ? (day ? ' at ' : '') + taskClock(t) : '') +
+    (t.minutes ? ' · ' + t.minutes + ' min' : '')
+  );
+}
 function planChanged() {
   save();
   nav();
@@ -47,10 +75,16 @@ function taskRow(list, t, p, opts = {}) {
       '<button class="checktext"></button>' +
       (isSample ? '' : iconbtn('more', 'Options for ' + t.title))
   );
+  // Under a group header ("Today", "Overdue") the row leaves out what the header already says.
+  const when = !t.due
+    ? ''
+    : isSample
+      ? taskWhen(t)
+      : opts.grouped
+        ? dueLabel(t, t.due === dayKey()).replace(/^Overdue · /, '')
+        : dueLabel(t);
   const due =
-    t.due || (p && opts.cross)
-      ? [opts.cross && p ? p.name : '', t.due ? taskWhen(t) : ''].filter(Boolean).join('   ·   ')
-      : '';
+    t.due || (p && opts.cross) ? [opts.cross && p ? p.name : '', when].filter(Boolean).join(' · ') : '';
   const btn = $('.checktext', row);
   $('input', row).dataset.focus = t.id;
   btn.innerHTML =
@@ -58,7 +92,11 @@ function taskRow(list, t, p, opts = {}) {
     esc(t.title) +
     '</span>' +
     (due
-      ? '<small class="' + (!t.done && t.due && t.due < dayKey() ? 'warn' : '') + '">' + esc(due) + '</small>'
+      ? '<small class="' +
+        (!isSample && !t.done && t.due && t.due < dayKey() ? 'warn' : '') +
+        '">' +
+        esc(due) +
+        '</small>'
       : '');
   $('input', row).onchange = (e) => {
     if (isSample) {
@@ -419,6 +457,10 @@ function dashboardCard(label, icon, cls, plusLabel) {
   );
   return el;
 }
+// A quiet count next to a card title ("5 open", "3 saved").
+function cardCount(card, text) {
+  if (text) $('.cardtop h3', card).append(make('small', { class: 'cardCount' }, esc(text)));
+}
 function emptyLine(parent, msg, action, text) {
   parent.append(make('p', { class: 'helptext empty' }, esc(msg)));
   if (action) {
@@ -427,25 +469,62 @@ function emptyLine(parent, msg, action, text) {
     parent.append(button);
   }
 }
+// One empty state for Planner and Memory cards: badge, a short title, one line, next steps.
+function emptyState(parent, icon, title, text, actions = []) {
+  const box = make(
+    'div',
+    { class: 'cardEmpty' },
+    '<span class="emptyBadge">' + ico(icon) + '</span><b>' + esc(title) + '</b><p>' + esc(text) + '</p>'
+  );
+  if (actions.length) {
+    const row = make('div', { class: 'buttonrow' });
+    for (const [label, fn, sym = 'plus', cls = 'secondary'] of actions) {
+      const b = make('button', { class: cls }, (sym ? ico(sym) : '') + esc(label));
+      b.onclick = () => attempt(fn);
+      row.append(b);
+    }
+    box.append(row);
+  }
+  parent.append(box);
+  return box;
+}
+const planIsEmpty = () =>
+  !allTasks().length && !S.plan.habits.length && !S.plan.goals.length && !Object.keys(S.plan.journal).length;
+function weekTag(days, today, sample) {
+  if (sample) return 'Example';
+  const monday = weekDays(today)[0];
+  if (days.includes(today)) return 'This week';
+  if (days[0] === shiftDay(monday, 7)) return 'Next week';
+  if (days[0] === shiftDay(monday, -7)) return 'Last week';
+  return '';
+}
 function renderPlanner(root) {
   const active = document.activeElement;
   const focusKey = root.contains(active) && (active.dataset.focus || active.id);
   const plan = selectedPlan(),
     days = weekDays(plannerDate),
     today = dayKey(),
-    sample = !!examplePlan;
+    sample = !!examplePlan,
+    fresh = !sample && planIsEmpty();
   const pairs = sample ? plan.tasks.map((t) => [t, null]) : allTasks();
   const stats = rollup(plan, pairs, days);
+  const tag = weekTag(days, today, sample);
   root.innerHTML =
     '<header class="dashTitle"><div><h1>Weekly planner</h1></div><div class="buttonrow">' +
-    '<button id="exampleWeek" class="' +
-    (sample ? 'example' : 'secondary') +
-    '">' +
-    (sample ? 'Example week · Use mine' : 'Example week') +
-    '</button>' +
+    // The example is a first-run preview. Once you have a plan it stays in the New menu.
+    (sample || fresh
+      ? '<button id="exampleWeek" class="' +
+        (sample ? 'example' : 'secondary') +
+        '">' +
+        (sample ? ico('sample') + 'Example week · Use mine' : 'Example week') +
+        '</button>'
+      : '') +
     '<button class="secondary" id="review">' +
     ico('receipt') +
     'Report</button>' +
+    '<button class="secondary" id="planFind">' +
+    ico('timer') +
+    'Find time</button>' +
     '<button id="planAdd" class="primary">' +
     ico('plus') +
     'New</button></div></header>' +
@@ -457,16 +536,19 @@ function renderPlanner(root) {
     displayDay(days[6], { month: 'short', day: 'numeric', year: 'numeric' }) +
     '</strong>' +
     iconbtn('next', 'Next week') +
-    '<button class="mutelink go-today" data-focus="today">Today</button></div>' +
+    '<button class="mutelink go-today" data-focus="today">Today</button>' +
+    (tag ? '<span class="weekTag' + (sample ? ' sample' : '') + '">' + tag + '</span>' : '') +
+    '</div>' +
     '<div class="weekdash"><div class="dashCard snapshot"></div></div>';
   on('#review', () =>
     sheet(
       sample ? 'Example report' : 'Weekly report',
-      '<p class="lines">' + esc(weekReview(plan, plannerDate)) + '</p>',
+      '<p class="lines reportLines">' + esc(weekReview(plan, plannerDate)) + '</p>',
       [done]
     )
   );
   on('#planAdd', planMenu);
+  on('#planFind', () => suggestTime());
   on('#exampleWeek', togglePlanExample);
   const select = (d) => {
     plannerDate = d;
@@ -475,7 +557,7 @@ function renderPlanner(root) {
   on('.period .iconbutton', () => select(shiftDay(plannerDate, -7)), root).dataset.focus = 'prev';
   on('.period .iconbutton:nth-of-type(2)', () => select(shiftDay(plannerDate, 7)), root).dataset.focus =
     'next';
-  on(
+  const goToday = on(
     '.go-today',
     () => {
       examplePlan = null;
@@ -483,23 +565,57 @@ function renderPlanner(root) {
     },
     root
   );
+  goToday.disabled = !sample && plannerDate === today;
   const grid = $('.weekdash', root),
     summary = $('.snapshot', root);
-  const numbers = [
-    ['Completed tasks', stats.tasks, 'tasks'],
-    ['Habit check-ins', stats.marks + ' / ' + stats.slots, 'reset'],
-    ['Journal entries', stats.journals, 'notes'],
-    ['Average energy', stats.energy === '—' ? '—' : stats.energy + ' / 5', 'bolt'],
-  ];
-  summary.innerHTML = numbers
-    .map(
-      ([lbl, value, sym]) => '<div><span>' + ico(sym) + esc(lbl) + '</span><b>' + esc(value) + '</b></div>'
-    )
-    .join('');
+  const adding = () => taskDialog(null, null, { due: sample ? today : plannerDate });
+  if (fresh) {
+    // First run: one clear start instead of a row of zeros.
+    summary.classList.add('welcome');
+    summary.innerHTML =
+      '<span class="emptyBadge">' +
+      ico('calendar') +
+      '</span><div class="welcomeCopy"><h2>Plan your week</h2><p>Add what’s due, block out time to study, and check in on a daily habit. Give a task a time and Jarv reminds you.</p></div>' +
+      '<div class="buttonrow"></div>';
+    const row = $('.buttonrow', summary);
+    for (const [label, fn, sym, cls] of [
+      ['Add a task', adding, 'plus', 'primary'],
+      ['Find time', () => suggestTime(), 'timer', 'secondary'],
+      ['Track a habit', () => goalDialog('habit'), 'reset', 'secondary'],
+      ['See an example', togglePlanExample, 'sample', 'mutelink'],
+    ]) {
+      const b = make('button', { class: cls }, ico(sym) + esc(label));
+      b.onclick = () => attempt(fn);
+      row.append(b);
+    }
+  } else {
+    const open = pairs.filter(([t]) => !t.done && days.includes(t.due)).length;
+    const rate = stats.slots
+      ? Math.round((100 * stats.marks) / stats.slots) + '% of check-ins'
+      : 'No habits due';
+    const numbers = [
+      ['Completed tasks', stats.tasks, 'tasks', open ? open + ' still due this week' : 'Nothing else due'],
+      ['Habit check-ins', stats.marks + ' / ' + stats.slots, 'reset', rate],
+      ['Journal entries', stats.journals, 'notes', 'of 7 days'],
+      ['Average energy', stats.energy === '—' ? '' : stats.energy + ' / 5', 'bolt', 'From journal ratings'],
+    ];
+    summary.innerHTML = numbers
+      .map(
+        ([lbl, value, sym, note]) =>
+          '<div><span>' +
+          ico(sym) +
+          esc(lbl) +
+          '</span>' +
+          (value === '' ? '<b class="novalue">No ratings</b>' : '<b>' + esc(value) + '</b>') +
+          '<small>' +
+          esc(note) +
+          '</small></div>'
+      )
+      .join('');
+  }
   const map = dashboardCard('Recent activity', 'grid', 'heatcard');
   grid.append(map);
   activityCalendar($('.cardplace', map), plan, pairs, days[6], select);
-  const adding = () => taskDialog(null, null, { due: sample ? today : plannerDate });
   const taskBox = dashboardCard('Tasks', 'tasks', 'duecard', 'Add task');
   grid.append(taskBox);
   on('.iconbutton', adding, taskBox);
@@ -508,18 +624,45 @@ function renderPlanner(root) {
       ? days.includes(t.completed)
       : !t.due || days.includes(t.due) || (days.includes(today) && t.due < today)
   );
+  const openCount = todays.filter(([t]) => !t.done).length;
+  cardCount(taskBox, openCount ? openCount + ' open' : '');
   const taskList = make('ul', { class: 'taskList' });
   $('.cardplace', taskBox).append(taskList);
   if (!todays.length)
-    emptyLine(
+    emptyState(
       $('.cardplace', taskBox),
-      'Personal and project tasks due this week appear here, along with undated tasks.',
-      adding,
-      'New task'
+      'tasks',
+      days.includes(today) ? 'Nothing due this week' : 'Nothing due that week',
+      'Tasks due this week show here, with anything undated. Give a task a time to block it out.',
+      [['New task', adding]]
     );
-  todays
-    .sort(([a], [b]) => taskOrder(a, b))
-    .forEach(([t, p]) => taskRow(taskList, t, p, { cross: true, sample }));
+  // In the current week, rows sit under Overdue, Today, Later this week, No date and Done.
+  const group = ([t]) =>
+    t.done
+      ? 'Done'
+      : !t.due
+        ? 'No date'
+        : t.due < today
+          ? 'Overdue'
+          : t.due === today
+            ? 'Today'
+            : 'Later this week';
+  const sorted = todays.sort(([a], [b]) => taskOrder(a, b));
+  const grouped = !sample && days.includes(today) && new Set(sorted.map(group)).size > 1;
+  let last = '';
+  for (const pair of sorted) {
+    if (grouped && group(pair) !== last) {
+      last = group(pair);
+      taskList.append(
+        make(
+          'li',
+          { class: 'taskGroup' + (last === 'Overdue' ? ' late' : '') },
+          esc(last) + '<small>' + sorted.filter((x) => group(x) === last).length + '</small>'
+        )
+      );
+    }
+    taskRow(taskList, pair[0], pair[1], { cross: true, sample, grouped });
+  }
   const hs = dashboardCard('Daily habits', 'reset', 'habitscard', 'Add habit');
   grid.append(hs);
   on('.iconbutton', () => goalDialog('habit'), hs);
@@ -541,15 +684,40 @@ function renderPlanner(root) {
 }
 
 function habitGrid(area, plan, days) {
+  if (!plan.habits.length) {
+    emptyState(
+      area,
+      'reset',
+      'Track a daily habit',
+      'Check off each day. Tap a past day to fill in a missed one.',
+      [['New habit', () => goalDialog('habit')]]
+    );
+    return;
+  }
+  const today = dayKey(),
+    // Streaks count back from today. The example week counts back from its own Sunday.
+    ref = plan === examplePlan && days[6] < today ? days[6] : today;
   const grid = make('div', { class: 'habitgrid' });
-  grid.append(make('span', { class: 'subtext' }, 'Daily'));
+  grid.append(make('span'));
   for (const d of days)
     grid.append(
-      make('b', { class: d === dayKey() ? 'today-mark' : '' }, displayDay(d, { weekday: 'narrow' }))
+      make(
+        'b',
+        { class: d === today ? 'today-mark' : '' },
+        displayDay(d, { weekday: 'narrow' }) + '<small>' + fromKey(d).getDate() + '</small>'
+      )
     );
   area.append(grid);
   for (const h of plan.habits) {
-    const title = make('button', { class: 'trunc', title: h.title }, esc(h.title));
+    const run = streak(h.days, ref);
+    const title = make(
+      'button',
+      { class: 'habitName', title: h.title + (run ? ' · ' + run + ' day streak' : '') },
+      '<span class="trunc">' +
+        esc(h.title) +
+        '</span>' +
+        (run > 1 ? '<small>' + ico('fire') + run + '-day streak</small>' : '')
+    );
     title.onclick = () => habitMenu(h, title);
     grid.append(title);
     for (const day of days) {
@@ -559,7 +727,7 @@ function habitGrid(area, plan, days) {
       const b = make(
         'button',
         {
-          class: 'checkHabit' + (on ? ' checked' : ''),
+          class: 'checkHabit' + (on ? ' checked' : '') + (day === today ? ' today' : ''),
           title: label,
           'aria-label': label,
           'aria-pressed': String(on),
@@ -572,13 +740,6 @@ function habitGrid(area, plan, days) {
       grid.append(b);
     }
   }
-  if (!plan.habits.length)
-    emptyLine(
-      area,
-      'Track a daily habit. Tap any past day to fill in a missed entry.',
-      () => goalDialog('habit'),
-      'New habit'
-    );
 }
 function goalList(area, plan, pairs) {
   for (const g of plan.goals) {
@@ -587,10 +748,11 @@ function goalList(area, plan, pairs) {
     const tag = g.done ? 'Achieved' : work.length ? n + ' / ' + work.length : 'No tasks';
     const bar = make(
       'button',
-      { class: 'goalBtn', title: g.title + ' · ' + tag },
+      { class: 'goalBtn' + (g.done ? ' achieved' : ''), title: g.title + ' · ' + tag },
       '<span class="splitrow"><span class="trunc">' +
         esc(g.title) +
         '</span><small>' +
+        (g.done ? ico('check') : '') +
         tag +
         '</small></span>' +
         '<span class="progress"><i style="width:' +
@@ -601,11 +763,12 @@ function goalList(area, plan, pairs) {
     area.append(bar);
   }
   if (!plan.goals.length)
-    emptyLine(
+    emptyState(
       area,
-      'Connect tasks to a goal and watch your progress as you check them off.',
-      () => goalDialog('goal'),
-      'New goal'
+      'target',
+      'Set a goal',
+      'Link tasks to it and watch the bar fill as you check them off.',
+      [['New goal', () => goalDialog('goal')]]
     );
 }
 function activityCalendar(el, plan, pairs, end, select) {
@@ -628,7 +791,7 @@ function activityCalendar(el, plan, pairs, end, select) {
   const dates = daysEnding(end, 24 * 7);
   dates.forEach((d, i) => {
     const n = counts.get(d) || 0,
-      label = displayDay(d) + ' · ' + n + ' entries';
+      label = displayDay(d) + ' · ' + n + (n === 1 ? ' entry' : ' entries');
     const b = make('button', {
       title: label,
       'aria-label': label,
@@ -646,20 +809,36 @@ function activityCalendar(el, plan, pairs, end, select) {
     };
     grid.append(b);
   });
+  el.append(
+    make(
+      'div',
+      { class: 'heatLegend', 'aria-hidden': 'true' },
+      '<span>' +
+        displayDay(dates[0]) +
+        ' – ' +
+        displayDay(end) +
+        '</span><span class="stretch"></span>Less' +
+        [0, 1, 2, 3, 4].map((n) => '<i class="heat heat' + n + '"></i>').join('') +
+        'More'
+    )
+  );
 }
 function energyBars(el, days, plan, select) {
   const bars = make('div', { class: 'energybars' });
+  let rated = 0;
   for (const d of days) {
     const value = plan.journal[d]?.energy || 0;
+    if (value) rated++;
     const btn = make(
       'button',
       {
-        class: (d === plannerDate ? 'chosen' : '') + (value ? '' : ' no-data'),
+        class:
+          (d === plannerDate ? 'chosen' : '') + (value ? '' : ' no-data') + (d === dayKey() ? ' today' : ''),
         'data-focus': 'bar-' + d,
         title: displayDay(d) + ' · ' + (value ? value + ' of 5' : 'No rating'),
       },
       '<small>' +
-        (value || '—') +
+        (value || '') +
         '</small><span class="stick"><span style="height:' +
         value * 20 +
         '%"></span></span><span>' +
@@ -670,6 +849,8 @@ function energyBars(el, days, plan, select) {
     bars.append(btn);
   }
   el.append(bars);
+  if (!rated)
+    el.append(make('p', { class: 'cardHint' }, 'Rate a day from 1 to 5 in the journal to fill this in.'));
 }
 function journalView(card, plan, select, rerender) {
   const slot = plannerDate;
@@ -684,6 +865,16 @@ function journalView(card, plan, select, rerender) {
   input.onchange = () => {
     if (isDay(input.value)) select(input.value);
   };
+  // "Today" or "Sat, Dec 27" beside the title: the date field alone reads as 12/27/2026.
+  $('h3', head).append(
+    make(
+      'small',
+      { class: 'cardCount' },
+      esc(
+        slot === dayKey() ? 'Today' : displayDay(slot, { weekday: 'short', month: 'short', day: 'numeric' })
+      )
+    )
+  );
   head.append(input);
   const entry = plan.journal[slot] || { energy: 0, text: '' },
     body = $('.cardplace', card);

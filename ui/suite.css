@@ -165,12 +165,15 @@ body:not([data-scene='station']) .moonlit {
 .provider {
   display: flex;
   align-items: center;
-  gap: 0.87rem;
+  gap: 0.875rem;
   border-bottom: 1px solid var(--line);
-  padding: 0.78rem 0;
+  padding: 0.75rem 0;
 }
 .provider:first-child {
-  padding-top: 0.28rem;
+  padding-top: 0.25rem;
+}
+.provider:last-child {
+  border-bottom: 0;
 }
 .provider div {
   flex: 1;
@@ -179,14 +182,55 @@ body:not([data-scene='station']) .moonlit {
 .provider small {
   display: block;
   line-height: 1.45;
-  margin-top: 0.21rem;
+  margin-top: 0.125rem;
 }
 .provider b {
-  font-size: 0.9rem;
+  font-size: var(--t-body);
 }
 .provider button {
-  font-size: 0.86rem;
-  padding: 0.38rem 0.72rem;
+  font-size: var(--t-sm);
+  min-height: 2rem;
+  padding: 0.375rem 0.75rem;
+}
+/* Icon chip per source. A live source gets the accent and a green dot, like Brief's sources. */
+.provIcon {
+  position: relative;
+  flex: none;
+  width: 2.125rem;
+  height: 2.125rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--soft);
+  background: var(--fill-1);
+  box-shadow: inset 0 0 0 1px var(--fill-2);
+}
+.provIcon .ico {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.provider.on .provIcon {
+  color: var(--app);
+  background: color-mix(in srgb, var(--app) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app) 26%, transparent);
+}
+.provider.on .provIcon::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px rgb(var(--material));
+}
+.provider.on small {
+  color: color-mix(in srgb, var(--ok) 80%, white);
+}
+.sheetBody .provSummary {
+  font-size: var(--t-md);
+  color: var(--mute);
 }
 .activity-grid {
   display: grid;
@@ -798,7 +842,9 @@ h3 + .text-small {
   align-items: center;
   justify-content: space-between;
   gap: 0.54rem;
-  background: linear-gradient(120deg, rgba(205, 240, 223, 0.19), rgba(178, 205, 179, 0.08));
+  background:
+    radial-gradient(120% 170% at 0% 0%, color-mix(in srgb, var(--app) 12%, transparent), transparent 62%),
+    linear-gradient(125deg, #ffffff10, #ffffff05), rgba(26, 32, 41, 0.34);
 }
 .snapshot > div {
   display: flex;
@@ -817,7 +863,23 @@ h3 + .text-small {
   color: #dae7e2;
   gap: 0.42rem;
   white-space: nowrap;
-  font-size: 0.83rem;
+  font-size: var(--t-sm);
+}
+.snapshot > div > small {
+  margin-top: -0.4rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* "No ratings" sits on the numeral baseline row instead of a bold dash. */
+.snapshot b.novalue {
+  display: flex;
+  align-items: center;
+  min-height: 2.55rem;
+  font: 400 var(--t-body) var(--ui);
+  letter-spacing: -0.01em;
 }
 .snapshot .ico {
   color: var(--green);
@@ -928,32 +990,74 @@ h3 + .text-small {
 }
 .habitgrid {
   display: grid;
-  grid-template-columns: minmax(4rem, 1fr) repeat(7, minmax(1.36rem, 0.275fr));
-  gap: 0.58rem 0.42rem;
+  grid-template-columns: minmax(5.5rem, 1fr) repeat(7, minmax(1.5rem, 1.875rem));
+  gap: 0.5rem 0.375rem;
   align-items: center;
 }
+/* Weekday letter over the date, so "S" is never ambiguous. */
 .habitgrid b {
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
   color: var(--mute);
-  font-size: 0.81rem;
-  font-weight: 400;
+  font-size: var(--t-xs);
+  font-weight: 700;
 }
-.habitgrid b.today-mark {
+.habitgrid b small {
+  font-size: var(--t-2xs);
+  font-weight: 400;
+  color: var(--mute);
+}
+.habitgrid b.today-mark,
+.habitgrid b.today-mark small {
   color: var(--green);
 }
-.habitgrid > .trunc {
-  display: block;
+.habitName {
+  display: grid;
+  justify-self: stretch;
+  justify-items: start;
+  justify-content: start;
+  gap: 0.0625rem;
+  min-width: 0;
   text-align: left;
-  font-size: 0.94rem;
-  padding: 0.44rem 0.1rem;
+  font-size: var(--t-body);
+  padding: 0.25rem 0.375rem;
+  margin-left: -0.375rem;
+}
+/* Long habit names wrap to two lines instead of cutting to "Read 20 pa…". */
+.habitName .trunc {
+  max-width: 100%;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.3;
+}
+.habitName small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--t-xs);
+  color: var(--warn);
+}
+.habitName small .ico {
+  width: 0.8rem;
+  height: 0.8rem;
 }
 .checkHabit {
   justify-self: center;
   aspect-ratio: 1;
-  width: min(100%, 2rem);
+  width: 100%;
+  max-width: 1.875rem;
   background-color: #ffffff0b;
   border: 1px solid #d3f0db2d;
-  border-radius: 0.45rem;
+  border-radius: var(--r-sm);
+}
+/* Today's column is the one to tick: a lime rim until it is checked. */
+.checkHabit.today:not(.checked) {
+  border-color: color-mix(in srgb, var(--green) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 12%, transparent);
 }
 .checkHabit .ico {
   width: 75%;
@@ -969,7 +1073,9 @@ h3 + .text-small {
   box-shadow: inset 0 1px #fff5;
 }
 .checkHabit:disabled {
-  opacity: 0.47;
+  opacity: 0.4;
+  background: none;
+  border-style: dashed;
 }
 .goalBtn {
   text-align: left;
@@ -1031,7 +1137,17 @@ h3 + .text-small {
   border-radius: 0.35rem;
 }
 .energybars .no-data .stick {
-  opacity: 0.48;
+  background: none;
+  box-shadow: inset 0 0 0 1px #ffffff1f;
+}
+.energybars small {
+  min-height: 1.2em;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.energybars button.today > span:last-child {
+  color: var(--green);
+  font-weight: 700;
 }
 .dateField {
   font: 0.88rem var(--ui);
@@ -1063,9 +1179,27 @@ h3 + .text-small {
   resize: vertical;
   padding: 0.78rem 0.9rem;
 }
-#msearch {
+.memFind,
+.cmdFind {
+  position: relative;
+  display: block;
+}
+.memFind {
   max-width: 34rem;
-  margin-top: 0.89rem;
+  margin-top: 0.875rem;
+}
+:is(.memFind, .cmdFind) > .ico {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  translate: 0 -50%;
+  width: 1rem;
+  height: 1rem;
+  color: var(--mute);
+  pointer-events: none;
+}
+:is(.memFind, .cmdFind) > input {
+  padding-left: 2.25rem;
 }
 .memoColumns {
   display: grid;
@@ -1074,20 +1208,55 @@ h3 + .text-small {
   margin-top: 1rem;
 }
 .memrow {
-  padding: 0.84rem 0;
+  padding: 0.75rem 0 0.875rem;
   border-top: 1px solid var(--line);
 }
+.cardplace > .memrow:first-child {
+  border-top: 0;
+  padding-top: 0.125rem;
+}
+/* A memory's day is a quiet eyebrow; a routine's name is its title. */
 .memrow b {
-  font-weight: 400;
-  color: var(--green);
-  font-size: 0.9rem;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.memrow.routine b {
+  font-size: var(--t-body);
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--text);
+}
+.memrow .splitrow {
+  min-height: 2rem;
 }
 .memrow p {
-  margin-top: 0.32rem;
-  font-size: 1rem;
+  margin-top: 0.125rem;
+  font-size: var(--t-body);
+  line-height: 1.5;
 }
-.runRoutine {
-  margin-top: 0.7rem;
+/* The saved request is a command, so it reads as one (mono, sunk chip). */
+.routineText {
+  display: block;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  font-size: var(--t-md);
+  line-height: 1.5;
+  color: var(--soft);
+  border-radius: var(--r-sm);
+  background: var(--sunk);
+  border: 1px solid var(--fill-2);
+}
+.routineFoot {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.625rem;
+}
+.routineFoot small {
+  font-size: var(--t-xs);
 }
 .healthdash {
   padding-top: clamp(1.48rem, 4vh, 3rem);
@@ -1382,6 +1551,10 @@ th {
 @media (max-width: 1240px) {
   #clock #date {
     display: none;
+  }
+  .habitgrid {
+    grid-template-columns: minmax(4.5rem, 1fr) repeat(7, minmax(1.35rem, 1.625rem));
+    column-gap: 0.3rem;
   }
   .topmenus #helpMenu {
     display: none;
@@ -1747,13 +1920,14 @@ th {
   .metricSel {
     font-size: 0.9rem;
   }
-  .taskrow input[type='checkbox'] {
+  .taskrow input[type='checkbox'],
+  .dashboard .taskrow input[type='checkbox'] {
     width: 1.37rem;
     height: 1.37rem;
   }
   .habitgrid {
-    gap: 0.64rem 0.21rem;
-    grid-template-columns: minmax(4rem, 1fr) repeat(7, minmax(1.18rem, 0.29fr));
+    gap: 0.5rem 0.21rem;
+    grid-template-columns: minmax(5rem, 1fr) repeat(7, minmax(1.18rem, 1.6rem));
   }
   .cmdlength {
     max-height: 20vh;
@@ -2195,4 +2369,542 @@ body:not([data-scene]) #surface {
 /* Overdue work in the Jarvis Priorities tile. */
 .hudrow.late small {
   color: var(--warn);
+}
+
+/* ---------- Round 3: Jarvis replies, voice states, commands, Planner and Memory ---------- */
+
+/* Reply card: the question as a quiet line, the answer as lead plus rows, tools at the foot. */
+.replyAsk {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--ice);
+}
+.replyAsk .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+  opacity: 0.75;
+}
+.question {
+  color: #bfe6f6;
+  font-size: var(--t-sm);
+}
+.replyText > p + p,
+.replyText > p + ul {
+  margin-top: 0.5rem;
+}
+.replyLead {
+  font-weight: 700;
+  color: #f4fbff;
+  letter-spacing: -0.015em;
+}
+.replyList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.replyList li {
+  position: relative;
+  padding-left: 1rem;
+  color: #d8e9f2;
+  font-size: var(--t-body);
+  line-height: 1.45;
+}
+.replyList li::before {
+  content: '';
+  position: absolute;
+  left: 0.125rem;
+  top: 0.6em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent, var(--ice));
+  opacity: 0.8;
+}
+.replyCmd {
+  display: block;
+  margin-top: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  font-size: var(--t-md);
+  border-radius: var(--r-sm);
+  background: var(--sunk);
+  border: 1px solid var(--fill-2);
+  white-space: pre-wrap;
+}
+.replyTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--t-xs);
+  color: #a9c8d8;
+}
+.replyTag .ico {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.replyFoot .iconbutton {
+  width: 1.875rem;
+  height: 1.875rem;
+  color: #bcd6e4;
+}
+.replyFoot .iconbutton .ico {
+  width: 1rem;
+  height: 1rem;
+}
+.has-reply #answer.waiting {
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.replyWait {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--soft);
+}
+.replyWait i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: replyDot 1.2s ease-in-out infinite;
+}
+.replyWait i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.replyWait i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.replyWait span {
+  margin-left: 0.5rem;
+}
+@keyframes replyDot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+/* Voice states: the field and the mic say what is happening, not only the orb. */
+#deck[data-state='listening'] #askbar {
+  border-color: #87f9cdb3;
+  box-shadow:
+    inset 0 1px #bbf3ff2f,
+    0 0 0 3px #87f9cd1c,
+    0 0 26px -4px #87f9cd59,
+    0 12px 32px #02051696;
+}
+#deck[data-state='listening'] #asktext::placeholder {
+  color: #a8f2d3;
+}
+#deck[data-state='listening'] #talk {
+  color: #87f9cd;
+  animation: micRing 1.6s ease-out infinite;
+}
+#deck.wake #talk {
+  animation-duration: 2.6s;
+}
+@keyframes micRing {
+  0% {
+    box-shadow: 0 0 0 0 #87f9cd59;
+  }
+  75%,
+  100% {
+    box-shadow: 0 0 0 10px #87f9cd00;
+  }
+}
+#deck[data-state='thinking'] #coreStatus {
+  border-color: #d7c4ff66;
+}
+#deck[data-state='speaking'] #coreStatus {
+  border-color: #8feaff99;
+}
+#deck:not([data-state='ready']) #coreStatus .ico {
+  animation: statusBeat 1.4s ease-in-out infinite;
+}
+@keyframes statusBeat {
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .replyWait i,
+  #deck[data-state='listening'] #talk,
+  #deck:not([data-state='ready']) #coreStatus .ico {
+    animation: none;
+  }
+  .replyWait i {
+    opacity: 0.7;
+  }
+}
+
+/* Suggestions above the ask bar. Hidden while a reply, a draft or the microphone is active. */
+.starters {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.starters button {
+  height: 2rem;
+  padding: 0 0.875rem 0 0.75rem;
+  gap: 0.45rem;
+  border-radius: 999px;
+  font-size: var(--t-sm);
+  color: #dcf1fa;
+  background: rgb(7 22 35 / 0.78);
+  border: 1px solid #a0ecff33;
+  box-shadow: 0 6px 18px -6px #02081a99;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.starters button:hover:not(:disabled) {
+  background: rgb(18 48 68 / 0.86);
+  border-color: #a0ecff66;
+}
+.starters .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--ice);
+}
+/* Model status under the bar is a status, not a link: a dot, green when a model is connected. */
+.voicefoot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #bcd3df;
+}
+.voicefoot > span::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #bcd3df73;
+}
+.voicefoot > span.on::before {
+  background: var(--ok);
+}
+.hudtile .thinButton small {
+  margin-left: 0.125rem;
+  color: #9fc3d4;
+  font-size: var(--t-xs);
+}
+
+/* Commands sheet: wider, filterable, grouped in two columns. */
+#sheet:has(.cmdGroups) {
+  width: min(46rem, calc(100vw - 26px));
+}
+.sheetBody .cmdHint {
+  margin-top: 0.5rem;
+  font-size: var(--t-sm);
+  color: var(--mute);
+}
+.cmdGroups {
+  columns: 2 17rem;
+  column-gap: 1.25rem;
+}
+.cmdGroup {
+  break-inside: avoid;
+  padding-bottom: 0.875rem;
+}
+.cmdGroup h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.125rem;
+  padding: 0.25rem 0.625rem;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--app);
+}
+.cmdGroup h4 .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.cmdGroup .mitem {
+  white-space: normal;
+  color: var(--soft);
+  padding: 0.375rem 0.625rem;
+}
+.cmdGroup .mitem:focus-visible {
+  background: var(--fill-2);
+  color: var(--text);
+}
+.sheetBody .cmdNone {
+  font-size: var(--t-md);
+  color: var(--mute);
+}
+
+/* Planner header and week line. */
+.weekTag {
+  margin-left: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--app);
+  background: color-mix(in srgb, var(--app) 12%, transparent);
+}
+.weekTag.sample {
+  color: #f9e5be;
+  background: #fbc76a1c;
+}
+.example .ico {
+  width: 1rem;
+  height: 1rem;
+}
+.cardtop h3 .cardCount {
+  margin-left: 0.125rem;
+  font-size: var(--t-xs);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--mute);
+}
+
+/* First run: the snapshot row becomes one clear start. */
+.snapshot.welcome {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1rem;
+  row-gap: 0.875rem;
+  align-content: center;
+  align-items: start;
+}
+.snapshot.welcome > div,
+.snapshot.welcome > div + div {
+  padding: 0;
+  border: 0;
+  gap: 0;
+}
+.snapshot.welcome > .buttonrow {
+  grid-column: 2;
+  flex-direction: row;
+  gap: 0.5rem;
+}
+.snapshot.welcome .emptyBadge {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.snapshot.welcome .buttonrow .ico {
+  color: currentColor;
+}
+.welcomeCopy h2 {
+  font: 700 var(--t-xl) / 1.25 var(--ui);
+  letter-spacing: -0.02em;
+}
+.welcomeCopy p {
+  margin-top: 0.25rem;
+  max-width: 48rem;
+  color: var(--soft);
+  font-size: var(--t-md);
+  line-height: 1.5;
+}
+
+/* One empty state for Planner and Memory cards. */
+.cardEmpty {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  padding: 0.125rem 0 0.5rem;
+}
+.cardEmpty .emptyBadge {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-bottom: 0.375rem;
+}
+.cardEmpty .emptyBadge .ico {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.cardEmpty b {
+  font-size: var(--t-body);
+}
+.cardEmpty p {
+  max-width: 26rem;
+  color: var(--mute);
+  font-size: var(--t-md);
+  line-height: 1.5;
+}
+.cardEmpty .buttonrow {
+  margin-top: 0.5rem;
+  gap: 0.5rem;
+}
+.cardHint {
+  margin-top: 0.75rem;
+  color: var(--mute);
+  font-size: var(--t-sm);
+}
+
+/* Tasks: groups in the current week, a real checkbox, options on hover. */
+.taskGroup {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.875rem 0 0.125rem;
+  font-size: var(--t-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.taskGroup:first-child {
+  padding-top: 0;
+}
+.taskGroup small {
+  font-size: var(--t-2xs);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.taskGroup.late {
+  color: var(--warn);
+}
+.taskList .taskrow:has(+ .taskGroup) {
+  border-bottom: 0;
+}
+/* Group headers take room, so the week's list gets more before it scrolls. */
+.weekdash .duecard .cardplace {
+  max-height: 24rem;
+}
+.dashboard .taskrow input[type='checkbox'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  border-radius: 5px;
+  border: 1.5px solid rgb(255 255 255 / 0.34);
+  background: rgb(255 255 255 / 0.03) center / 80% no-repeat;
+  cursor: pointer;
+  transition:
+    background-color 0.13s,
+    border-color 0.13s;
+}
+.dashboard .taskrow input[type='checkbox']:hover {
+  border-color: color-mix(in srgb, var(--green) 75%, transparent);
+}
+.dashboard .taskrow input[type='checkbox']:checked {
+  border-color: var(--green);
+  background-color: var(--green);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23192918' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+.dashboard .taskrow .checktext small.warn {
+  color: var(--warn) !important;
+}
+@media (hover: hover) {
+  .dashboard .taskrow > .iconbutton,
+  .memrow .splitrow > .iconbutton {
+    opacity: 0;
+  }
+  .dashboard .taskrow:hover > .iconbutton,
+  .dashboard .taskrow:focus-within > .iconbutton,
+  .memrow:hover .splitrow > .iconbutton,
+  .memrow:focus-within .splitrow > .iconbutton,
+  :is(.taskrow, .memrow) .iconbutton[aria-expanded='true'] {
+    opacity: 1;
+  }
+}
+
+/* Goals and the activity map. */
+.goalBtn small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--mute);
+}
+.goalBtn small .ico {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.goalBtn.achieved small {
+  color: var(--green);
+}
+.heatLegend {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 0.625rem;
+  font-size: var(--t-xs);
+  color: var(--mute);
+}
+.heatLegend .heat {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}
+.heatLegend .heat0 {
+  margin-left: 0.375rem;
+}
+.heatLegend .heat4 {
+  margin-right: 0.375rem;
+}
+.energycard .cardplace {
+  display: flex;
+  flex-direction: column;
+}
+.energycard .energybars {
+  flex: 1;
+  height: auto;
+}
+.sheetBody .reportLines::first-line {
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* Planner and Memory actions follow the page accent (the ice Run button was a leftover). */
+:is(#planPage, #memoryPage) .thinButton {
+  color: var(--app);
+  background: color-mix(in srgb, var(--app) 11%, transparent);
+  border-color: color-mix(in srgb, var(--app) 24%, transparent);
+}
+
+/* Find time: day, range and length line up across the three options. */
+.slotTime {
+  display: grid;
+  grid-template-columns: auto 5.5rem 1fr auto auto;
+  align-items: center;
+  column-gap: 0.75rem;
+}
+.slotTime b {
+  font-weight: 700;
+}
+.slotTime small {
+  color: var(--mute);
+  font-size: var(--t-xs);
+}
+.slotTime .ico:last-child {
+  width: 1rem;
+  height: 1rem;
+  color: var(--mute);
+}
+
+/* Short screens: a smaller orb leaves room for a longer reply. */
+@media (max-height: 736px) {
+  #deck.has-reply #centerField {
+    top: 16%;
+    width: calc(var(--core-size) * 0.46);
+    height: calc(var(--core-size) * 0.46);
+  }
+  .has-reply #answer {
+    max-height: 46%;
+  }
+  .starters {
+    margin-bottom: 0.5rem;
+  }
+}
+@media (max-width: 890px) {
+  .snapshot.welcome > .buttonrow {
+    grid-column: 1 / -1;
+  }
 }

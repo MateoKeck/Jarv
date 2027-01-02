@@ -140,14 +140,22 @@ function suggestTime(title = 'Focus block', duration = 25, task = null, project 
     for (const slot of slots) {
       const start = new Date(slot.start),
         d = dayKey(start);
-      const b = make('button', { class: 'secondary slotTime' }, ico('calendar'));
-      const label =
-        (d === dayKey() ? 'Today' : displayDay(d, { weekday: 'short', month: 'short', day: 'numeric' })) +
-        ' · ' +
-        displayTime(start) +
-        ' – ' +
-        displayTime(new Date(slot.end));
-      b.append(document.createTextNode(label));
+      // Day, then the time range, then the length: three columns that line up across options.
+      const day =
+        d === dayKey()
+          ? 'Today'
+          : d === shiftDay(dayKey(), 1)
+            ? 'Tomorrow'
+            : displayDay(d, { weekday: 'short', month: 'short', day: 'numeric' });
+      const range = displayTime(start) + ' – ' + displayTime(new Date(slot.end));
+      const b = make(
+        'button',
+        { class: 'secondary slotTime', 'aria-label': day + ' · ' + range },
+        ico('calendar') + '<b></b><span></span><small></small>' + ico('next')
+      );
+      $('b', b).textContent = day;
+      $('span', b).textContent = range;
+      $('small', b).textContent = Math.round((slot.end - slot.start) / 60000) + ' min';
       b.onclick = () => attempt(() => choose(slot));
       box.append(b);
     }
