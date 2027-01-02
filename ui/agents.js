@@ -876,7 +876,7 @@ function terminalEvent(e) {
   if (e.kind === 'bytes') {
     if (Date.now() - (s.last || 0) >= 2700) s.burst = Date.now();
     s.last = Date.now();
-    return new Promise((resolve) => s.term.write(toBytes(e.data), () => (armReturn(), resolve(true))));
+    return new Promise((resolve) => s.term.write(toBytes(e.data), () => (armReturn(s), resolve(true))));
   }
   if (e.kind === 'exit') {
     s.live = false;

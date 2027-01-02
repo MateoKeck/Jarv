@@ -164,11 +164,12 @@ function drawAttention() {
 // In the Coding Station the card sits beside the layout buttons when there is room, so it
 // doesn't cover an agent's title and menu.
 function placeNotice() {
-  const host = $('#agentNotices'),
-    bar = $('#layout').getBoundingClientRect(),
+  const host = $('#agentNotices');
+  if (!host.childElementCount) return;
+  const bar = $('#layout').getBoundingClientRect(),
     taken = [$('#expand'), $('#minimized').lastElementChild].map((e) => e?.getBoundingClientRect().right || 0),
     from = Math.max(...taken, $('#stageHead').getBoundingClientRect().left);
-  const room = S.area === 'station' && bar.width && bar.left - from > 400;
+  const room = S.area === 'station' && bar.width && bar.left - from > 29 * parseFloat(getComputedStyle(document.documentElement).fontSize) + 20;
   host.classList.toggle('inRow', !!room);
   if (!room) return;
   host.style.setProperty('--rowTop', (bar.top + bar.bottom) / 2 + 'px');

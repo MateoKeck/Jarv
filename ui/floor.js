@@ -818,7 +818,9 @@ function floorArmed() {
   floorArm.shown = !!s?.live && s.last >= floorArm.pastedAt && Floor.echoed(floorArm.text, screenText(s, 125), floorArm.before);
   return Floor.armed({ ...floorArm, current: floorPick, live: !!s?.live, last: s?.last });
 }
-function armReturn() {
+function armReturn(from = null) {
+  // Output from another agent can't change this one. Skip reading the terminal for it.
+  if (!floorArm || (from && floorArm.key !== floorKey(from.p, from.k))) return;
   const box = $('.inspector', getPane(proj(), 'floor') || document),
     b = $('.pressReturn', box || document);
   if (!b) return;

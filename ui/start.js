@@ -484,7 +484,7 @@ function register() {
     layout();
     placeNotice();
   });
-  const ro = new ResizeObserver(() => layout());
+  const ro = new ResizeObserver(() => (layout(), placeNotice()));
   ro.observe($('#canvasSpace'));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {

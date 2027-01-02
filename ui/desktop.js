@@ -580,6 +580,7 @@ function chrome(animate = false) {
   nav();
   drawComposer();
   layout(animate);
+  placeNotice();
   if (p.visible.includes('activity')) fillPane(p, 'activity');
   if (p.visible.includes('floor')) syncFloor(getPane(p, 'floor'));
 }

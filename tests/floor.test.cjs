@@ -341,6 +341,17 @@ test('Return is offered after a paste only while nothing has changed', () => {
   assert.ok(Floor.echoed('1. fix it\n2. would you like tea', '› 1. fix it\n  2. would you like tea', '›'));
   assert.ok(Floor.echoed('/Users/m/shot one.png', '› [Image #1]', '›'));
   assert.ok(Floor.echoed('start of a long plan\n'.repeat(3) + 'and finish with the very last step', 'and finish with the very last step', '›'));
+  // An earlier numbered prompt and a polite question are not a menu.
+  const earlier = '› 1. Fix the header\n  2. Fix the footer\n• Done. Would you like me to run the tests?\n';
+  assert.ok(Floor.echoed('yes please do that', earlier + '› yes please do that', earlier + '›'));
+  assert.ok(Floor.echoed('1. fix it\n2. ship it', 'Would you like more?\n› 1. fix it\n  2. ship it', 'Would you like more?\n›'));
+  // Other menus Claude Code and Codex show, even when they repeat the text.
+  for (const [text, menu] of [
+    ['continue', 'Do you trust the contents of this directory?\n› 1. Yes, continue\n  2. No, quit\n  Press enter to continue'],
+    ['keep the names', 'How should I keep the names?\n› 1. Keep them\n  2. Rename\n  tab to add notes | enter to submit answer'],
+    ['1. Yes', 'Do you want to proceed?\n❯ 1. Yes\n  2. No\nEsc to cancel'],
+    ['run the tests', 'run the tests\n❯ Yes\n  No\nEnter to confirm · Esc to cancel'],
+  ]) assert.ok(!Floor.echoed(text, menu, '›'), menu);
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/floor.js'), 'utf8');
   const paste = src.slice(src.indexOf('function floorPaste'), src.indexOf('// Moves focus to Press Return'));
   assert.doesNotMatch(paste, /api\(|\\r/);
@@ -397,4 +408,16 @@ test('no style rule watches a whole window or the page with :has()', () => {
       assert.ok(allowed || !/(?:^|[\s,])(?:body|html|:root|#stage|\.win)[^\s,>+~]*:has\(/.test(r), f + ': ' + r.trim().slice(0, 90));
     }
   }
+});
+
+test('every approval question in Codex’s public source is recognized', () => {
+  // Wording read from openai/codex, tui approval_overlay.rs, January 2, 2027.
+  for (const q of [
+    'Would you like to run the following command?',
+    'Would you like to make the following edits?',
+    'Would you like to grant these permissions?',
+    'Would you like to send input to terminal 4?',
+  ])
+    for (const first of ['Yes, proceed', 'Yes, just this once', 'Yes, grant these permissions for this turn'])
+      assert.ok(!Floor.echoed('run the tests', '› run the tests\n' + q + '\n› 1. ' + first + '\n  2. No, and tell Codex what to do differently', '›'), q);
 });

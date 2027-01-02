@@ -172,17 +172,21 @@ function makeFloor() {
       (/\.(?:png|jpe?g|gif|webp)\b/i.test(text) && more('[image#'))
     );
   }
-  // A menu that Return would answer: a chosen numbered option, and the words such menus come with.
-  // A numbered list you pasted yourself is not one.
+  // A menu that Return would answer: the last marked line is a choice, and the words such menus
+  // come with are near it. An earlier prompt further up, or a list you pasted yourself, is not one.
   function asking(text, screen) {
-    const bare = (v) => v.replace(/[\s│|]/g, '').toLowerCase(),
-      lines = String(screen).split('\n').slice(-26);
-    return (
-      lines.some((v) => {
-        const option = v.match(/^[\s│|]*[❯›>]\s*(\d+[.)].*)$/);
-        return option && !bare(String(text)).startsWith(bare(option[1]).slice(0, 24));
-      }) && /do you want|would you like|esc to cancel|enter to (?:confirm|select)/i.test(lines.join('\n'))
-    );
+    const bare = (v) => String(v).replace(/[\s│|]/g, '').toLowerCase(),
+      own = bare(text),
+      lines = String(screen).split('\n').slice(-26),
+      at = lines.findLastIndex((v) => /^[\s│|]*[❯›>]/.test(v));
+    if (at < 0) return false;
+    const choice = lines[at].replace(/^[\s│|]*[❯›>]\s*/, ''),
+      below = lines.slice(at + 1),
+      keys = /enter to (?:confirm|select|continue|submit)/i;
+    if (!/^\d+[.)]/.test(choice)) return !!bare(choice) && below.some((v) => keys.test(v) && !own.includes(bare(v)));
+    // "1. Yes" can be both your text and the menu's. Then the menu's other choices tell them apart.
+    if (own.startsWith(bare(choice).slice(0, 24)) && !below.some((v) => /^[\s│|]*\d+[.)]/.test(v) && !own.includes(bare(v)))) return false;
+    return /do you (?:want|trust)|would you like|esc to cancel/i.test(lines.join('\n')) || keys.test(lines.join('\n'));
   }
   // Gather flags for 3 seconds, then at most one native alert per agent each minute.
   function batch(pending, sent, now) {

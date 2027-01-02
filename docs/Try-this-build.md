@@ -8,10 +8,10 @@ For Mateo, on your Mac. About 15 minutes. PR #80, branch `polish/round-1`.
 2. Copy your data. Paste this into Terminal:
 
    ```
-   B=~/Desktop/Jarv-data-before-80; [ -e $B ] && B=$B-$(date +%m%d-%H%M%S); cp -R ~/Library/Application\ Support/Jarv $B.partial && mv $B.partial $B && echo "Saved to $B"
+   B=~/Desktop/Jarv-data-before-80; [ -e "$B" ] && B="$B-$(date +%m%d-%H%M%S)"; P="$B.partial-$(date +%H%M%S)"; cp -R ~/Library/Application\ Support/Jarv "$P" && mv "$P" "$B" && echo "Saved to $B"
    ```
 
-   Wait for "Saved to". If it says there is no such file, you have no saved data yet. Carry on. Any other error means the copy isn't complete, so fix that first. Running it again makes a new copy with the time in its name.
+   Wait for "Saved to". If it says there is no such file, you have no saved data yet. Carry on. Any other error means the copy isn't complete, so fix that first. Running it again starts a new copy. You can delete any folder with `partial` in its name.
 3. On GitHub, open the repository, switch to the branch `polish/round-1`, then **Code → Download ZIP**. Unzip it.
 4. In Terminal, type `bash` and a space, drag **Launch.command** from the unzipped folder onto the window and press Return. The first build takes a few minutes.
 

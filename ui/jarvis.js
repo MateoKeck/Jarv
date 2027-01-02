@@ -178,7 +178,7 @@ function evening() {
       dawn = fromKey(tomorrow).setHours(0, 0, 0, 0),
       over = timed.find((e) => e.start < dawn && e.end > dawn);
     if (over)
-      bits.push(sayTitle(over.title) + (dayKey(new Date(over.end - 1)) === tomorrow ? ' runs until ' + displayTime(new Date(over.end)) + ' tomorrow.' : ' runs through tomorrow.'));
+      bits.push(sayTitle(over.title) + (dayKey(new Date(over.end)) === tomorrow ? ' runs until ' + displayTime(new Date(over.end)) + ' tomorrow.' : ' runs through tomorrow.'));
     if (next.length || !over) bits.push(
       next.length
         ? 'Tomorrow starts with ' + next[0].title + ' at ' + displayTime(new Date(next[0].start)) + (next.length > 1 ? ', then ' + (next.length - 1) + ' more' : '') + '.'

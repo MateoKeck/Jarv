@@ -256,6 +256,10 @@ Mateo chose #80 and my recommendation on every open question. PR #81 is closed, 
 - **Planner:** tasks due after Sunday no longer disappear without a word. The list says how many are later and when the next one is, and opens that week. Each habit shows its streak.
 - **Health:** the small cards show your last seven days (average sleep, distance and workouts) instead of repeating "Apple Health". The source is in the tooltip. The target label no longer runs into the chart's numbers.
 - **Setup:** if an agent isn't installed, Jarv names it, says nothing started and your draft is kept, and tells you what to do next. Pasting before sign-in names the agent that isn't ready. No more "bracketed paste".
+- **Approval menus:** more wordings are recognized, including menus without numbers. Codex's questions were checked against its public source. Claude Code's were not, since its source isn't public.
+- **Alert card** no longer covers the workspaces or Restore buttons in small windows.
+- **Backup command** can't put a good copy inside a half-finished one.
+- **Sixteenth independent review.** Six findings, all fixed.
 - **Large text:** a label in the weekly totals was cut off at 120%.
 
 ## Builds
@@ -268,7 +272,7 @@ Each push to this pull request runs one Mac build. The repo is public, so these 
 
 ## Next
 
-1. Independent review of round 26.
+1. Independent review of round 27.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac
