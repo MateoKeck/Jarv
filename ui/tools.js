@@ -80,10 +80,13 @@ function taskView(p, el) {
     e.preventDefault();
     const title = input.value.trim();
     if (!title) return;
-    p.tasks.unshift(quickTask(title));
+    const added = quickTask(title);
+    p.tasks.unshift(added);
     input.value = '';
     planChanged();
     $('.add-task input', el).focus();
+    // A date read from your words is said back, so a wrong one is easy to catch.
+    if (added.due) toast('Added. Due ' + taskWhen(added).replace(/^(?:Today|Tomorrow)/, (v) => v.toLowerCase()) + '.');
   };
   on('.toolfoot button', () => showPlanner(), el);
   draw();

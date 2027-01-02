@@ -8,7 +8,7 @@ For Mateo, on your Mac. About 15 minutes. PR #80, branch `polish/round-1`.
 2. Copy your data. Paste this into Terminal:
 
    ```
-   cp -R ~/Library/Application\ Support/Jarv ~/Desktop/Jarv-data-before-80
+   [ -e ~/Desktop/Jarv-data-before-80 ] && echo 'Already backed up' || cp -R ~/Library/Application\ Support/Jarv ~/Desktop/Jarv-data-before-80
    ```
 
    If it says there is no such file, you have no saved data yet. Carry on.
@@ -43,7 +43,11 @@ If something is wrong, note what you pressed and what you saw. That's enough to 
 
 Quit this build and open your old Jarv from Applications. It reads the same data. The first time it saves, it drops the few things only this build knows: app text size, minutes of finished focus sessions, which agents to offer again after a restart, and whether in-app agent alerts are off. Everything else was checked both ways in a browser, not on a Mac.
 
-To restore the copy from step 1, quit Jarv, then replace the folder `~/Library/Application Support/Jarv` with it.
+To restore the copy from step 1, quit Jarv, then paste this into Terminal. It keeps the newer data beside it as `Jarv-newer`.
+
+```
+cd ~/Library/Application\ Support && mv Jarv Jarv-newer && cp -R ~/Desktop/Jarv-data-before-80 Jarv
+```
 
 ## 5. Then decide
 

@@ -629,6 +629,13 @@ function toBytes(str) {
   for (let i = 0; i < data.length; i++) data[i] = raw.charCodeAt(i);
   return data;
 }
+// Some keyboards type @, #, | and brackets with Option and a digit. Option is Meta here, so send the symbol itself.
+function typesSymbol(e, term) {
+  if (!optionSymbol(e)) return false;
+  e.preventDefault();
+  if (e.type === 'keydown') term.input(e.key);
+  return true;
+}
 async function spawnTerminal(p, k, writer, prompt, resume = false) {
   if (!mac || running(p, k)) return;
   const key = paneKey(p, k);
@@ -696,6 +703,7 @@ async function spawnTerminal(p, k, writer, prompt, resume = false) {
     term.onBinary((text) => write(text, true));
     term.attachCustomKeyEventHandler(
       (e) =>
+        !typesSymbol(e, term) &&
         !(e.metaKey && ['k', 'b', 'j'].includes(e.key.toLowerCase())) &&
         // Command-Return confirms dialogs. It never submits a prompt in the terminal behind one.
         !(e.metaKey && e.key === 'Enter') &&
@@ -972,26 +980,29 @@ function sessionView(el) {
     '</span><button class="mutelink">' +
     (mac ? 'Start agents' : 'Get the Mac app') +
     '</button></div>';
+  // Every workspace can have this window open, so each copy needs ids of its own.
+  const copy = uid();
   for (const s of all) {
+    const tag = (x) => 'tile-' + x + '-' + copy + '-' + s.id;
     const item = make(
       'button',
       { class: 'activity-tile island' + (due.includes(s.p.id + ':' + s.k) ? ' due' : ''), 'data-focus': s.id, 'data-key': s.p.id + ':' + s.k,
         // Named by agent, state and workspace. The output is its description, not its name.
-        'aria-labelledby': ['name', 'state', 'place'].map((x) => 'tile-' + x + '-' + s.id).join(' '), 'aria-describedby': 'tile-peek-' + s.id },
+        'aria-labelledby': ['name', 'state', 'place'].map(tag).join(' '), 'aria-describedby': tag('peek') },
       '<span class="formrow">' +
         ico(s.k) +
-        '<b id="tile-name-' + s.id + '">' +
+        '<b id="' + tag('name') + '">' +
         names[s.k] +
         '</b><span class="tileState"><span class="dot" data-dot="' +
         s.p.id +
         ':' +
         s.k +
-        '"></span><small id="tile-state-' + s.id + '" data-status="' +
+        '"></span><small id="' + tag('state') + '" data-status="' +
         s.id +
         '"></small></span></span>' +
-        '<pre id="tile-peek-' + s.id + '" data-peek="' +
+        '<pre id="' + tag('peek') + '" data-peek="' +
         s.id +
-        '"></pre><small id="tile-place-' + s.id + '" class="subtext">' +
+        '"></pre><small id="' + tag('place') + '" class="subtext">' +
         esc(s.p.name) +
         ' · ' +
         Floor.mode(s.k, s) +

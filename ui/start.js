@@ -548,8 +548,7 @@ function register() {
       }
       // Option 6 to 9 type symbols such as • in a text field, so they open tools only from elsewhere.
       const typingText = e.target.matches?.('input:not([type="checkbox"], [type="radio"], [type="range"]), textarea') && !e.target.matches('.xterm-helper-textarea');
-      // Spanish, German and other keyboards type @, #, | and brackets with Option and a digit.
-      if (typingText && e.altKey && /^Digit/.test(e.code) && /^[!-/:-@[-`{-~]$/.test(e.key)) return;
+      if (optionSymbol(e) && (typingText || e.target.matches?.('.xterm-helper-textarea'))) return;
       if (e.altKey && !e.metaKey && !e.ctrlKey && (typingText ? /^Digit[0-5]$/ : /^Digit[0-9]$/).test(e.code)) {
         e.preventDefault();
         e.stopPropagation();

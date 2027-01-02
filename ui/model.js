@@ -1021,16 +1021,18 @@ function quickTask(text) {
     read.due &&
     rest &&
     !read.unclear &&
+    // A question asks about the day. It isn't due then.
+    !/\?\s*$/.test(text) &&
     // "Set retries at 5" names no day, so 5 may not be a time.
     (!read.assumed || /\b(?:to(?:day|night|morrow)|(?:sun|mon|tues|wednes|thurs|fri|satur)day|morning|afternoon|evening|\d{4}-\d\d-\d\d)\b/i.test(tail)) &&
     // Never add a task that is already overdue.
     (read.time ? Date.parse(read.due + 'T' + read.time) > Date.now() : read.due >= dayKey()) &&
     // "Ship Friday or Monday", "the day after tomorrow", "failing since Friday", "rename it to today".
-    !/(?:\b(?:a|an|the|to|from|since|until|till|before|after|and|or|with|than|other|last|past|of|not|between|black|cyber|super|good)|[,:/&-])$/i.test(rest) &&
+    !/(?:\b(?:a|an|the|to|from|since|until|till|before|after|and|or|with|than|other|last|past|of|not|between|black|cyber|super|good|except|but|in|is|are|was|were|ending|ends|expires?|leaves|starts|happened|broke|failed|crashed)|[,:/&-])$/i.test(rest) &&
     // Another day, a repeat or a clock time is left in the words.
     !/\b(?:yesterday|today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day|every|daily|weekly|monthly|(?:next|this) (?:week|weekend|month|year)|\d{1,2}(?::\d\d)? ?[ap]m|(?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}|\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*)\b/i.test(rest) &&
     !/ (?:sun|mon|tues?|wed|thu(?:rs?)?|fri|sat)$/i.test(rest);
-  return plain ? planTask(rest + (/\?$/.test(text) ? '?' : ''), read.due, read.time) : planTask(text);
+  return plain ? planTask(rest, read.due, read.time) : planTask(text);
 }
 if (typeof module !== 'undefined' && module.exports)
   module.exports = {

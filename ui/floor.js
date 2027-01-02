@@ -232,7 +232,10 @@ function buildPlane(plane, layout) {
 function syncFloor(el = getPane(proj(), 'floor'), force = false) {
   const app = el && $('.floorApp', el);
   if (!app || el.hidden || S.area !== 'station') return;
-  const view = $('.floorView', app);
+  const view = $('.floorView', app),
+    body = $('.floorBody', app);
+  // No room for both the floor and a usable panel: the chosen agent takes the whole space.
+  app.classList.toggle('tiny', !!floorPick && body.clientHeight > 0 && (body.clientHeight < 300 || (body.clientWidth <= 760 && body.clientHeight < 400)));
   // Width decides too, or spread desks would shrink to fit.
   floorShort = view.clientHeight > 0 && view.clientHeight < 330 && view.clientWidth > view.clientHeight * 2.2;
   app.classList.toggle('short', floorShort);
@@ -474,7 +477,8 @@ function floorKeys(e) {
   if (e.key === 'Escape' && floorPick) {
     used();
     const key = floorPick;
-    if (!e.target.closest('textarea')) floorSelect('');
+    // In a small window the desk is out of sight, so one Escape goes back to the floor. The draft stays.
+    if (!e.target.closest('textarea') || e.target.closest('.tiny')) floorSelect('');
     return floorFocus(key);
   }
   if (!desk) return;

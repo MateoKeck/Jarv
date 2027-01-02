@@ -214,6 +214,14 @@ Opening this build for the first time, an accessibility check, and a twelfth ind
 - **Bigger click area** on task checkboxes. They look the same.
 - **Also fixed:** the Return that confirms Chinese, Japanese or Korean typing could paste the prompt. Finishing a task lost your place on the keyboard.
 
+## Round 23
+
+- **Agent floor in a small window:** choosing a desk used to hide both the desk and the instruction box. The agent now takes the whole space, with output on the left and your instruction on the right. Escape or "Whole floor" brings the room back.
+- **Tasks** says the date back when it reads one from your words, so a wrong one is easy to catch. Questions never set a date.
+- **Keyboards with symbols on Option:** Option-2 types @ in a terminal on a Spanish keyboard, where it used to jump to Codex. US keyboards work as before.
+- **Thirteenth independent review.** Four findings, all fixed. The reviewer also ran the Mac smoke test's whole script in a browser with fake terminals, and it passed.
+- **First push since round 17.** Rounds 18 to 23 share one Mac build.
+
 ## Builds
 
 Each push to this pull request runs one Mac build. The repo is public, so these are free, but rounds are now pushed in batches.
@@ -230,7 +238,7 @@ Each push to this pull request runs one Mac build. The repo is public, so these 
 
 ## Next
 
-1. Independent review of round 22.
+1. Independent review of round 23.
 2. Full regression pass and final screenshots.
 
 ## Needs a real Mac

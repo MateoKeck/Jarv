@@ -574,6 +574,12 @@ test('quick add takes a date only when it is plain, and never loses a word other
     'This may fail',
     'Bump to 1.10',
     'Why does it crash?',
+    'Is it due tomorrow?',
+    'Call Sam any day except Friday',
+    'Remove everything but today',
+    'Review what broke on Monday',
+    'Fix the token that expires in 2 hours',
+    'Report for week ending Friday',
   ])
     assert.deepEqual(t(s), [s, '', ''], s);
 });

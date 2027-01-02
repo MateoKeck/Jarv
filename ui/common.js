@@ -196,6 +196,8 @@ window.jarvFlush = async () => {
 
 // WebKit ends a composition before its Return arrives, so isComposing is already false. 229 still marks it.
 const composing = (e) => e.isComposing || e.keyCode === 229;
+// Spanish, German and other keyboards type @, #, | and brackets with Option and a digit.
+const optionSymbol = (e) => e.altKey && !e.metaKey && !e.ctrlKey && /^Digit/.test(e.code) && /^[!-/:-@[-`{-~]$/.test(e.key);
 // Redraws replace the focused control. Find it again by name, or take its neighbor.
 const focusName = (e) =>
   e.dataset.focus || e.dataset.keep || e.dataset.mkey || e.dataset.page || e.id ||
