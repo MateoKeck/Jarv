@@ -455,13 +455,13 @@ function drawBrief() {
         (checkingBrief ? 'Checking…' : 'Refresh') +
         '</button>') +
     '</div></div>' +
-    '<div class="briefColumns"><div><section class="priorityCard"><header><h2>What needs you</h2>' +
-    '<button class="mutelink" data-keep="rank">' +
+    '<div class="briefColumns"><div><section class="priorityCard"><header><div><span class="briefLabel">Advisor</span><h2>What needs you</h2></div>' +
+    '<button class="iconbutton" data-keep="rank" aria-label="What gets priority?" title="What gets priority?">' +
     ico('info') +
-    'Advisor</button></header><ol></ol>' +
+    '</button></header><ol></ol>' +
     (hidden ? '<button class="mutelink" data-keep="restore">Bring back skipped items</button>' : '') +
     '</section><section class="planTimeCard"></section></div>' +
-    '<aside class="priorityCard"><header><h2>Sources</h2><span class="briefLabel">Scout</span></header><div class="briefSources"></div></aside></div>';
+    '<aside class="priorityCard"><header><div><span class="briefLabel">Scout</span><h2>Sources</h2></div></header><div class="briefSources"></div></aside></div>';
   const hook = (id, action) => on('[data-keep="' + id + '"]', action, root);
   hook('sample', sample);
   hook('alerts', alertSettings);

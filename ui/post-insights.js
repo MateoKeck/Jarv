@@ -7,9 +7,9 @@ function creatorStats(root) {
   root.innerHTML =
     '<header class="deskBar"><button id="returnStudio" class="mutelink">' +
     ico('prev') +
-    'Creator Studio</button>' +
-    '<select id="analyzePlatform" aria-label="Platform" class="select"><option value="">Both platforms</option><option value="ig">Instagram</option><option value="tt">TikTok</option></select>' +
-    '</header><h1>Post analytics</h1><p class="subtext">Private log · Latest cumulative reading for each manually recorded post.</p>' +
+    'Creator Studio</button></header>' +
+    '<header class="dashTitle"><div><h1>Post analytics</h1><p class="subtext">Private log · Latest cumulative reading for each manually recorded post.</p></div>' +
+    '<select id="analyzePlatform" aria-label="Platform" class="select"><option value="">Both platforms</option><option value="ig">Instagram</option><option value="tt">TikTok</option></select></header>' +
     '<div class="postStats"></div><div class="deskBar studioTabs"><h2>Compare posts</h2>' +
     '<select class="select" id="compareMetric" aria-label="Rank by"><option value="views">Views</option><option value="rate">Interactions per 100 views</option><option value="follows">Follows</option></select></div>' +
     '<section id="insightRows" class="studioPanel"></section><p class="subtext">Interactions include likes, comments, shares and saves. The combined rate uses total interactions per 100 views for posts with all four counts and positive views. Platforms may count views differently.</p>';

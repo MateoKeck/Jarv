@@ -61,6 +61,10 @@
   --r-md: 10px;
   --r-lg: 14px;
   --r-xl: 18px;
+  /* Control heights: buttons, toolbar selects and searches, segmented controls (outer) share one
+     height; form fields in dialogs are one step taller. */
+  --control: 2.25rem; /* 36px */
+  --field: 2.5rem; /* 40px */
   --edge: rgb(255 255 255 / 0.12);
   --edge-strong: rgb(255 255 255 / 0.2);
   --fill-1: rgb(255 255 255 / 0.05);
@@ -246,7 +250,7 @@ small,
 .iconbutton {
   width: 2rem;
   height: 2rem;
-  border-radius: 0.53rem;
+  border-radius: var(--r-sm);
   color: var(--soft);
   flex: none;
 }
@@ -268,7 +272,7 @@ small,
 .primary,
 a.cta {
   font-size: var(--t-md);
-  min-height: 2.25rem;
+  min-height: var(--control);
   padding: 0.5rem 0.875rem;
   border-radius: var(--r-sm);
 }
@@ -289,10 +293,11 @@ a.cta:hover {
   background: color-mix(in srgb, var(--app) 88%, white);
   color: var(--on-app);
 }
+/* Disabled primary reads like a disabled secondary (quiet well, dim label), not a grey slab. */
 .primary:disabled {
-  color: #2223;
-  background: #aaa;
-  box-shadow: none;
+  color: rgb(255 255 255 / 0.44);
+  background: var(--fill-2);
+  box-shadow: inset 0 0 0 1px var(--fill-2);
 }
 .secondary:hover:not(:disabled),
 .subtle:hover:not(:disabled) {
@@ -2235,10 +2240,6 @@ select option {
   width: 0.95rem;
   height: 0.95rem;
 }
-.sheetTitle .iconbutton:focus-visible {
-  outline: 1.5px solid rgb(255 255 255 / 0.45);
-  outline-offset: 1px;
-}
 .sheetBody {
   padding: 0.25rem 1.5rem 1.375rem;
   min-height: 0;
@@ -2279,8 +2280,7 @@ select option {
   flex-wrap: wrap;
 }
 .sheetButtons :is(.primary, .secondary) {
-  min-height: 2.125rem;
-  padding: 0.375rem 0.875rem;
+  min-height: var(--control);
 }
 /* A secondary way out (Disconnect, Search…) sits on the left, away from the main action. */
 .sheetButtons .lead {
@@ -2331,15 +2331,16 @@ select option {
 .win.toolbox:not(.floor) :is(.edit, .select):hover {
   border-color: rgb(255 255 255 / 0.18);
 }
+/* One focus treatment for every field: the app's accent on the border plus a soft ring. */
 :where(#sheet) :is(.edit, .select):focus,
 .win.toolbox:not(.floor) :is(.edit, .select):focus {
-  border-color: rgb(255 255 255 / 0.34);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app) 12%, transparent);
+  border-color: color-mix(in srgb, var(--app) 62%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app) 18%, transparent);
   outline: none;
 }
 :where(#sheet) select.select,
 .win.toolbox:not(.floor) select.select {
-  min-height: 2.375rem;
+  min-height: var(--field);
   padding-right: 2rem;
 }
 #sheet textarea.edit {
@@ -2347,6 +2348,10 @@ select option {
 }
 #sheet input[type='number'].edit {
   font-variant-numeric: tabular-nums;
+}
+/* A date input's picker icon made it 42px; every dialog field is 40px. */
+#sheet input[type='date'].edit {
+  height: var(--field);
 }
 /* Checkboxes in dialogs and tool windows take the app accent. */
 :where(#sheet) input[type='checkbox'],

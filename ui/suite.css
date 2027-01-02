@@ -784,10 +784,10 @@ h3 + .text-small {
   color: #f9e5be;
   background: #fbc76a12;
   border: 1px solid #ffdc9e4d;
-  border-radius: 0.58rem;
-  padding: 0.55rem 0.88rem;
-  font-size: 0.855rem;
-  min-height: 2.3rem;
+  border-radius: var(--r-sm);
+  padding: 0.5rem 0.875rem;
+  font-size: var(--t-md);
+  min-height: var(--control);
 }
 .dashCard {
   min-width: 0;
@@ -1561,8 +1561,9 @@ h3 + .text-small {
   align-self: center;
   font-style: normal;
   font-size: var(--t-xs);
-  font-weight: 700;
-  padding: 0.2rem 0.5rem;
+  line-height: 1.5;
+  padding: 0.0625rem 0.5rem;
+  box-shadow: inset 0 0 0 1px var(--fill-2);
   border-radius: 999px;
   color: var(--soft);
   background: var(--fill-1);
@@ -1574,6 +1575,7 @@ h3 + .text-small {
 .nowNote.met {
   color: var(--tone);
   background: color-mix(in srgb, var(--tone) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 24%, transparent);
 }
 .avgLine {
   stroke: rgb(255 255 255 / 0.38);
@@ -1757,7 +1759,7 @@ h3 + .text-small {
   font-size: var(--t-2xs);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   color: var(--mute);
 }
 .logGroup legend .ico {
@@ -2397,13 +2399,14 @@ body:not([data-scene]) #surface {
   margin: 0.46rem 0 0.22rem;
   line-height: 1.45;
 }
-.targetCopy b,
-.targetCopy :is(h2, h3) {
+.targetCopy b {
   color: var(--tone);
 }
-/* Target history became an h2 (page outline); it keeps the h3 size. */
+/* Target history is a card title like Daily movement and Steps: text colour, card-title size. */
 .targetCopy header h2 {
-  font-size: 1rem;
+  color: var(--text);
+  font-size: var(--t-body);
+  font-weight: 700;
   line-height: 1.45;
   letter-spacing: -0.02em;
 }
@@ -2509,6 +2512,11 @@ body:not([data-scene]) #surface {
 }
 .priorityCard header {
   margin-bottom: 0.53rem;
+  align-items: flex-end;
+}
+.priorityCard header .iconbutton {
+  margin-bottom: -0.2rem;
+  color: #a1dcff;
 }
 .priorityCard h2,
 .planTimeCard h2 {
@@ -2516,12 +2524,11 @@ body:not([data-scene]) #surface {
   letter-spacing: -0.02em;
   font-weight: 700;
 }
-.priorityCard header .mutelink {
-  font-size: var(--t-md);
-  color: #a1dcff;
-}
-/* Agent role labels (Scout, Operator) read as quiet eyebrows, not links. */
+/* Agent role labels (Advisor, Scout, Operator) sit over each card title as quiet eyebrows. */
 .briefLabel {
+  display: block;
+  margin-bottom: 0.25rem;
+  line-height: 1.4;
   font-size: var(--t-2xs);
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -2577,7 +2584,7 @@ body:not([data-scene]) #surface {
 }
 .briefItem .doItem {
   height: auto;
-  font-size: 0.92rem;
+  font-size: var(--t-md);
   border-color: #86d8ff30;
 }
 .briefSources {
@@ -3015,18 +3022,19 @@ body:not([data-scene]) #surface {
 /* Planner header and week line. */
 .weekTag {
   margin-left: 0.25rem;
-  padding: 0.125rem 0.5rem;
+  padding: 0.0625rem 0.5rem;
   border-radius: 999px;
-  font-size: var(--t-2xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  letter-spacing: 0;
   color: var(--app);
   background: color-mix(in srgb, var(--app) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app) 24%, transparent);
 }
 .weekTag.sample {
   color: #f9e5be;
   background: #fbc76a1c;
+  box-shadow: inset 0 0 0 1px #ffdc9e40;
 }
 .example .ico {
   width: 1rem;
@@ -3324,4 +3332,56 @@ body:not([data-scene]) #surface {
   .trendSvg {
     height: clamp(8.1rem, 22vh, 20rem);
   }
+}
+
+/* ---------- Round 7: one component scale across the app pages ----------
+   The tokens in studio.css :root are the source of truth. Page fields had their own well (#04061139,
+   16% border, 10px corner, 16px type, no focus ring) and three heights (40, 42, 43px) beside 36px
+   buttons; they now match the dialog fields and the 36px control height. */
+.altspace :is(.edit, .select) {
+  background-color: var(--sunk);
+  border-color: rgb(255 255 255 / 0.12);
+  border-radius: var(--r-sm);
+  font-size: var(--t-body);
+  transition:
+    border-color 0.13s,
+    box-shadow 0.13s;
+}
+.altspace :is(.edit, .select):hover {
+  border-color: rgb(255 255 255 / 0.18);
+}
+.altspace :is(.edit, .select, .dateField):focus {
+  border-color: color-mix(in srgb, var(--app) 62%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app) 18%, transparent);
+  outline: none;
+}
+/* Toolbar selects and search fields stand beside buttons and segmented controls: one height. */
+.altspace select.select {
+  min-height: var(--control);
+  padding-block: 0.3rem;
+  font-size: var(--t-md);
+}
+.altspace input.edit:not([type='checkbox'], [type='radio'], [type='range']) {
+  min-height: var(--control);
+  padding-block: 0.375rem;
+  line-height: 1.4;
+}
+/* Buttons with an 18px icon grew to 37px; a slimmer padding keeps every page button at the control
+   height (36px) while long labels can still wrap. */
+.altspace :is(.primary, .secondary, .example) {
+  padding-block: 0.375rem;
+}
+/* Date fields (Health day, Planner journal) sit beside 32px day arrows, Today and + buttons: same
+   height, hairline and corner. */
+.altspace .dateField {
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  font-size: var(--t-md);
+}
+/* Quiet text links on pages use the UI size (they inherited 14.4px from the button default). */
+.altspace .mutelink:not(.links-app, .go-today, .metricSel) {
+  font-size: var(--t-md);
+  border-radius: var(--r-sm);
 }

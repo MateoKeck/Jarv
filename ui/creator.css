@@ -26,6 +26,10 @@ body[data-scene='creator'] {
 .creator h3 {
   font-size: var(--t-lg);
 }
+/* Panel titles in the editor (Reel editor, The idea) use the card-title size of the studio's other panels. */
+.creator .studioPanel > header :is(h2, div > h2) {
+  font-size: var(--t-lg);
+}
 .creator button.mutelink {
   color: var(--peach);
 }
@@ -142,7 +146,6 @@ body[data-scene='creator'] {
 }
 .searchDraft .edit {
   width: min(15rem, 48vw);
-  font-size: 0.95rem;
 }
 /* 22rem: both platform chips fit on one line, so every card's title sits at the same height. */
 #postDeck {
@@ -163,10 +166,13 @@ body[data-scene='creator'] {
   display: grid;
   gap: 0.28rem;
 }
+/* Kind label (Reel, Photo): the suite eyebrow, as in the editor header and the studio cover. */
 .draftCard small {
   color: var(--peach);
+  font-size: var(--t-2xs);
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.075em;
+  letter-spacing: 0.08em;
 }
 .draftCard strong {
   font-weight: 700;
@@ -258,12 +264,21 @@ em.chip-draft {
   min-height: 1.875rem;
   padding: 0 0.5rem;
   border-radius: 7px;
+  font-size: var(--t-md);
   color: #cfbdd9;
 }
-/* Analytics pickers size to their content instead of spanning the page. */
-.creator .deskBar > select.select {
+/* Analytics pickers size to their content instead of spanning the page. The platform filter sits at
+   the end of the title row, where every other page keeps its page-level controls. */
+.creator :is(.deskBar, .dashTitle) > select.select {
   width: auto;
   min-width: 12rem;
+  margin-bottom: 0;
+}
+.creator > .deskBar:has(> #returnStudio) {
+  min-height: var(--control);
+}
+.creator .dashTitle p.subtext {
+  margin: 0.64rem 0 0;
 }
 .studioPanel > .subtext:last-child {
   margin-bottom: 0;
@@ -540,8 +555,8 @@ em.chip-draft {
     box-shadow 0.13s;
 }
 .creator .studioPanel :is(textarea, input).edit:focus {
-  border-color: rgb(255 255 255 / 0.32);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--peach) 14%, transparent);
+  border-color: color-mix(in srgb, var(--app) 62%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app) 18%, transparent);
   outline: none;
 }
 .editorFoot {
