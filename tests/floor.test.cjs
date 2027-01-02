@@ -198,3 +198,34 @@ test('Jarvis can address one agent in a named workspace', () => {
   assert.equal(m.parseCommand('Show the agent floor').kind, 'open');
   assert.equal(m.parseCommand('Show the agent floor').body, 'agent floor');
 });
+
+test('the room and close-up limits grow with a big view and stay put at laptop sizes', () => {
+  // At or below the 1180 x 630 reference view the limits are the old fixed ones.
+  for (const [w, h] of [
+    [1178, 628],
+    [826, 628],
+    [900, 480],
+    [0, 0],
+  ])
+    assert.equal(Floor.roomMax(w, h), 1.1);
+  // A big view raises the limit with its shorter side, relative to the reference.
+  assert.ok(Math.abs(Floor.roomMax(3046, 1091) - 1.1 * (1091 / 630)) < 1e-9);
+  assert.ok(Math.abs(Floor.roomMax(2400, 700) - 1.1 * (700 / 630)) < 1e-9);
+  assert.ok(Math.abs(Floor.roomMax(1400, 2000) - 1.1 * (1400 / 1180)) < 1e-9);
+  // Close-up at the reference size: what the floor always did.
+  const old = (fit, pod, w) => {
+    const most = Math.max(fit * 1.6, Math.min(fit * 2.6, 1.2)),
+      podFit = (w * 0.82) / pod;
+    return Math.min(Math.max(podFit, Math.min(fit * 1.6, podFit)), most);
+  };
+  for (const fit of [0.3, 0.46, 0.7, 1.1])
+    for (const pod of [424, 624, 1024])
+      assert.ok(Math.abs(Floor.closeUp(fit, pod, 826, 628) - old(fit, pod, 826)) < 1e-9);
+  // A big view: the same close-up as on a laptop, scaled with the view.
+  const big = 1091 / 630;
+  assert.ok(Math.abs(Floor.closeUp(1.1 * big, 424, 2694, 1091) - 1.6 * 1.1 * big) < 1e-9);
+  assert.ok(Floor.closeUp(0.6 * big, 624, 2694, 1091) > Floor.closeUp(0.6 * big, 624, 2694, 628));
+  // Never past what frames the pod, and never below 1.6x the fit when the pod allows it.
+  assert.equal(Floor.closeUp(1, 2000, 1000, 600), (1000 * 0.82) / 2000);
+  assert.ok(Floor.closeUp(0.4, 424, 3000, 1000) >= 0.4 * 1.6);
+});

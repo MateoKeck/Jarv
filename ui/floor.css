@@ -77,6 +77,18 @@
   background: none;
   box-shadow: inset 0 0 0 1.5px #8d8b93;
 }
+/* A count of zero is a fact, not a state: its dot goes hollow and its number quiet, so
+   "0 working" on an idle floor does not glow green. */
+.fc.zero {
+  color: rgb(255 255 255 / 0.5);
+}
+.fc.zero b {
+  color: var(--mute);
+}
+.fc.zero i {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px #8d8b93;
+}
 .floorSim {
   display: inline-flex;
   align-items: center;
@@ -211,24 +223,29 @@
   transition: transform 0.62s var(--enter);
 }
 .plane {
+  /* The floor runs this far past the layout on each side (the wall 40px more). A sparse floor
+     runs out as far as it is wide, so a wide display framing one pod still sees floor to its
+     edges; a busy floor (about 1700px and wider) keeps 38%, up to 700px. */
+  --side: max(min(var(--w) * 0.38, 700px), min(var(--w), 1400px - var(--w) / 2));
   position: absolute;
   bottom: 0;
   transform-origin: 50% 100%;
   transform-style: preserve-3d;
   transition: transform 0.62s var(--enter);
 }
-/* The floor runs past the layout on three sides, so the room fills the frame. */
-/* Keep every 3D layer under about 4000px wide: larger layers can fail to paint. */
+/* The floor runs past the layout on three sides, so the room fills the frame, even a wide
+   display's frame around one pod. Keep every 3D layer under about 4000px wide: larger layers
+   can fail to paint. --side is how far they run past the layout on each side. */
 .apron {
   position: absolute;
-  left: max(-38%, -700px);
-  right: max(-38%, -700px);
+  left: calc(-1 * var(--side));
+  right: calc(-1 * var(--side));
   top: 0;
   bottom: -200px;
   /* The oak's finish reflects the window as a soft warm band in front of it. */
   background:
     linear-gradient(180deg, rgb(255 178 128 / 0.2), rgb(255 160 130 / 0.07) 90px, transparent 190px)
-      calc(min(var(--w) * 0.38, 700px) + var(--w) * 0.04) 0 / calc(var(--w) * 0.92) 100% no-repeat,
+      calc(var(--side) + var(--w) * 0.04) 0 / calc(var(--w) * 0.92) 100% no-repeat,
     radial-gradient(ellipse calc(var(--w) * 0.5) 60% at 50% 30%, rgb(var(--sun) / 0.16), transparent 70%),
     repeating-linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 2px, transparent 2px 76px),
     repeating-linear-gradient(0deg, transparent 0 228px, rgb(0 0 0 / 0.1) 228px 230px),
@@ -270,7 +287,7 @@
 /* The plaster has an opening where the window stands, so the wall and the glass
    never overlap and their paint order cannot matter. */
 .wall {
-  --open-a: calc(min(var(--w) * 0.4, 740px) + var(--w) * 0.04);
+  --open-a: calc(var(--side) + 40px + var(--w) * 0.04);
   --open-w: calc(var(--w) * 0.92);
   --open-b: calc(100% - var(--open-a) - var(--open-w));
   --plaster-v: linear-gradient(
@@ -282,8 +299,8 @@
     #2a2024
   );
   position: absolute;
-  left: max(-40%, -740px);
-  right: max(-40%, -740px);
+  left: calc(-40px - var(--side));
+  right: calc(-40px - var(--side));
   top: -240px;
   height: 240px;
   transform-origin: 50% 100%;
@@ -1369,6 +1386,12 @@
   background: linear-gradient(180deg, #efe4d6 0 5px, #d8c9b6 5px, #b8a48e);
   box-shadow: 0 6px 10px rgb(0 0 0 / 0.35);
 }
+.plant.tall.l {
+  translate: var(--plant-l, 0px) 0;
+}
+.plant.tall.r {
+  translate: var(--plant-r, 0px) 0;
+}
 .plant.tall .stand {
   transform: rotateX(calc(-1 * var(--tilt))) scale(1.3);
 }
@@ -1395,7 +1418,7 @@
   height: 63%;
   /* Props are measured in em, set from the view's height, so on a short window they stay
      below the front row's name tags. */
-  font-size: clamp(0.6px, 0.66cqh, 1.05px);
+  font-size: clamp(0.6px, 0.66cqh, 1.75px);
   border-radius: 50% 50% 0 0 / 22px 22px 0 0;
   background:
     linear-gradient(180deg, #a57a5b 0 2px, #6e4e3c 2px 6px, transparent 6px),
@@ -1517,12 +1540,13 @@
 .boss {
   container-type: size;
 }
-/* Sized by the shorter of the view's width and height, so a short window keeps him small. */
+/* Sized by the shorter of the view's width and height, so a short window keeps him small and a
+   big display does not shrink him beside a room that grows with it. */
 .bossMe {
   position: absolute;
   left: -2%;
   bottom: -6%;
-  width: min(15cqw, 110cqh, 168px);
+  width: min(15cqw, 110cqh, 280px);
   aspect-ratio: 1.12;
 }
 .bossMe i {

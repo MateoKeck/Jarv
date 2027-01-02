@@ -168,6 +168,19 @@ function makeFloor() {
       .filter((v) => v.need)
       .sort((a, b) => needRank[a.need] - needRank[b.need] || a.at - b.at || (a.key < b.key ? -1 : 1));
   }
+  // The fitted room stops growing at 1.1 in a view of about 1180 x 630, the floor window in a
+  // 1440 x 900 Station. A bigger view raises the limit in step with its shorter side, so a sparse
+  // floor on a big display is framed as it is on a laptop instead of sitting small in the middle.
+  const roomRef = [1180, 630];
+  const bigView = (w, h) => Math.max(1, Math.min(w / roomRef[0], h / roomRef[1]) || 1);
+  const roomMax = (w, h) => 1.1 * bigView(w, h);
+  // A picked desk's close-up: its pod (at most three desks wide, pod px) fills 82% of the view's
+  // width, never closer than 2.6x the fit and 1.2 (scaled with the view like roomMax), though
+  // always at least 1.6x the fit when the pod allows it.
+  function closeUp(fit, pod, w, h) {
+    const most = Math.max(fit * 1.6, Math.min(fit * 2.6, 1.2 * bigView(w, h)));
+    return Math.min((w * 0.82) / pod, most);
+  }
   // Arrow keys on the floor. "up" walks toward the back wall (smaller y).
   function neighbor(layout, key, dir) {
     const desks = layout.rows.flatMap((r) => r.desks);
@@ -322,6 +335,8 @@ function makeFloor() {
     attention,
     queue,
     neighbor,
+    roomMax,
+    closeUp,
     userInput,
     roster,
     needCounts,

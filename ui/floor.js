@@ -226,10 +226,10 @@ function buildPlane(plane, layout) {
   html += '<div class="credenza"></div>';
   const leaf = '<span class="stand"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
   html +=
-    '<div class="plant tall" style="left:-30px;top:70px">' +
+    '<div class="plant tall l" style="left:-30px;top:70px">' +
     leaf +
     '</div>' +
-    '<div class="plant tall" style="left:' +
+    '<div class="plant tall r" style="left:' +
     (layout.width + 30) +
     'px;top:70px">' +
     leaf +
@@ -365,7 +365,10 @@ function syncFloor(el = getPane(proj(), 'floor'), force = false) {
     ['idle', c.idle, 'not running'],
   ].filter(([key, n]) => n || key === 'working' || key === 'idle');
   const counts = parts
-    .map(([key, n, text]) => '<span class="fc ' + key + '"><i></i><b>' + n + '</b> ' + text + '</span>')
+    .map(
+      ([key, n, text]) =>
+        '<span class="fc ' + key + (n ? '' : ' zero') + '"><i></i><b>' + n + '</b> ' + text + '</span>'
+    )
     .join('');
   const box = $('.floorCounts', app);
   if (box.innerHTML !== counts) box.innerHTML = counts;
@@ -519,9 +522,13 @@ function fitRoom(app, cached = false) {
           (line - v.top - h * 0.015) / Math.max(1, box.bottom - top)
         ),
       0.3,
-      1.1
+      Floor.roomMax(w, h)
     );
   }
+  // The signs tip the fit to one side. The tall plant on the other side steps in by twice that,
+  // so both stand the same distance from the frame's edges and neither is cut alone.
+  plane.style.setProperty('--plant-l', Math.max(0, 2 * shift).toFixed(1) + 'px');
+  plane.style.setProperty('--plant-r', Math.min(0, 2 * shift).toFixed(1) + 'px');
   // The boss figure and the mug beside him must not cover a front-row tag. Nudge the floor right,
   // or up when there is no room to the right.
   // Measure him at rest: after a desk is closed he may still be sliding back into frame.
@@ -570,12 +577,12 @@ function zoomRoom(app) {
   if (row) {
     // Wide pods are framed as three desks around the chosen one.
     const xs = row.desks.map((d) => d.x),
-      pod = Math.min(Math.max(...xs) - Math.min(...xs), 400) + 224;
-    const most = Math.max(fit * 1.6, Math.min(fit * 2.6, 1.2)),
+      pod = Math.min(Math.max(...xs) - Math.min(...xs), 400) + 224,
       view = $('.floorView', app),
-      podFit = ((floorSizes.get(view)?.[0] || view.clientWidth) * 0.82) / pod;
-    // Never zoom in past what frames the chosen pod, even on a sparse floor.
-    scale = clamp(podFit, Math.min(fit * 1.6, podFit), most);
+      [w, h] = floorSizes.get(view) || [view.clientWidth, view.clientHeight];
+    // Never zoom in past what frames the chosen pod, even on a sparse floor. The limits grow
+    // with the view, as the fit's do, so a big display gets the same close-up as a laptop.
+    scale = Floor.closeUp(fit, pod, w, h) || fit;
     drop = Math.round(Math.max(0, parseFloat(room.style.bottom) || 0) * 0.75);
     // The camera centers the chosen desk itself.
     dx = 0;
@@ -698,11 +705,16 @@ function drawInspector(app) {
     box.dataset.follow = '1';
     box.dataset.opened = String(Date.now());
     // Any scroll counts, including the scrollbar and drag-selecting: at the end, follow
-    // new output; anywhere else, stay put so the person can read.
+    // new output; anywhere else, stay put so the person can read. The floor's own scroll to
+    // the end arrives a frame late, when newer output may already sit below it; that one
+    // says nothing about where the person is reading.
     const tail = $('.inspTail', box);
     tail.addEventListener(
       'scroll',
-      () => (box.dataset.follow = tail.scrollTop + tail.clientHeight >= tail.scrollHeight - 4 ? '1' : '0'),
+      () => {
+        if (tail.scrollTop + tail.clientHeight >= tail.scrollHeight - 4) box.dataset.follow = '1';
+        else if (tail.scrollTop !== tail.followTop) box.dataset.follow = '0';
+      },
       { passive: true }
     );
   }
@@ -740,21 +752,33 @@ function drawInspector(app) {
   if (changed) tail.textContent = text;
   // Follow the newest line unless the person scrolled up to read. The body reflows
   // while the panel opens, so the first second and a half keeps following too.
-  if (box.dataset.follow !== '0' && (changed || opening)) {
-    const outer = $('.inspScroll', box);
-    tail.scrollTop = tail.scrollHeight;
-    // On a short window the body scrolls too. While the panel opens, reveal the end of the
-    // output and no more; after that the body stays where the person leaves it.
-    if (opening) {
-      const gap = tail.getBoundingClientRect().bottom - outer.getBoundingClientRect().bottom;
-      if (gap > 0) outer.scrollTop += gap;
-    }
-  }
+  if (box.dataset.follow !== '0' && (changed || opening)) followTail(box);
   const live = mac ? (s?.live ? 'live' : s ? 'ended' : 'none') : 'sim';
   if (box.dataset.live !== live) {
     box.dataset.live = live;
     drawActions(box, p, k, live);
   }
+}
+// Scrolls the output to its newest line in the next frame, before it paints. Measuring right
+// after the tick writes the output forced a layout in the middle of the tick; in the frame it is
+// the layout the frame does anyway. One scroll per frame, however many ticks asked for it.
+function followTail(box) {
+  if (box.followFrame) return;
+  box.followFrame = requestAnimationFrame(() => {
+    box.followFrame = 0;
+    const tail = $('.inspTail', box),
+      outer = $('.inspScroll', box);
+    // The person may have scrolled up, or closed the desk, since the tick.
+    if (!tail || !outer || !box.isConnected || box.dataset.follow === '0') return;
+    tail.scrollTop = tail.scrollHeight;
+    tail.followTop = tail.scrollTop;
+    // On a short window the body scrolls too. While the panel opens, reveal the end of the
+    // output and no more; after that the body stays where the person leaves it.
+    if (Date.now() - Number(box.dataset.opened) < 1500) {
+      const gap = tail.getBoundingClientRect().bottom - outer.getBoundingClientRect().bottom;
+      if (gap > 0) outer.scrollTop += gap;
+    }
+  });
 }
 function inspectorMarkup(p, k) {
   const rabbit = k === 'coderabbit',
