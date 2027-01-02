@@ -29,7 +29,7 @@ The browser and Mac keep separate data. Use the top-left menu → **Data and bac
 ## Pair Claude Code and Codex
 
 1. Install and sign in to the [Claude Code CLI](https://code.claude.com/docs/en/setup) and [Codex CLI](https://developers.openai.com/codex/cli/) on this Mac. Run each once in Terminal to finish sign-in. Use **Help → Coding tools → Locate CLI** if auto-detection misses one.
-2. Pick a workspace or create one. Choose **Workspace → Choose folder**. The preloaded Daybook, AINA, Sales Copilot and Jarv entries are names only. They do not link to repositories or accounts.
+2. Pick a workspace or create one. Choose **Workspace → Choose folder**. A new install starts with one workspace, “My project”, which is a name only until you choose its folder; the welcome sheet lets you rename it. It doesn't link to a repository or account.
 3. Select **Pair agents**. Enter one goal. Assign planning and tests, or choose one implementer and one reviewer. Include workspace notes only if you want both to see them.
 4. Read and edit the two prompts. Choose **Review launch** to inspect the commands, folder, roles and prompts. **Start and run both** passes each prompt as an argument. Jarv saves each approved launch prompt under **Prompts** on this Mac before starting either agent. This also applies to a shared prompt attached at launch. If a CLI or its interpreter fails, check the path and reopen your saved prompt. Remove it there when finished. Launch prompts can be visible to other processes on the Mac.
 5. When the implementer finishes, select its summary and click **Handoff**. Remove secrets, adjust the draft, paste it into the reviewer and press Return. Without a selection, Handoff uses recent visible output.
@@ -82,7 +82,7 @@ Try typing or saying any of these.
 - “Remind me in 20 minutes to take a walk”
 - “Pair agents to add a calendar view”
 - “Show the agent floor”
-- “Open AINA”
+- “Open My project”
 - “Add a habit Read”
 - “Journal Finished the prototype”
 - “Remember that my best focus time is the morning”

@@ -262,12 +262,14 @@ function welcome() {
         : (agents.some((k) => binaries[k])
             ? 'In Coding Station, choose Start on Claude Code or Codex'
             : 'In Coding Station, choose Set up to find your installed Claude Code or Codex, then Start') +
-          ' and pick your project folder. Agents start in review mode: they read and plan, and edit nothing until you choose an editor.') +
+          ' and pick your project folder. Agents start in review mode (Claude in plan mode, Codex in a read-only sandbox) until you choose an editor.') +
       '</p>' +
       // A single-app window (a Dock shortcut) has no Help menu to point to.
       (focusedApp
         ? ''
-        : '<p class="subtext">Help → Getting started opens this again. Help → Keyboard shortcuts lists the keys.</p>'),
+        : '<p class="subtext">Search (' +
+          mod +
+          ' K) for “Getting started” to open this again, or “Keyboard shortcuts” for the keys.</p>'),
     [
       [
         'Get started',
@@ -317,6 +319,7 @@ function appMenu(btn) {
     ['Settings', settings, 'settings'],
     ['Data and backup', backups, 'download'],
     ['Full screen', full, 'maximize'],
+    ['Getting started', welcome, 'info'],
     ['Keyboard shortcuts', help, 'command'],
     ...(mac ? [] : [null, ['Get the Mac app', macGuide, 'laptop']]),
   ]);
@@ -410,6 +413,7 @@ function palette() {
     ['Connections', connections, 'connection', 'Setup'],
     ['Settings', settings, 'settings', 'App'],
     ['Keyboard shortcuts', help, 'command', 'Help'],
+    ['Getting started', welcome, 'info', 'Help'],
     ['Back up data', backups, 'download', 'App'],
     [mac ? 'Coding tools' : 'Mac app', mac ? agentSettings : macGuide, 'laptop', 'Setup'],
     ...allTasks().map(([t, p]) => [t.title, () => taskDialog(t, p), 'tasks', 'Task']),
@@ -763,7 +767,9 @@ async function start() {
   initTimer();
   document.body.classList.toggle('folded', S.fold);
   if (!openView(mac ? nativeEntry : location.hash.slice(1))) goArea(S.area);
-  if (newInstall) welcome();
+  // A single-app window (a Dock shortcut) can't reach Coding Station, so the welcome waits for
+  // the main window.
+  if (newInstall && !focusedApp) welcome();
   if (!mac) {
     if (!lastData) save();
     window.addEventListener('hashchange', () => {

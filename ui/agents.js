@@ -466,7 +466,7 @@ async function launchDialog(p, keys, draft = '', assignment = null) {
     '<label class="field"><span>Who should start with editing enabled?</span><select id="initialWriter" class="select"><option value="">Neither · review only</option>' +
     start.map((k) => '<option value="' + k + '">' + names[k] + '</option>').join('') +
     '</select></label>' +
-    '<p class="subtext">Review only is the safe start: agents read the project and plan, and no files change. Review starts Claude in plan mode and Codex in a read-only sandbox. An editor starts Claude in default mode or Codex in workspace-write mode. CLI permissions, hooks, and mode changes still apply.</p>';
+    '<p class="subtext">Review only is the safe start: agents read the project and plan instead of editing it. Review starts Claude in plan mode and Codex in a read-only sandbox. An editor starts Claude in default mode or Codex in workspace-write mode. CLI permissions, hooks, and mode changes still apply.</p>';
   const caption = start.map((k) => names[k]).join(' and ');
   const b = sheet(
     'Start ' + caption + '?',

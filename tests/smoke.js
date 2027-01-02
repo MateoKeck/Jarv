@@ -151,6 +151,8 @@ async function checkDesktop() {
     const testID = 'xabcdefabcdefabcdefabcdef';
     const fixture = newProject('Fixture');
     fixture.id = testID;
+    // A new install starts with one workspace, an existing desktop with its own; compare to that.
+    const workspaces = S.projects.length + 1;
     S.projects.push(fixture);
     switchWorkspace(testID);
     if (!folders[testID] || [...agents, 'coderabbit'].some((k) => binaries[k] !== '/bin/echo'))
@@ -204,7 +206,11 @@ async function checkDesktop() {
     S.name = 'Final edit';
     if (!(await window.jarvFlush())) return 'Final save failed';
     const saved = readState(JSON.parse((await api('boot')).data));
-    if (saved.name !== S.name || saved.projects.length !== 5 || !$('#healthSpace').querySelector('svg'))
+    if (
+      saved.name !== S.name ||
+      saved.projects.length !== workspaces ||
+      !$('#healthSpace').querySelector('svg')
+    )
       return 'Round trip failed';
     if (
       saved.posts[0]?.ig.caption !== 'Synthetic caption' ||

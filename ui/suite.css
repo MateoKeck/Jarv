@@ -1205,7 +1205,7 @@ body:not([data-scene='station']) .moonlit {
 }
 .memoColumns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-columns: 1fr 1fr;
   gap: 1rem;
   margin-top: 1rem;
 }
@@ -1801,7 +1801,7 @@ body:not([data-scene='station']) .moonlit {
 }
 @media (max-width: 600px) {
   .logGroup:nth-of-type(2) .logFields {
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    grid-template-columns: 1fr 1fr;
   }
 }
 /* Targets: each field shows how the last 30 days compare with the value being typed. */
@@ -1883,7 +1883,7 @@ body:not([data-scene='station']) .moonlit {
 @media (max-width: 600px) {
   .recordStats,
   .importStats {
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    grid-template-columns: 1fr 1fr;
   }
   .recordTable .barCell {
     width: 24%;
@@ -1951,7 +1951,7 @@ th {
     margin-top: 0.14rem;
   }
   .weekdash {
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    grid-template-columns: 1fr 1fr;
     grid-template-areas: 'stats stats' 'tasks habits' 'goals energy' 'journal map';
   }
   .heat {
@@ -2104,7 +2104,7 @@ th {
   }
   .hudpane {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    grid-template-columns: 1fr 1fr;
     order: 4;
     align-items: stretch;
     gap: 0.58rem;
@@ -2141,7 +2141,7 @@ th {
   }
   .snapshot {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    grid-template-columns: 1fr 1fr;
     gap: 1.4rem 0;
   }
   .snapshot > div:nth-child(3) {
