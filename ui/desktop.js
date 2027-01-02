@@ -396,7 +396,8 @@ function reveal(k, focus = true) {
   if (k === 'pulls') refreshPull(p);
   save();
   if (focus) {
-    if (session(p, k)) session(p, k).term.focus();
+    // 'frame' opens a terminal for reading: the keyboard rests on its window until you click in.
+    if (session(p, k) && focus !== 'frame') session(p, k).term.focus();
     else if (k === 'notes') $('.notearea', getPane(p, k)).focus();
     else if (k === 'tasks') $('.add-task input', getPane(p, k)).focus();
     else if (k === 'prompts') $('.toolarea input', getPane(p, k)).focus();

@@ -527,7 +527,8 @@ function floorOpen(key) {
   const { p, k } = floorDesk(key);
   if (!p) return;
   switchWorkspace(p.id);
-  reveal(k);
+  // Opened from an alert, the brief, ⌥5 or Jarvis, so no one is typing in it yet.
+  reveal(k, 'frame');
 }
 
 function drawInspector(app) {

@@ -284,7 +284,7 @@ function composerSubmit() {
   if (keys.some((k) => !running(p, k))) return launchDialog(p, keys, p.draft.trim());
   if (!p.draft.trim()) {
     if (keys.length === 2) arrange('split');
-    reveal(keys[0]);
+    reveal(keys[0], 'frame');
     return;
   }
   const text = p.draft.trim();
@@ -897,7 +897,7 @@ function agentCommand({ verb, agent, place }) {
   if (verb === 'stop') return stopDialog(p, agent);
   if (verb === 'start' && keys.some((k) => !running(p, k))) return launchDialog(p, keys);
   if (keys.length > 1) arrange('split');
-  else reveal(agent);
+  else reveal(agent, 'frame');
 }
 function stopDialog(p, k, close = false) {
   const s = session(p, k);
@@ -1116,7 +1116,7 @@ function sessionView(el) {
     );
     item.onclick = () => {
       switchWorkspace(s.p.id);
-      reveal(s.k);
+      reveal(s.k, 'frame');
     };
     $('.activity-grid', el).append(item);
   }

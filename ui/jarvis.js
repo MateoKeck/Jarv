@@ -594,7 +594,7 @@ function drawDeck() {
       (btn.onclick = () => {
         const { p, k } = agentList[+btn.dataset.a];
         switchWorkspace(p.id);
-        reveal(k);
+        reveal(k, 'frame');
       })
   );
   on('#daily', showPriorities);
