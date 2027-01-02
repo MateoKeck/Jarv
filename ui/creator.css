@@ -551,4 +551,4 @@
 .composeGrid .studioPanel > .deskBar { margin-top: 0.7rem; }
 .composeGrid .studioPanel > .subtext { margin-top: 0.8rem; }
 .composeGrid #filmTime { margin: 0.35rem 0 0 -0.6rem; }
-.composeGrid .studioPanel > .field { padding-top: 0.8rem; }
+.composeGrid .studioPanel > .field { display: block; margin: 1rem 0 0; }
