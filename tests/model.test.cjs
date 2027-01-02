@@ -875,3 +875,46 @@ test('time asleep is never added to a session that starts after waking', () => {
     assert.ok(body.indexOf('skipSleep()') < body.indexOf('timerEnd'), name);
   }
 });
+
+test('the missing agent message only claims what is true', async () => {
+  const { p, ctx } = await launchFixture();
+  let html = '', buttons = [];
+  Object.assign(ctx, {
+    api: async () => ({ claude: '/claude' }), on: () => {}, namedCLIs: ['claude', 'codex'], session: () => null, done: ['Done'],
+    sheet: (_, h, b) => ((html = h), (buttons = b), {}),
+  });
+  ctx.binaries = { claude: '/claude' };
+  await ctx.launchDialog(p, ctx.agents, '');
+  assert.match(html, /Codex isn’t set up on this Mac, so nothing started\. Open/);
+  await ctx.launchDialog(p, ctx.agents, 'Fix the build');
+  assert.match(html, /nothing started\. Your draft is kept\./);
+  await buttons[0][1]();
+  assert.match(html, /Your draft is kept\./);
+  // Claude is running, though its command has since gone. Only Codex is missing.
+  ctx.running = (_, k) => k === 'claude';
+  ctx.binaries = {};
+  ctx.api = async () => ({});
+  await ctx.launchDialog(p, ctx.agents, '');
+  assert.match(html, /warn">Codex isn’t set up/);
+});
+
+test('a habit shows the streak of the week on screen', () => {
+  const vm = require('node:vm');
+  const src = require('node:fs').readFileSync(require.resolve('../ui/planner.js'), 'utf8');
+  const body = src.slice(src.indexOf('function habitGrid'), src.indexOf('function goalList'));
+  const shown = (days, week) => {
+    const titles = [];
+    const ctx = vm.createContext({
+      dayKey: () => '2027-01-20', streak: m.streak, displayDay: String, esc: String, ico: () => '', habitMenu() {}, toggleHabit() {},
+      make: (_, a = {}, html = '') => (a.class === 'trunc' && titles.push(html), { append() {} }),
+    });
+    vm.runInContext(body, ctx);
+    ctx.habitGrid({ append() {} }, { habits: [{ id: 'h', title: 'Read', days }] }, week);
+    return titles[0];
+  };
+  const now = m.weekDays('2027-01-20'), past = m.weekDays('2027-01-06');
+  assert.match(shown(['2027-01-18', '2027-01-19'], now), /2-day streak/);
+  assert.equal(shown(['2027-01-18', '2027-01-19'], past), 'Read');
+  assert.match(shown(past.slice(4), past), /3-day streak/);
+  assert.equal(shown(past.slice(0, 6), past), 'Read');
+});

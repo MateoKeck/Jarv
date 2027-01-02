@@ -413,7 +413,8 @@ function handoffDialog(p, k, picked = '') {
 }
 
 // need lists the agents something was waiting for, so the dialog can say why it opened.
-async function agentSettings(need) {
+// kept says a written prompt is still in its box.
+async function agentSettings(need, kept = false) {
   if (!mac) return macGuide();
   binaries = await api('catalog');
   const gone = Array.isArray(need) ? need.filter((k) => !binaries[k]) : [],
@@ -424,7 +425,9 @@ async function agentSettings(need) {
       ? '<p class="warn">' +
         gone.map((k) => names[k]).join(' and ') +
         (gone.length > 1 ? ' aren’t' : ' isn’t') +
-        ' set up on this Mac, so nothing started. Your draft is kept. Open the guide to install, then press Refresh.' +
+        ' set up on this Mac, so nothing started.' +
+        (kept === true ? ' Your draft is kept.' : '') +
+        ' Open the guide to install, then press Refresh.' +
         (ready ? ' Or choose only ' + names[ready] + ' beside the prompt.' : '') +
         '</p>'
       : '') +
@@ -449,14 +452,14 @@ async function agentSettings(need) {
         .join('') +
       '</div>' +
       '<p class="subtext">Select only a trusted command. Use Shell and Second shell for other CLI agents.</p>',
-    [['Refresh', () => agentSettings(need)], done]
+    [['Refresh', () => agentSettings(need, kept)], done]
   );
   for (const k of namedCLIs) {
     on(
       '#locate-' + k,
       async () => {
         await api('binary', { kind: k });
-        await agentSettings(need);
+        await agentSettings(need, kept);
       },
       body
     );
@@ -473,7 +476,8 @@ async function launchDialog(p, keys, draft = '', assignment = null, stay = false
     throw Error('The sessions changed. Save these prompts or try again.');
   const shell = start.some((k) => !agents.includes(k));
   if (!shell && start.some((k) => !binaries[k])) {
-    await agentSettings(keys);
+    // An agent that is already running isn't what stopped this.
+    await agentSettings(keys.filter((k) => start.includes(k) || binaries[k]), !!draft);
     return;
   }
   if (!folders[p.id] && !(await chooseFolder(p))) return;

@@ -350,6 +350,9 @@ test('Return is offered after a paste only while nothing has changed', () => {
     ['continue', 'Do you trust the contents of this directory?\n› 1. Yes, continue\n  2. No, quit\n  Press enter to continue'],
     ['keep the names', 'How should I keep the names?\n› 1. Keep them\n  2. Rename\n  tab to add notes | enter to submit answer'],
     ['1. Yes', 'Do you want to proceed?\n❯ 1. Yes\n  2. No\nEsc to cancel'],
+    ['2. No', 'Do you want to proceed?\n  1. Yes\n❯ 2. No\nEsc to cancel'],
+    ['2. No', 'Do you want to proceed?\n  1. Yes\n❯ 2. No'],
+    ['1. Yes\n2. No', 'Do you want to proceed?\n❯ 1. Yes\n  2. No\nEsc to cancel'],
     ['run the tests', 'run the tests\n❯ Yes\n  No\nEnter to confirm · Esc to cancel'],
   ]) assert.ok(!Floor.echoed(text, menu, '›'), menu);
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ui/floor.js'), 'utf8');

@@ -817,8 +817,11 @@ function habitGrid(area, plan, days) {
       make('b', { class: d === dayKey() ? 'today-mark' : '' }, displayDay(d, { weekday: 'narrow' }))
     );
   area.append(grid);
+  // A past week shows the streak it ended with, not today's.
+  const today = dayKey(),
+    past = days[6] < today;
   for (const h of plan.habits) {
-    const run = streak(h.days, dayKey()),
+    const run = past && !h.days.includes(days[6]) ? 0 : streak(h.days, past ? days[6] : today),
       title = make('button', { class: 'trunc', title: h.title }, esc(h.title) + (run > 1 ? '<small>' + run + '-day streak</small>' : ''));
     title.onclick = () => habitMenu(h, title);
     grid.append(title);

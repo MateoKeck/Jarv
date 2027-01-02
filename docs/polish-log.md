@@ -266,6 +266,7 @@ Mateo chose #80 and my recommendation on every open question. PR #81 is closed, 
 
 - **Alert card** covered the buttons at the top of Brief and Memory. It now waits at the bottom right on most pages. On the Command page it stays above the Agents card.
 - **Large text in a small window:** Jarvis's side cards no longer run under the ask bar, and the morning answer shows all its lines.
+- **Streaks** in a past week show the streak that week ended with. **Seventeenth independent review:** five findings, all fixed, including two rare approval menus.
 - **Small wording:** "1 event left". Call prep doesn't count tickers before there is any data.
 - Creator, Markets, Memory and Settings needed nothing else. The remaining findings are getting small.
 

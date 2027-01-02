@@ -157,7 +157,9 @@ function drawAttention() {
     attempt(() => api('agentBadge', { count: due }));
   }
   b.hidden = !due;
-  setIn(b, due + ' to check');
+  // Low on width, only the number shows. The name keeps the words.
+  if (b.textContent !== due + '\u00a0to check') b.innerHTML = due + '<span>&nbsp;to check</span>';
+  b.setAttribute('aria-label', due + ' to check');
   b.onclick = jumpNext;
   if (!due) $('#agentNotices').replaceChildren();
 }

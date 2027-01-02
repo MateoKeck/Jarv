@@ -979,7 +979,7 @@ h3 + .text-small {
   font-size: var(--fs-md);
   padding: 0.44rem 0.1rem;
 }
-.habitgrid > .trunc small { display: block; margin-top: 0.1rem; color: var(--green); font-size: var(--fs-sm); }
+.habitgrid > .trunc small { display: block; margin-top: 0.1rem; color: var(--green); font-size: var(--fs-sm); white-space: normal; }
 .laterTasks { display: flex; align-items: center; align-self: flex-start; gap: 0.35rem; margin-top: 0.7rem; }
 .checkHabit {
   justify-self: center;
@@ -2104,6 +2104,9 @@ body[data-scene='command'] #announcement { top: 8rem; bottom: auto; }
 
 /* Larger app text: keep the agent's output, and nothing under the ask bar or past a card edge. */
 .largeText .inspFacts { display: none; }
+@media (max-width: 1180px) {
+  .largeText #attention > span { display: none; }
+}
 /* Side cards and a long answer stop above the ask bar in low windows. */
 @media (max-height: 800px) {
   .largeText .hudpane { max-height: 51%; }

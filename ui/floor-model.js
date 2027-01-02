@@ -184,8 +184,12 @@ function makeFloor() {
       below = lines.slice(at + 1),
       keys = /enter to (?:confirm|select|continue|submit)/i;
     if (!/^\d+[.)]/.test(choice)) return !!bare(choice) && below.some((v) => keys.test(v) && !own.includes(bare(v)));
-    // "1. Yes" can be both your text and the menu's. Then the menu's other choices tell them apart.
-    if (own.startsWith(bare(choice).slice(0, 24)) && !below.some((v) => /^[\s│|]*\d+[.)]/.test(v) && !own.includes(bare(v)))) return false;
+    // "1. Yes" can be both your text and the menu's. Then the menu's other choices, above or below,
+    // or the keys it names under them tell them apart.
+    const others = /^1[.)]/.test(choice) ? below : lines.filter((_, i) => i !== at),
+      menu = others.some((v) => /^[\s│|]*\d+[.)]/.test(v) && !own.includes(bare(v))) ||
+        below.some((v) => (/esc to cancel/i.test(v) || keys.test(v)) && !own.includes(bare(v)));
+    if (own.startsWith(bare(choice).slice(0, 24)) && !menu) return false;
     return /do you (?:want|trust)|would you like|esc to cancel/i.test(lines.join('\n')) || keys.test(lines.join('\n'));
   }
   // Gather flags for 3 seconds, then at most one native alert per agent each minute.
